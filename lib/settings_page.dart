@@ -40,10 +40,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _addPath() async {
     final settings = context.read<SettingsModel>();
-    final String? selectedDirectory = await FilePicker.getDirectoryPath();
+    final selectedDirectory = await FilePicker.pickDirectory();
 
     if (selectedDirectory != null) {
-      settings.mediaPaths.add(selectedDirectory);
+      settings.mediaPaths.value = [
+        ...settings.mediaPaths.value,
+        selectedDirectory.toFilePath(),
+      ];
     }
   }
 

@@ -93,9 +93,9 @@ class _MoveMediaDialogState extends State<MoveMediaDialog> {
   }
 
   Future<void> _pickDirectory() async {
-    final dir = await FilePicker.getDirectoryPath();
+    final dir = await FilePicker.pickDirectory();
     if (dir != null && mounted) {
-      _destinationDir.value = dir;
+      _destinationDir.value = dir.toFilePath();
     }
   }
 

@@ -60,7 +60,7 @@ dependencies:
   window_manager: ^0.5.1
   universal_ble: ^2.0.1
   protobuf: ^6.0.0
-  file_picker: ^13.1.0
+  file_picker: ^13.6.3
   path: ^1.9.1
   collection: ^1.19.1
   async: ^2.13.0
@@ -96,7 +96,7 @@ dependency_overrides:
     git:
       url: https://github.com/ofs69/media-kit.git
       path: media_kit
-      ref: main      
+      ref: main
   media_kit_video:
     git:
       url: https://github.com/ofs69/media-kit.git
@@ -111,18 +111,22 @@ dependency_overrides:
     git:
       url: https://github.com/ofs69/media-kit.git
       path: libs/linux/media_kit_libs_linux
+      ref: main
   media_kit_libs_android_video:
     git:
       url: https://github.com/ofs69/media-kit.git
       path: libs/android/media_kit_libs_android_video
+      ref: main
   media_kit_libs_macos_video:
     git:
       url: https://github.com/ofs69/media-kit.git
       path: libs/macos/media_kit_libs_macos_video
+      ref: main
   media_kit_libs_ios_video:
     git:
       url: https://github.com/ofs69/media-kit.git
       path: libs/ios/media_kit_libs_ios_video
+      ref: main
 
 
 dev_dependencies:
