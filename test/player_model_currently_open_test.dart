@@ -30,11 +30,6 @@ Funscript _script(String path) => Funscript(
   filePath: path,
 );
 
-/// [PlayerModel.currentlyOpen] used to be a computed that read the session's
-/// media untracked, so it only ever recomputed when the funscript signal
-/// changed. Media that changed underneath a reused script never reached it, and
-/// everything downstream — the app bar, the library's "now playing" marker, view
-/// counting — went on naming the previous entry.
 void main() {
   late PlayerModel model;
   late FakePlaybackSession session;
@@ -66,28 +61,15 @@ void main() {
     expect(model.currentlyOpen.value?.funscript.filePath, 'a.funscript');
   });
 
-  test(
-    'follows the session onto new media, script instance unchanged',
-    () async {
-      final script = _script('shared.funscript');
-      model.simpleModeFunscript.value = script;
-      session.currentMedia.value = _media('a');
-      await Future<void>.delayed(Duration.zero);
-      expect(model.currentlyOpen.value?.media.name, 'a');
+  test('a session change cannot carry the previous script onto new media', () {
+    model.simpleModeFunscript.value = _script('a.funscript');
+    session.currentMedia.value = _media('a');
+    expect(model.currentlyOpen.value?.media.name, 'a');
 
-      // The regression: the same script instance stays put, so the funscript
-      // signal never notifies. Only the media moved.
-      session.currentMedia.value = _media('b');
-      await Future<void>.delayed(Duration.zero);
-
-      expect(
-        model.currentlyOpen.value?.media.name,
-        'b',
-        reason: 'currentlyOpen kept the media it was first built with',
-      );
-      expect(model.currentlyOpen.value?.funscript, same(script));
-    },
-  );
+    session.currentMedia.value = _media('b');
+    expect(model.currentlyOpen.value, isNull);
+    expect(model.simpleModeFunscript.value, isNull);
+  });
 
   test('clears when the session closes its media', () async {
     model.simpleModeFunscript.value = _script('a.funscript');

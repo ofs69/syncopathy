@@ -55,11 +55,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
     final player = context.read<VideoPlayer>();
     final playerModel = context.read<PlayerModel>();
     final settingsModel = context.read<SettingsModel>();
-    final noFunscriptLoaded = playerModel.currentlyOpen.value == null;
-    // Nothing open but a playlist is active → we're between entries (a brief
-    // transition), which warrants a spinner rather than the idle empty state.
+    // Simple Mode can play a video by itself indefinitely. A missing or
+    // invalid script does not mean another playlist entry is loading.
+    final hasMedia = syncopathySimpleMode
+        ? player.currentMedia.value != null
+        : playerModel.currentlyOpen.value != null;
     final inPlaylistTransition =
-        noFunscriptLoaded && player.currentPlaylist.value.entries.isNotEmpty;
+        !syncopathySimpleMode &&
+        !hasMedia &&
+        player.currentPlaylist.value.entries.isNotEmpty;
 
     return Stack(
       children: [
@@ -75,7 +79,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 500),
-          child: !noFunscriptLoaded
+          child: hasMedia
               ? const SizedBox.shrink(key: ValueKey("no_loading_overlay"))
               : inPlaylistTransition
               ? _overlayCard(

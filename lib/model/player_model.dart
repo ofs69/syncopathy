@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/funscript_algo.dart';
@@ -13,8 +15,8 @@ import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/model/json/handy_native_web_backend_settings.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/timesource_model.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 import 'package:syncopathy/player/buttplug_stroker_backend.dart';
 import 'package:syncopathy/player/handy_native_command_backend.dart';
 import 'package:syncopathy/player/handy_native_hsp_bt_backend.dart';
@@ -208,14 +210,53 @@ class PlayerModel with EffectDispose {
     );
   }
 
-  /// Detach the previous timeline as soon as a replacement is requested.
-  /// An older read must neither publish a script nor report a stale error.
-  Future<void> replaceSimpleFunscript(Future<Funscript> Function() load) async {
+  Future<void>? _openingMedia;
+  MediaFile? _scriptMedia;
+
+  void cancelSimpleSelection() => _loadGeneration++;
+
+  /// A selection owns both files. Parse before switching the video, and
+  /// serialize decoder calls (which cannot be cancelled once submitted).
+  Future<void> replaceSimpleSelection({
+    required MediaFile? media,
+    required Future<Funscript> Function()? readScript,
+    required Future<void> Function(MediaFile) openMedia,
+  }) async {
     final generation = ++_loadGeneration;
+    final session = _session.value;
+    final initial = session.currentMedia.value;
+    // A script chosen on an empty player belongs to its first video only.
+    final staged = initial == null && readScript == null
+        ? simpleModeFunscript.value
+        : null;
     simpleModeFunscript.value = null;
     try {
-      final script = await load();
-      if (generation == _loadGeneration) simpleModeFunscript.value = script;
+      final script = readScript == null ? staged : await readScript();
+      if (generation != _loadGeneration) return;
+      final pending = _openingMedia;
+      if (pending != null) {
+        await pending;
+        if (generation != _loadGeneration) return;
+      }
+      if (media != null) {
+        final done = Completer<void>();
+        _openingMedia = done.future;
+        try {
+          await openMedia(media);
+        } finally {
+          _openingMedia = null;
+          done.complete();
+        }
+      }
+      if (generation != _loadGeneration || session != _session.value) return;
+      final current = session.currentMedia.value;
+      if (media != null
+          ? current?.mediaPath != media.mediaPath
+          : current != initial) {
+        return;
+      }
+      _skipToActionProcessed = false;
+      simpleModeFunscript.value = script;
     } catch (_) {
       if (generation == _loadGeneration) rethrow;
     }
@@ -227,6 +268,17 @@ class PlayerModel with EffectDispose {
         final session = _session.value;
         final media = session.currentMedia.value;
         final funscript = simpleModeFunscript.value;
+        if (funscript == null) {
+          _scriptMedia = null;
+          _currentlyOpen.value = null;
+          return;
+        }
+        if (_scriptMedia != null && media != _scriptMedia) {
+          simpleModeFunscript.value = null;
+          _currentlyOpen.value = null;
+          return;
+        }
+        _scriptMedia = media;
         final totalDuration = session.duration.value;
         final buildParams = _snapshotProcessParams(session);
 
@@ -237,21 +289,16 @@ class PlayerModel with EffectDispose {
           return;
         }
         try {
-          if (funscript?.likelyScriptToken ?? false) {
-            Logger.warning("Script token playback is not supported.");
-            return;
-          }
-          if (funscript != null) {
-            untracked(() {
-              _processFunscript(
-                funscript,
-                buildParams(funscript.originalActions, totalDuration),
-              );
-            });
-          }
-          _currentlyOpen.value = funscript == null
-              ? null
-              : MediaFunscript(media: media, funscript: funscript);
+          untracked(() {
+            _processFunscript(
+              funscript,
+              buildParams(funscript.originalActions, totalDuration),
+            );
+          });
+          _currentlyOpen.value = MediaFunscript(
+            media: media,
+            funscript: funscript,
+          );
         } catch (e, st) {
           Logger.error("Failed to process funscript", e, st);
         }
@@ -322,13 +369,7 @@ class PlayerModel with EffectDispose {
         _videoViewCounted = false;
 
         // Initialize the index with the mainFunscript
-        if (media != null) {
-          final mainFsId = media.mainFunscript.targetId;
-          final index = media.funscripts.indexWhere((fs) => fs.id == mainFsId);
-          selectedFunscriptIndex.value = index != -1 ? index : 0;
-        } else {
-          selectedFunscriptIndex.value = 0;
-        }
+        selectedFunscriptIndex.value = media?.mainScriptIndex ?? 0;
 
         _skipToActionProcessed = false;
       }),
@@ -343,7 +384,7 @@ class PlayerModel with EffectDispose {
                 if (moreCurrentVideo == video && !_videoViewCounted) {
                   // Count the view
                   _videoViewCounted = true;
-                  oBox.mediaRepository.incrementPlayCount(video);
+                  video.incrementPlayCount();
                 }
               }
             });

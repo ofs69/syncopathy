@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/model/playlist_model.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 import 'package:syncopathy/player/playback_session.dart';
 
 /// A [PlaybackSession] backed by a local video player that Syncopathy drives

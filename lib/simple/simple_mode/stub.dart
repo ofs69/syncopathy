@@ -1,3 +1,4 @@
+import 'package:syncopathy/simple/simple_mode/simple_file_loader.dart';
 import 'package:syncopathy/model/player_model.dart';
 
 class SimpleMode {
@@ -13,17 +14,9 @@ class SimpleMode {
     throw UnimplementedError();
   }
 
-  static Future<void> pickAndLoadFiles(PlayerModel playerModel) async {
-    throw UnimplementedError();
-  }
+  static SimpleFileLoader get loader => throw UnimplementedError();
 
-  static Future<void> openFile(
-    PlayerModel playerModel,
-    String name,
-    String path,
-    String? mimeType,
-    Future<String> Function() readAsString,
-  ) async {
+  static Future<void> pickAndLoadFiles(PlayerModel playerModel) async {
     throw UnimplementedError();
   }
 }

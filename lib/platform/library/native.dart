@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
+import 'package:syncopathy/heresphere/heresphere_controller.dart';
+import 'package:syncopathy/heresphere/heresphere_media_resolver.dart';
+import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
+import 'package:syncopathy/heresphere/heresphere_status_button.dart';
+import 'package:syncopathy/heresphere/media_library_source.dart';
+import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/media_library/media_manager.dart';
+import 'package:syncopathy/media_library/media_page.dart';
+import 'package:syncopathy/media_library/thumbnail_generator.dart';
+import 'package:syncopathy/model/media_filter_presets_model.dart';
+import 'package:syncopathy/model/media_library_settings_model.dart';
+import 'package:syncopathy/model/settings_model.dart';
+import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/player/playback_session.dart';
+import 'package:syncopathy/player/video_player.dart';
+
+import 'data_management.dart';
+import 'media_actions.dart';
+
+Future<void> initialize(SettingsModel settings) async {
+  final mediaSettings = MediaLibrarySettingsModel();
+  await mediaSettings.load();
+  getIt.registerSingleton<MediaLibrarySettingsModel>(mediaSettings);
+
+  final filterPresets = MediaFilterPresetsModel();
+  await filterPresets.load();
+  getIt.registerSingleton<MediaFilterPresetsModel>(filterPresets);
+
+  final mediaManager = MediaManager(settings);
+  getIt.registerSingleton<MediaManager>(mediaManager);
+}
+
+List<SingleChildWidget> providers(
+  SettingsModel settings,
+  ActivePlaybackSession activeSession,
+  VideoPlayer videoPlayer,
+) {
+  final mediaSettings = getIt.get<MediaLibrarySettingsModel>();
+  final filterPresets = getIt.get<MediaFilterPresetsModel>();
+  final mediaManager = getIt.get<MediaManager>();
+
+  // Built after the active session, because handing the clock to HereSphere and
+  // giving it back is the controller's job. Experimental and inert until the
+  // user enables it: constructing it only subscribes it to the settings that
+  // decide whether a socket is ever bound.
+  final resolver = HereSphereMediaResolver.fromService(oBox.mediaService);
+  final hereSphere = HereSphereController(
+    settings,
+    MediaLibraryHereSphereSource(
+      oBox.mediaService,
+      categories: oBox.userCategoryService,
+      decorateThumbnails: () => settings.hereSphereDecorateThumbnails.value,
+      // The badges the library grid is showing, so the headset's thumbnails
+      // carry the same information the cards do rather than a second set
+      // configured somewhere else.
+      enabledBadgeIds: () => mediaSettings.enabledBadges.value,
+      // The library filters the user already saved and named, republished as
+      // sections. Registered above, since this branch only runs when the
+      // media library does.
+      presets: () => filterPresets.presets.value,
+    ),
+    activeSession: activeSession,
+    localSession: videoPlayer,
+    resolveMedia: (id, resource) =>
+        resolver.byId(id) ?? resolver.byResource(resource),
+  );
+  getIt.registerSingleton<HereSphereController>(hereSphere);
+
+  return [
+    Provider.value(value: mediaSettings),
+    Provider.value(value: filterPresets),
+    Provider.value(value: mediaManager),
+    Provider.value(value: hereSphere),
+  ];
+}
+
+Widget mediaPage() => const MediaPage();
+int get thumbnailCount => ThumbnailGenerator().queueLength.value;
+Widget hereSphereStatus() => const HereSphereStatusButton();
+Widget hereSphereSettings() => const HereSphereSettingsBody();
+Widget dataManagement() => const DataManagement();
+Widget mediaActions(BuildContext context, MediaFile video, bool isPlaylist) =>
+    MediaActionButtons(
+      video: video,
+      mediaManager: context.read<MediaManager?>(),
+      isPlaylist: isPlaylist,
+    );

@@ -1,5 +1,6 @@
 import 'package:syncopathy/ioc.dart';
-import 'package:syncopathy/platform/key_value_store/key_value_store_native.dart'
+import 'key_value_store_stub.dart'
+    if (dart.library.io) 'key_value_store_native.dart'
     as native;
 import 'package:syncopathy/platform/key_value_store/key_value_store_web.dart'
     as web;

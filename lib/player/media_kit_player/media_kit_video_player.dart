@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart' hide Video;
@@ -9,10 +10,11 @@ import 'package:media_kit_video/media_kit_video.dart'
     show Video;
 import 'package:path/path.dart' as p;
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/playlist_model.dart';
 import 'package:syncopathy/notification_feed.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/smooth_video_signals.dart';
 import 'package:syncopathy/player/video_player.dart';
@@ -228,6 +230,10 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
   @override
   Future<void> openSingleVideo(MediaFile media) async {
     if (_refuseWhileNotOwner()) return;
+    if (syncopathySimpleMode) {
+      await _openSimpleMedia(media);
+      return;
+    }
     // If a playlist is currently open try to find the video and set the index
     final playlistModel = currentPlaylist.value;
     final index = playlistModel.getIndexForVideo(media);
@@ -244,9 +250,61 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
   Future<void> openMultipleVideos(List<MediaFile> videos) async {
     if (_refuseWhileNotOwner()) return;
     if (videos.isEmpty) return;
+    await _openPlaylist(videos, play: player.state.playing);
+  }
+
+  /// Player.open returns when the command is accepted. Wait for the decoder
+  /// before handing a selection back to the script loader.
+  Future<void> _openSimpleMedia(MediaFile media) async {
+    final resume = player.state.playing;
+    final result = Completer<String?>();
+    final errors = player.stream.error.listen((message) {
+      if (!result.isCompleted) result.complete(message);
+    });
+    VoidCallback? stopWatching;
+    try {
+      _duration.value = null;
+      await _openPlaylist([media], play: !kIsWeb && resume);
+      stopWatching = effect(() {
+        if (currentMedia.value?.mediaPath == media.mediaPath &&
+            duration.value != null &&
+            (!kIsWeb || !buffering.value) &&
+            !result.isCompleted) {
+          result.complete(null);
+        }
+      });
+      final error = await result.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => 'The decoder did not load the file in time.',
+      );
+      if (error != null) {
+        throw FormatException("Can't play ${media.name}. $error");
+      }
+      if (kIsWeb && resume) {
+        await waitForVideoSurface();
+        if (currentMedia.value?.mediaPath == media.mediaPath) {
+          await player.play();
+        }
+      }
+    } catch (_) {
+      await closeMedia();
+      rethrow;
+    } finally {
+      stopWatching?.call();
+      await errors.cancel();
+    }
+  }
+
+  @protected
+  Future<void> waitForVideoSurface() async {}
+
+  Future<void> _openPlaylist(
+    List<MediaFile> videos, {
+    required bool play,
+  }) async {
     _previouslyLoadedVideos.value = videos;
     final playlist = Playlist(videos.map((v) => Media(v.mediaPath)).toList());
-    await player.open(playlist, play: player.state.playing);
+    await player.open(playlist, play: play);
     playlistShuffledInternal.value = false;
   }
 

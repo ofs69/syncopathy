@@ -1,5 +1,5 @@
 import 'package:signals/signals.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 import 'package:syncopathy/player/playback_session.dart';
 
 /// A [PlaybackSession] driven entirely from the test, standing in for a player

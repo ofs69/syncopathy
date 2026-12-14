@@ -19,6 +19,7 @@ import 'package:syncopathy/scrolling_graph.dart';
 import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:syncopathy/video_controls.dart';
 import 'package:syncopathy/settings_overlay.dart';
+import 'package:syncopathy/web/player_layout.dart';
 
 class VideoWidget extends StatefulWidget {
   final VideoPlayer player;
@@ -98,15 +99,19 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
           final showSettings = widget.showSettings.value;
           final videoSurface = widget.player.buildVideoSurface();
 
+          // Read the dimensions here so the signal builder tracks them even
+          // when playback starts without another pointer or controls event.
+          final width = player.videoWidth.value ?? 0;
+          final height = player.videoHeight.value ?? 0;
           return LayoutBuilder(
             builder: (context, constraints) {
-              final videoWidth = player.videoWidth.value;
-              final videoHeight = player.videoHeight.value;
-              final displayWidth = _computeDisplayWidth(
-                constraints,
-                videoWidth,
-                videoHeight,
-              );
+              final display = width > 0 && height > 0
+                  ? applyBoxFit(
+                      BoxFit.contain,
+                      Size(width.toDouble(), height.toDouble()),
+                      constraints.biggest,
+                    ).destination
+                  : constraints.biggest;
 
               return GestureDetector(
                 // Touch has no hover/move to reveal controls, so a tap toggles
@@ -127,11 +132,7 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                         Stack(
                           children: [
                             if (videoSurface != null)
-                              _videoContainer(
-                                videoSurface,
-                                videoWidth,
-                                videoHeight,
-                              ),
+                              _videoContainer(videoSurface, display),
                             Align(
                               alignment: AlignmentGeometry.bottomCenter,
                               child: _buildOverlayColumn(
@@ -142,7 +143,7 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                                 settings,
                                 showSettings: showSettings,
                                 showControls: showControls,
-                                displayWidth: displayWidth,
+                                displayWidth: display.width,
                               ),
                             ),
                           ],
@@ -174,26 +175,6 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     } else {
       _onPointerActivity();
     }
-  }
-
-  /// Width the video actually occupies, so the funscript graph can be bounded
-  /// to it rather than the whole area when the video is pillarboxed.
-  double _computeDisplayWidth(
-    BoxConstraints constraints,
-    int? videoWidth,
-    int? videoHeight,
-  ) {
-    if (videoWidth != null &&
-        videoHeight != null &&
-        videoWidth > 0 &&
-        videoHeight > 0) {
-      final screenAspect = constraints.maxWidth / constraints.maxHeight;
-      final videoAspect = videoWidth / videoHeight;
-      if (videoAspect < screenAspect) {
-        return constraints.maxHeight * videoAspect;
-      }
-    }
-    return constraints.maxWidth;
   }
 
   Widget _buildOverlayColumn(
@@ -264,10 +245,12 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     VideoPlayer player,
     SettingsModel settings,
   ) async {
-    if (widget.isFullscreen) {
+    if (kIsWeb) {
+      const TogglePlayerFullscreen().dispatch(context);
+    } else if (widget.isFullscreen) {
       await Navigator.of(context).maybePop();
     } else {
-      if (!kIsWeb) await SimpleMode.enterFullscreen();
+      await SimpleMode.enterFullscreen();
       if (!context.mounted) return;
       Navigator.push(
         context,
@@ -302,7 +285,7 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     );
   }
 
-  Widget _videoContainer(Widget surface, int? videoWidth, int? videoHeight) {
+  Widget _videoContainer(Widget surface, Size display) {
     return Stack(
       children: [
         Center(
@@ -318,12 +301,9 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                 ),
               ],
             ),
-            child: videoWidth != null && videoHeight != null
-                ? AspectRatio(
-                    aspectRatio: videoWidth / videoHeight,
-                    child: surface,
-                  )
-                : surface,
+            // Keep the surface mounted when metadata arrives. Inserting a
+            // new parent here detaches the HTML video and pauses playback.
+            child: SizedBox.fromSize(size: display, child: surface),
           ),
         ),
       ],

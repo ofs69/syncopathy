@@ -3,7 +3,11 @@ import 'dart:io';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:signals/signals.dart';
-import 'package:syncopathy/persistence/objectbox.dart';
+
+// Only native library code can access the database.
+export 'platform/library/database.dart'
+    if (dart.library.js_interop) 'platform/library/no_database.dart'
+    show oBox;
 
 final getIt = GetIt.instance;
 bool syncopathySimpleMode = false;
@@ -17,8 +21,6 @@ const int mediaPageIndex = 0;
 /// visible page (e.g. during video playback on the player page), so off-screen
 /// rebuilds triggered by DB writes can't compete with the video on the UI thread.
 final activePageIndex = signal<int>(mediaPageIndex);
-
-late ObjectBox oBox;
 
 /// Absolute path to the app-owned mpv config directory. Set during native
 /// platform init so the embedded player uses our own mpv.conf/input.conf

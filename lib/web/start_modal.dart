@@ -103,28 +103,31 @@ class _StartupModalState extends State<StartupModal> {
         Row(
           children: [
             // Checkbox and label — the whole thing toggles, not just the box.
-            InkWell(
-              borderRadius: BorderRadius.circular(4),
-              onTap: () => _neverShowAgain.value = !neverShowAgain,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Checkbox(
-                    value: neverShowAgain,
-                    onChanged: (bool? value) {
-                      _neverShowAgain.value = value ?? false;
-                    },
-                  ),
-                  const Text(
-                    "Don't show again",
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  const SizedBox(width: 4),
-                ],
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: () => _neverShowAgain.value = !neverShowAgain,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      value: neverShowAgain,
+                      onChanged: (bool? value) {
+                        _neverShowAgain.value = value ?? false;
+                      },
+                    ),
+                    const Flexible(
+                      child: Text(
+                        "Don't show again",
+                        style: TextStyle(fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                ),
               ),
             ),
 
-            const Spacer(),
             // Dismiss Button
             TextButton(
               onPressed: () {

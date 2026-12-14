@@ -5,7 +5,6 @@ import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/heatmap.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
-import 'package:syncopathy/helper/platform_utils.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -43,8 +42,6 @@ class _VideoControlsState extends State<VideoControls> {
     final playerModel = context.read<PlayerModel>();
     final settingsModel = context.read<SettingsModel>();
 
-    final isPortrait = PlatformUtils.isPortrait(context);
-
     return Material(
       type: MaterialType.transparency,
       child: SignalBuilder(
@@ -71,59 +68,90 @@ class _VideoControlsState extends State<VideoControls> {
 
                 const SizedBox(height: 8.0),
 
-                // 2. Main Controls Row
                 ExcludeFocus(
-                  excluding: true,
-                  child: Row(
-                    children: [
-                      // Play/Pause
-                      _wrapInContainer(_buildPlayPauseButton(session)),
-                      const SizedBox(width: 4),
-                      // Audio belongs to the local player, and an external
-                      // session has no answer for it. Its state takes the same
-                      // slot, so the row keeps its shape either way.
-                      _wrapInContainer(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 620;
+                      final audio = _wrapInContainer(
                         localOwnsPlayback
-                            ? _buildVolumeSlider(player, isPortrait)
+                            ? _buildVolumeSlider(player, compact)
                             : _buildSessionStatus(session),
-                      ),
-                      const SizedBox(width: 4),
-
-                      // Time Display
-                      _wrapInContainer(
+                      );
+                      final time = _wrapInContainer(
                         SignalBuilder(
-                          builder: (context) {
-                            return Padding(
-                              padding: const EdgeInsets.all(10.0),
-                              child: Text(
-                                _formatResponsiveTimestamp(session, isPortrait),
-                                style: const TextStyle(
-                                  fontFamily: AppFonts.mono,
-                                ),
-                              ),
-                            );
-                          },
+                          builder: (context) => Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Text(
+                              _formatResponsiveTimestamp(session),
+                              style: const TextStyle(fontFamily: AppFonts.mono),
+                            ),
+                          ),
                         ),
-                      ),
-
-                      const Spacer(),
-
-                      // Action Buttons
-                      _wrapInContainer(
-                        Row(
+                      );
+                      final play = _wrapInContainer(
+                        _buildPlayPauseButton(session),
+                      );
+                      final actions = _wrapInContainer(
+                        SignalBuilder(
+                          builder: (context) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildFunscriptDropdown(playerModel, session),
+                              _buildGraphButton(),
+                              _buildSettingsButton(),
+                              IconButton(
+                                icon: const Icon(Icons.fullscreen),
+                                tooltip: 'Toggle fullscreen',
+                                onPressed: widget.onFullscreenToggle,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (compact) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            _buildFunscriptDropdown(playerModel, session),
-                            _buildGraphButton(),
-                            _buildSettingsButton(),
-                            IconButton(
-                              icon: const Icon(Icons.fullscreen),
-                              tooltip: 'Toggle fullscreen',
-                              onPressed: widget.onFullscreenToggle,
+                            Row(
+                              children: [
+                                audio,
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: time,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                play,
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    reverse: true,
+                                    child: actions,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                      ),
-                    ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          play,
+                          const SizedBox(width: 4),
+                          audio,
+                          const SizedBox(width: 4),
+                          time,
+                          const Spacer(),
+                          actions,
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -134,7 +162,7 @@ class _VideoControlsState extends State<VideoControls> {
     );
   }
 
-  String _formatResponsiveTimestamp(PlaybackSession session, bool isPortrait) {
+  String _formatResponsiveTimestamp(PlaybackSession session) {
     final current = Duration(seconds: session.currentPositionSeconds.value);
     final total = Duration(
       milliseconds: ((session.duration.value ?? 0.0) * 1000.0).toInt(),
@@ -368,7 +396,7 @@ class _VideoControlsState extends State<VideoControls> {
     );
   }
 
-  Widget _buildVolumeSlider(VideoPlayer player, bool isPortrait) {
+  Widget _buildVolumeSlider(VideoPlayer player, bool compact) {
     return SignalBuilder(
       builder: (context) {
         return Row(
@@ -376,7 +404,7 @@ class _VideoControlsState extends State<VideoControls> {
           children: [
             _buildMuteButton(player),
             SizedBox(
-              width: isPortrait ? 75 : 150,
+              width: compact ? 75 : 150,
               height: 32,
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:path/path.dart' as p;
 import 'package:signals/signals_flutter.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 
 class PlaylistModel {
   final Signal<List<PlaylistItem>> _entries;

@@ -7,30 +7,21 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/global_shortcuts.dart';
-import 'package:syncopathy/heresphere/heresphere_controller.dart';
-import 'package:syncopathy/heresphere/heresphere_media_resolver.dart';
-import 'package:syncopathy/heresphere/media_library_source.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/logging.dart';
-import 'package:syncopathy/media_library/media_badge.dart';
-import 'package:syncopathy/media_library/media_manager.dart';
-
 import 'package:syncopathy/model/battery_model.dart';
-import 'package:syncopathy/model/media_library_settings_model.dart';
-import 'package:syncopathy/model/media_filter_presets_model.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/notification_feed.dart';
+import 'package:syncopathy/platform/init/init.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
+import 'package:syncopathy/platform/library/library.dart' as media_library;
 import 'package:syncopathy/player/media_kit_player/media_kit_player.dart';
 import 'package:syncopathy/player/playback_session.dart';
-
 import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/syncopathy.dart';
 import 'package:syncopathy/update_checker.dart';
-
-import 'package:syncopathy/platform/init/init.dart';
 
 Future<Widget> _initializeAppAndRun({required bool simple}) async {
   syncopathySimpleMode = simple;
@@ -44,21 +35,7 @@ Future<Widget> _initializeAppAndRun({required bool simple}) async {
   await settings.load();
   getIt.registerSingleton<SettingsModel>(settings);
 
-  MediaLibrarySettingsModel? mediaSettings;
-  MediaManager? mediaManager;
-  HereSphereController? hereSphere;
-  if (!simple) {
-    mediaSettings = MediaLibrarySettingsModel();
-    await mediaSettings.load();
-    getIt.registerSingleton<MediaLibrarySettingsModel>(mediaSettings);
-
-    final filterPresets = MediaFilterPresetsModel();
-    await filterPresets.load();
-    getIt.registerSingleton<MediaFilterPresetsModel>(filterPresets);
-
-    mediaManager = MediaManager(settings);
-    getIt.registerSingleton<MediaManager>(mediaManager);
-  }
+  if (!simple) await media_library.initialize(settings);
 
   var batteryModel = BatteryModel();
   var videoPlayer = MediaKitPlayerImpl(
@@ -83,36 +60,6 @@ Future<Widget> _initializeAppAndRun({required bool simple}) async {
     batteryModel,
   );
 
-  // Built after the active session, because handing the clock to HereSphere and
-  // giving it back is the controller's job. Experimental and inert until the
-  // user enables it: constructing it only subscribes it to the settings that
-  // decide whether a socket is ever bound.
-  if (!simple && !kIsWeb) {
-    final resolver = HereSphereMediaResolver.fromService(oBox.mediaService);
-    hereSphere = HereSphereController(
-      settings,
-      MediaLibraryHereSphereSource(
-        oBox.mediaService,
-        categories: oBox.userCategoryService,
-        decorateThumbnails: () => settings.hereSphereDecorateThumbnails.value,
-        // The badges the library grid is showing, so the headset's thumbnails
-        // carry the same information the cards do rather than a second set
-        // configured somewhere else.
-        enabledBadgeIds: () =>
-            mediaSettings?.enabledBadges.value ?? defaultBadgeIds,
-        // The library filters the user already saved and named, republished as
-        // sections. Registered above, since this branch only runs when the
-        // media library does.
-        presets: () => getIt.get<MediaFilterPresetsModel>().presets.value,
-      ),
-      activeSession: activeSession,
-      localSession: videoPlayer,
-      resolveMedia: (id, resource) =>
-          resolver.byId(id) ?? resolver.byResource(resource),
-    );
-    getIt.registerSingleton<HereSphereController>(hereSphere);
-  }
-
   final alertManager = AlertManager();
   getIt.registerSingleton<AlertManager>(alertManager);
   unawaited(UpdateChecker.notifyIfUpdateAvailable());
@@ -125,10 +72,8 @@ Future<Widget> _initializeAppAndRun({required bool simple}) async {
       Provider.value(value: playerModel),
       Provider.value(value: batteryModel),
       ChangeNotifierProvider<AlertManager>.value(value: alertManager),
-      if (mediaSettings != null) Provider.value(value: mediaSettings),
-      if (!simple) Provider.value(value: getIt.get<MediaFilterPresetsModel>()),
-      if (mediaManager != null) Provider.value(value: mediaManager),
-      if (hereSphere != null) Provider.value(value: hereSphere),
+      if (!simple)
+        ...media_library.providers(settings, activeSession, videoPlayer),
     ],
     // HACK: I added this ExcludeSemantics because it spams some accessibility error 🤷‍♂️
     // [ERROR:flutter/shell/platform/common/accessibility_bridge.cc(114)] Failed to update ui::AXTree, error: Nodes left pending by the update: 76

@@ -28,6 +28,22 @@ The second command regenerates code for `@JsonSerializable` classes and ObjectBo
 flutter run
 ```
 
+## Browser
+
+Run `flutter run -d chrome` for local development. The browser always starts in Simple Mode.
+Use **Open files...** or drag in a local video and a `.funscript`. The browser must support the
+video codec. Web Bluetooth requires a compatible browser on HTTPS or localhost.
+
+The [Pages workflow](https://github.com/ofs69/syncopathy-web/blob/main/.github/workflows/deploy-pages.yml)
+builds a selected ref from this repository. To check the same URL prefix locally, run
+
+```bash
+flutter build web --release --no-wasm-dry-run --base-href /syncopathy-web/
+```
+
+Serve `build/web` at `/syncopathy-web/` on a local HTTP server. The Handy Web API backend
+uses the application ID described above. Any values compiled into a browser build are public.
+
 ## Build (Windows release)
 
 ```bash

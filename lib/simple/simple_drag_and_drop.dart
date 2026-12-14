@@ -1,5 +1,5 @@
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:syncopathy/notification_feed.dart';
+import 'package:syncopathy/simple/simple_mode/simple_file_loader.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
@@ -79,31 +79,14 @@ class _SimpleModeDragAndDropState extends State<SimpleModeDragAndDrop> {
     );
   }
 
-  // A drop is meant to be a single media file, optionally with its funscript.
-  static const int _maxDroppedFiles = 2;
-
-  void _handleFiles(List<DropItem> files) async {
-    if (files.length > _maxDroppedFiles) {
-      AlertManager.showError(
-        'Please drop at most $_maxDroppedFiles files '
-        '(a media file and its funscript).',
-      );
-      return;
-    }
-    final playerModel = context.read<PlayerModel>();
-
-    try {
-      for (var file in files) {
-        await SimpleMode.openFile(
-          playerModel,
-          file.name,
-          file.path,
-          file.mimeType,
-          () => file.readAsString(),
-        );
-      }
-    } catch (e) {
-      AlertManager.showError(e.toString());
-    }
-  }
+  Future<void> _handleFiles(List<DropItem> files) =>
+      SimpleMode.loader.openFiles(context.read<PlayerModel>(), [
+        for (final file in files)
+          SimpleFile(
+            file.name,
+            file.path,
+            file.mimeType,
+            () => file.readAsString(),
+          ),
+      ]);
 }

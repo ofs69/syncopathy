@@ -1,6 +1,6 @@
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
-import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/platform/playback_media/playback_media.dart';
 
 /// For UI purposes the position is reported in this many discrete steps.
 const int videoPlayerPositionFixedStepCount = 1000;

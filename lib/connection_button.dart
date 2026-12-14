@@ -6,7 +6,9 @@ import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/model/player_model.dart';
 
 class ConnectionButton extends StatelessWidget {
-  const ConnectionButton({super.key});
+  const ConnectionButton({super.key, this.compact = false});
+
+  final bool compact;
 
   Future<void> _confirmDisconnect(
     BuildContext context,
@@ -56,6 +58,16 @@ class ConnectionButton extends StatelessWidget {
           ),
         );
 
+        Widget button(Widget icon, String label, VoidCallback onPressed) {
+          if (compact) return IconButton(icon: icon, onPressed: onPressed);
+          return TextButton.icon(
+            icon: icon,
+            label: Text(label),
+            onPressed: onPressed,
+            style: buttonStyle,
+          );
+        }
+
         final Widget child;
         if (isConnecting) {
           // The scan/connect can otherwise spin forever; tapping tears the
@@ -63,15 +75,14 @@ class ConnectionButton extends StatelessWidget {
           child = Tooltip(
             key: const ValueKey('connecting'),
             message: 'Tap to cancel',
-            child: TextButton.icon(
-              icon: const SizedBox(
+            child: button(
+              const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
-              label: Text(isBluetooth ? "Scanning…" : "Connecting…"),
-              onPressed: () => playerModel.disconnectBackend(),
-              style: buttonStyle,
+              isBluetooth ? "Scanning…" : "Connecting…",
+              () => playerModel.disconnectBackend(),
             ),
           );
         } else {
@@ -88,16 +99,15 @@ class ConnectionButton extends StatelessWidget {
             message: connected
                 ? "Connected — tap to disconnect"
                 : "Disconnected — tap to connect",
-            child: TextButton.icon(
-              label: Text(connected ? "Connected" : "Disconnected"),
-              icon: Icon(
+            child: button(
+              Icon(
                 connected ? connectedIcon : disconnectedIcon,
                 color: connected ? successColor : colorScheme.error,
               ),
-              onPressed: () => connected
+              connected ? "Connected" : "Disconnected",
+              () => connected
                   ? _confirmDisconnect(context, playerModel)
                   : playerModel.connectBackend(),
-              style: buttonStyle,
             ),
           );
         }

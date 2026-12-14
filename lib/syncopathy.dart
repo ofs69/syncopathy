@@ -1,24 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
+import 'package:syncopathy/custom_app_bar.dart';
 import 'package:syncopathy/help_page.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
 import 'package:syncopathy/ioc.dart';
-import 'package:syncopathy/media_library/media_page.dart';
-import 'package:syncopathy/media_library/thumbnail_generator.dart';
-import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/notification_feed.dart';
-
+import 'package:syncopathy/platform/key_value_store/key_value_store_web.dart';
+import 'package:syncopathy/platform/library/library.dart' as media_library;
+import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/settings_page.dart';
 import 'package:syncopathy/simple/simple_drag_and_drop.dart';
 import 'package:syncopathy/video_player_page.dart';
-
-import 'package:syncopathy/custom_app_bar.dart';
+import 'package:syncopathy/web/player_layout.dart';
 import 'package:syncopathy/web/start_modal.dart';
 
 class Syncopathy extends StatelessWidget {
@@ -107,26 +105,19 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
   }
 
   Future<void> _startupModal() async {
-    final sharedPref = await SharedPreferences.getInstance();
-    final dismissedStartModal = sharedPref.getInt('dismissedStartModal') ?? 0;
-    if (dismissedStartModal >= StartupModal.currentModalVersion) return;
-    if (kIsWeb) {
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        // Show start modal
-        final dismiss = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => const StartupModal(),
-        );
-        // The modal can close without returning true (e.g. a plain pop); only
-        // record dismissal on an explicit true so it reappears otherwise.
-        if (dismiss == true) {
-          sharedPref.setInt(
-            'dismissedStartModal',
-            StartupModal.currentModalVersion,
-          );
-        }
-      });
+    if (!kIsWeb) return;
+    final storage = KeyValueStore();
+    final version = await storage.dismissedModalVersion();
+    if (version >= StartupModal.currentModalVersion) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final dismiss = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const StartupModal(),
+    );
+    if (dismiss == true) {
+      await storage.dismissModal(StartupModal.currentModalVersion);
     }
   }
 
@@ -220,17 +211,26 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return WebPlayerLayout(builder: _buildScaffold);
+    return _buildScaffold(context, false);
+  }
+
+  Widget _buildScaffold(BuildContext context, bool fullscreen) {
     final isPortrait = PlatformUtils.isPortrait(context);
     final withMedia = !syncopathySimpleMode;
     final selectedIndex = activePageIndex.value;
 
     return Scaffold(
       endDrawer: const AlertPanel(),
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: ExcludeFocus(child: CustomAppBar(widgetTitle: widget.title)),
-      ),
-      bottomNavigationBar: isPortrait
+      appBar: fullscreen
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(kToolbarHeight),
+              child: ExcludeFocus(
+                child: CustomAppBar(widgetTitle: widget.title),
+              ),
+            ),
+      bottomNavigationBar: isPortrait && !fullscreen
           ? NavigationBar(
               selectedIndex: selectedIndex,
               onDestinationSelected: _onTabChanged,
@@ -240,7 +240,7 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       body: SimpleModeDragAndDrop(
         child: Row(
           children: [
-            if (!isPortrait)
+            if (!isPortrait && !fullscreen)
               ExcludeFocus(
                 excluding: true,
                 child: NavigationRail(
@@ -264,7 +264,7 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                       : null,
                 ),
               ),
-            const VerticalDivider(thickness: 1, width: 1),
+            if (!fullscreen) const VerticalDivider(thickness: 1, width: 1),
             Expanded(
               child: Stack(
                 children: [
@@ -294,7 +294,7 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
   }
 
   Widget _buildStatus(BuildContext context) {
-    final count = ThumbnailGenerator().queueLength.value;
+    final count = media_library.thumbnailCount;
 
     if (count > 0) {
       final scheme = Theme.of(context).colorScheme;
@@ -354,7 +354,7 @@ class _PageContentState extends State<PageContent> {
     final withMedia = !syncopathySimpleMode;
 
     final List<Widget> pages = [
-      if (withMedia) const MediaPage(),
+      if (withMedia) media_library.mediaPage(),
       const VideoPlayerPage(),
       const SettingsPage(),
       const HelpPage(),
