@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/global_shortcuts.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_media_resolver.dart';
@@ -180,6 +181,7 @@ void main(List<String> args) async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
+  AppFonts.registerLicenses();
   initPlaybackEngine();
 
   String? openFile;

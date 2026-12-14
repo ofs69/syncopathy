@@ -17,10 +17,10 @@ Web version: https://ofs69.github.io/syncopathy-web/
 
 ```bash
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 ```
 
-The second command regenerates code for `@JsonSerializable`, `@freezed`, and ObjectBox entities. Re-run it whenever you modify any annotated class.
+The second command regenerates code for `@JsonSerializable` classes and ObjectBox entities. Re-run it whenever you modify any annotated class.
 
 ## Run
 

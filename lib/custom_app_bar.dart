@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/connection_button.dart';
 import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/heresphere/heresphere_status_button.dart';
@@ -141,7 +141,8 @@ class CustomAppBarState extends State<CustomAppBar> {
           child: Text(
             '${batteryModel.batteryLevel.value.toString().padLeft(3, ' ')}%',
             textAlign: TextAlign.end, // Aligns text against the icon
-            style: GoogleFonts.robotoMono(
+            style: const TextStyle(
+              fontFamily: AppFonts.mono,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),

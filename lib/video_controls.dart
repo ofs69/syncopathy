@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/heatmap.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
@@ -97,7 +97,9 @@ class _VideoControlsState extends State<VideoControls> {
                               padding: const EdgeInsets.all(10.0),
                               child: Text(
                                 _formatResponsiveTimestamp(session, isPortrait),
-                                style: GoogleFonts.robotoMono(),
+                                style: const TextStyle(
+                                  fontFamily: AppFonts.mono,
+                                ),
                               ),
                             );
                           },

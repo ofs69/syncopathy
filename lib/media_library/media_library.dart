@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/floating_toolbar.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
@@ -422,7 +422,7 @@ class _MediaLibraryState extends State<MediaLibrary> with EffectDispose {
                   mediaManager.indexingStatus.value ?? "Indexing...",
                   style: Theme.of(
                     context,
-                  ).textTheme.bodySmall?.merge(GoogleFonts.robotoMono()),
+                  ).textTheme.bodySmall?.copyWith(fontFamily: AppFonts.mono),
                 );
               } else {
                 final total = oBox.mediaService.allMediaFiles.value.length;
@@ -430,7 +430,7 @@ class _MediaLibraryState extends State<MediaLibrary> with EffectDispose {
                   '${mediaFiles.length} / $total videos',
                   style: Theme.of(
                     context,
-                  ).textTheme.bodySmall?.merge(GoogleFonts.robotoMono()),
+                  ).textTheme.bodySmall?.copyWith(fontFamily: AppFonts.mono),
                 );
               }
             },

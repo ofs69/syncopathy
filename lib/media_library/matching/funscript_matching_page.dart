@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
 import 'package:syncopathy/media_library/matching/fuzzy_matcher.dart';
@@ -270,7 +270,7 @@ class _FunscriptMatchingPageState extends State<FunscriptMatchingPage> {
 
   Widget _buildStatus(BuildContext context) {
     final theme = Theme.of(context);
-    final mono = theme.textTheme.bodySmall?.merge(GoogleFonts.robotoMono());
+    final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: AppFonts.mono);
     final status = _session.status.value;
 
     if (status != null) {
@@ -1477,9 +1477,10 @@ class _PathLine extends StatelessWidget {
                 elidePath(path),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall
-                    ?.merge(GoogleFonts.robotoMono())
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: AppFonts.mono,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

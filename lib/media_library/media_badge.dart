@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 
@@ -72,7 +72,8 @@ const double mediaBadgeSpacing = 2.0;
 TextStyle mediaBadgeTextStyle({
   required Color color,
   double fontSize = mediaBadgeFontSize,
-}) => GoogleFonts.robotoMono(
+}) => TextStyle(
+  fontFamily: AppFonts.mono,
   color: color,
   fontSize: fontSize,
   fontWeight: FontWeight.bold,

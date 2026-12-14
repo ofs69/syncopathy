@@ -1,8 +1,8 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -463,7 +463,7 @@ class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
                 title: Text('Stats for nerds'),
                 subtitle: Text(
                   hspState.toString(),
-                  style: GoogleFonts.robotoMono(),
+                  style: const TextStyle(fontFamily: AppFonts.mono),
                 ),
                 isThreeLine: true,
               );

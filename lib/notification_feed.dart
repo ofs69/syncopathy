@@ -1,7 +1,7 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:uuid/uuid.dart';
@@ -251,7 +251,7 @@ class _AlertItemState extends State<AlertItem> {
               padding: const EdgeInsets.all(16.0),
               child: SelectableText(
                 widget.alert.stackTrace.toString(),
-                style: GoogleFonts.robotoMono(fontSize: 12),
+                style: const TextStyle(fontFamily: AppFonts.mono, fontSize: 12),
               ),
             ),
         ],

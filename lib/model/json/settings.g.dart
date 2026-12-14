@@ -123,12 +123,22 @@ const _$SettingsJsonSchema = {
     'embeddedVideoPlayer': {'type': 'boolean', 'default': false},
     'autoSwitchToVideoPlayerTab': {'type': 'boolean', 'default': false},
     'invert': {'type': 'boolean', 'default': false},
-    'playerBackendType': {'type': 'object'},
+    'playerBackendType': {
+      'enum': [
+        'handyStrokerStreamingBluetooth',
+        'handyStrokerStreamingWeb',
+        'handyStrokerCommand',
+        'buttplugStrokerCommand',
+      ],
+      'default': 'handyStrokerStreamingBluetooth',
+    },
     'autoReconnect': {'type': 'boolean', 'default': false},
     'autoHomeOnPause': {'type': 'boolean', 'default': false},
     'homeMoveDurationMs': {'type': 'integer', 'default': 600},
     'funscriptGraphEnabled': {'type': 'boolean', 'default': true},
-    'hwdecMode': {'type': 'object'},
+    'hwdecMode': {
+      'enum': ['autoCopy', 'autoSafe', 'none'],
+    },
     'customShortcuts': {
       'type': 'object',
       'additionalProperties': {r'$ref': r'#/$defs/ShortcutBinding'},
@@ -137,7 +147,10 @@ const _$SettingsJsonSchema = {
     'hereSphereEnabled': {'type': 'boolean', 'default': false},
     'hereSpherePort': {'type': 'integer', 'default': 9678},
     'hereSphereBindAddress': {'type': 'string', 'default': '0.0.0.0'},
-    'hereSphereDeviceOwner': {'type': 'object'},
+    'hereSphereDeviceOwner': {
+      'enum': ['syncopathy', 'hereSphere'],
+      'default': 'syncopathy',
+    },
     'hereSphereTimestampAutoDetect': {
       'type': 'boolean',
       'description':

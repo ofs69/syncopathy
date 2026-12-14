@@ -44,7 +44,18 @@ const _$MediaLibrarySettingsJsonSchema = {
   r'$schema': 'https://json-schema.org/draft/2020-12/schema',
   'type': 'object',
   'properties': {
-    'sortOption': {'type': 'object'},
+    'sortOption': {
+      'enum': [
+        'title',
+        'speed',
+        'depth',
+        'duration',
+        'dateAdded',
+        'playCount',
+        'random',
+      ],
+      'default': 'title',
+    },
     'isSortAscending': {'type': 'boolean', 'default': true},
     'videosPerRow': {'type': 'integer', 'default': 4},
     'showVideoTitles': {'type': 'boolean', 'default': false},
@@ -57,7 +68,9 @@ const _$MediaLibrarySettingsJsonSchema = {
     'separateFavorites': {'type': 'boolean', 'default': true},
     'visibilityFilters': {
       'type': 'array',
-      'items': {'type': 'object'},
+      'items': {
+        'enum': ['hideFavorite', 'hideDisliked', 'hideUnrated'],
+      },
       'default': [],
     },
   },

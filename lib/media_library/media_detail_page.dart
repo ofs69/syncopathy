@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/funscript_algo.dart';
 import 'package:syncopathy/helper/debouncer.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
@@ -653,7 +653,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> with EffectDispose {
                   Expanded(
                     child: Text(
                       _pathSignal.value,
-                      style: GoogleFonts.robotoMono().copyWith(
+                      style: TextStyle(
+                        fontFamily: AppFonts.mono,
                         color: fileNotFound ? Colors.red : null,
                         decoration: fileNotFound
                             ? TextDecoration.lineThrough
@@ -726,7 +727,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> with EffectDispose {
           Expanded(
             child: Text(
               value,
-              style: GoogleFonts.robotoMono(),
+              style: const TextStyle(fontFamily: AppFonts.mono),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -798,7 +799,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> with EffectDispose {
                     ),
                     Text(
                       'Hash: ${fs.funscriptHash}',
-                      style: GoogleFonts.robotoMono(
+                      style: TextStyle(
+                        fontFamily: AppFonts.mono,
                         fontSize: 12,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
