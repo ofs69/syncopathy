@@ -20,8 +20,11 @@ import 'package:universal_ble/universal_ble.dart';
 
 // Takes care of serializationg and deserialization on two separate isolates
 class ProtobufWorker {
-  late Isolate _isolateSerialize;
-  late Isolate _isolateDeserialize;
+  Isolate? _isolateSerialize;
+  Isolate? _isolateDeserialize;
+  ReceivePort? _receiveSerializePort;
+  ReceivePort? _receiveDeserializePort;
+  Future<void>? _startup;
 
   SendPort? _sendSerializePort;
   SendPort? _sendDeserializePort;
@@ -33,10 +36,12 @@ class ProtobufWorker {
   Stream<RpcMessage> get deserializeStream =>
       _resultDeserializeController.stream;
 
-  Future<void> spawn() async {
+  Future<void> spawn() => _startup ??= _spawn();
+
+  Future<void> _spawn() async {
     // Serialization isolate
     if (!kIsWeb) {
-      final receiveSerializePort = ReceivePort();
+      final receiveSerializePort = _receiveSerializePort = ReceivePort();
       _isolateSerialize = await Isolate.spawn(
         _isolateSerializeEntry,
         receiveSerializePort.sendPort,
@@ -55,7 +60,7 @@ class ProtobufWorker {
 
     // Deserialization isolate
     if (!kIsWeb) {
-      final receiveDeserializePort = ReceivePort();
+      final receiveDeserializePort = _receiveDeserializePort = ReceivePort();
       _isolateDeserialize = await Isolate.spawn(
         _isolateDeserializeEntry,
         receiveDeserializePort.sendPort,
@@ -74,9 +79,15 @@ class ProtobufWorker {
   }
 
   Future<void> dispose() async {
-    if (!kIsWeb) {
-      _isolateDeserialize.kill();
-      _isolateSerialize.kill();
+    try {
+      await _startup;
+    } finally {
+      _isolateDeserialize?.kill();
+      _isolateSerialize?.kill();
+      _receiveDeserializePort?.close();
+      _receiveSerializePort?.close();
+      await _resultDeserializeController.close();
+      await _resultSerializeController.close();
     }
   }
 
@@ -126,7 +137,7 @@ class ProtobufWorker {
 class _PendingRequest {
   final int id;
   final DateTime sentAt;
-  final Completer<Response> completer;
+  final Completer<Response?> completer;
   _PendingRequest(this.id, this.sentAt, this.completer);
 }
 
@@ -154,7 +165,9 @@ class HandyBle with EffectDispose implements IHspCommands {
   final Signal<BatteryState?> _batteryState = signal(null);
   Timer? _batteryPolling;
 
-  late final ReadonlySignal<bool> isConnected;
+  final _connected = signal(true);
+  ReadonlySignal<bool> get isConnected => _connected;
+  late final StreamSubscription<bool> _connectionSubscription;
 
   final Signal<int> _strokeRangeMin;
   final Signal<int> _strokeRangeMax;
@@ -172,14 +185,19 @@ class HandyBle with EffectDispose implements IHspCommands {
   final ProtobufWorker _worker = ProtobufWorker();
 
   final _applyStrokeRangeDebouncer = Debouncer(milliseconds: 500);
+  bool _disposed = false;
+  Future<void>? _disposal;
   int estimatedAverageOffset = 0;
 
   HandyBle(this._device, this._strokeRangeMin, this._strokeRangeMax) {
-    isConnected = _device.device.connectionStream.toSyncSignal(true);
+    _connectionSubscription = _device.device.connectionStream.listen((
+      connected,
+    ) {
+      if (!_disposed) _connected.value = connected;
+    });
     _bufferReceivedSubscription = _device.rx.onValueReceived.listen(
       _bufferReceived,
     );
-    _device.rx.notifications.subscribe();
     _deserializeSubscription = _worker.deserializeStream.listen(
       _rpcMessageReceived,
     );
@@ -201,8 +219,12 @@ class HandyBle with EffectDispose implements IHspCommands {
       DateTime.now().millisecondsSinceEpoch + estimatedAverageOffset;
 
   Future<void> init() async {
+    await _device.rx.notifications.subscribe();
+    if (_disposed) return;
     await _worker.spawn();
+    if (_disposed) return;
     final range = await sliderStrokeGet();
+    if (_disposed) return;
     if (range != null) {
       _strokeRangeMin.value = range.$1;
       _strokeRangeMax.value = range.$2;
@@ -210,9 +232,11 @@ class HandyBle with EffectDispose implements IHspCommands {
 
     // Capabilities
     final caps = await getCapabilities();
+    if (_disposed) return;
     if (caps != null) {
       if (caps.battery) {
         final battery = await getBatteryState();
+        if (_disposed) return;
         _batteryState.value = battery;
         _batteryPolling = Timer.periodic(Duration(seconds: 3), (_) async {
           try {
@@ -234,6 +258,7 @@ class HandyBle with EffectDispose implements IHspCommands {
         tries: 10,
         delay: const Duration(milliseconds: 100),
         sample: () async {
+          if (_disposed) throw StateError('Bluetooth connection closed');
           final start = DateTime.now().millisecondsSinceEpoch;
           await getClockOffset();
           final server = DateTime.now().millisecondsSinceEpoch;
@@ -248,6 +273,7 @@ class HandyBle with EffectDispose implements IHspCommands {
         "Estimated average offset: $estimatedAverageOffset RTD: $averageRtd",
       );
       final offset = await getClockOffset();
+      if (_disposed) return;
       final clockOffset = serverTime() - offset!.time;
       await setClockOffset(clockOffset, rtd: averageRtd);
     }
@@ -255,13 +281,19 @@ class HandyBle with EffectDispose implements IHspCommands {
 
   static Future<HandyBle?> startScanning(
     Signal<int> strokeMin,
-    Signal<int> strokeMax,
-  ) async {
+    Signal<int> strokeMax, {
+    required Completer<void> cancellation,
+  }) async {
     final device = await BluetoothConnector().scanForDevice(
       serviceUuid,
       txUuid,
       rxUuid,
+      cancelled: cancellation.future,
     );
+    if (device != null && cancellation.isCompleted) {
+      await device.device.disconnect();
+      return null;
+    }
     return device == null ? null : HandyBle(device, strokeMin, strokeMax);
   }
 
@@ -343,12 +375,13 @@ class HandyBle with EffectDispose implements IHspCommands {
   }
 
   Future<Response?> _sendRequestFuture(Request request) async {
+    if (_disposed) return null;
     request.id = messageId;
     final message = RpcMessage(
       type: MessageType.MESSAGE_TYPE_REQUEST,
       request: request,
     );
-    final completer = Completer<Response>();
+    final completer = Completer<Response?>();
     _messageCompleters.add(
       _PendingRequest(request.id, DateTime.now(), completer),
     );
@@ -357,6 +390,7 @@ class HandyBle with EffectDispose implements IHspCommands {
   }
 
   void _sendRequest(Request request) {
+    if (_disposed) return;
     if (kDebugMode) debugPrint(request.whichParams().toString());
     request.id = noCompletionId;
     final message = RpcMessage(
@@ -366,18 +400,34 @@ class HandyBle with EffectDispose implements IHspCommands {
     _worker.sendToSerialize(message);
   }
 
-  Future<void> dispose() async {
+  Future<void> dispose() => _disposal ??= _dispose();
+
+  Future<void> _dispose() async {
+    _disposed = true;
     effectDispose();
     _batteryPolling?.cancel();
+    _applyStrokeRangeDebouncer.dispose();
+    for (final request in _messageCompleters) {
+      if (!request.completer.isCompleted) request.completer.complete(null);
+    }
+    _messageCompleters.clear();
     try {
+      try {
+        await Future.wait([
+          _connectionSubscription.cancel(),
+          _bufferReceivedSubscription.cancel(),
+          _deserializeSubscription.cancel(),
+          _serializeSubscription.cancel(),
+        ]);
+      } finally {
+        await _worker.dispose();
+      }
       await _device.rx.notifications.unsubscribe();
       await _device.rx.unsubscribe();
-
-      await _bufferReceivedSubscription.cancel();
-      await _deserializeSubscription.cancel();
-      await _serializeSubscription.cancel();
-      await _worker.dispose();
-
+    } catch (e) {
+      debugPrint('Error during BLE cleanup: $e');
+    }
+    try {
       await Future.delayed(const Duration(milliseconds: 300));
       await _device.device.disconnect();
     } catch (e) {

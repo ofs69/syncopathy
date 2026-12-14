@@ -1,0 +1,188 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+import 'package:flutter/widgets.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+Future<void> main(List<String> args) async {
+  final report = File(args[0]);
+  void log(Object value) => report.writeAsStringSync(
+    jsonEncode(value) + '\n',
+    mode: FileMode.append,
+    flush: true,
+  );
+  Timer(const Duration(seconds: 60), () {
+    log('timeout');
+    exit(2);
+  });
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
+    MediaKit.ensureInitialized();
+    FlutterError.onError = (error) {
+      log(error.toString());
+      exit(3);
+    };
+    final bench = DynamicLibrary.open('media_kit_video_plugin.dll')
+        .lookupFunction<
+          Double Function(Int32, Int32),
+          double Function(int, int)
+        >('Bench');
+    final width = int.parse(args[2]);
+    final gpu = args[3] == 'gpu';
+    final decoder = gpu ? 'auto-safe' : 'no';
+    final stress = args[4] == 'stress';
+    final player = Player(
+      configuration: PlayerConfiguration(
+        vo: 'libmpv',
+        aditionalLibMpvOptions: {
+          'config': 'no',
+          'load-scripts': 'no',
+          'ao': 'null',
+          'hwdec': decoder,
+        },
+      ),
+    );
+    player.stream.error.listen((message) => log({'error': message}));
+    final controller = VideoController(
+      player,
+      configuration: VideoControllerConfiguration(
+        vo: 'libmpv',
+        hwdec: decoder,
+        enableHardwareAcceleration: gpu,
+        width: 1,
+        height: 1,
+      ),
+    );
+    runApp(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Video(controller: controller, controls: null, wakelock: false),
+      ),
+    );
+    await controller.platform.future;
+    final mpv = player.platform as NativePlayer;
+    Future<void> waitFor(bool Function() check, String message) async {
+      for (var i = 0; i < 300; i++) {
+        if (check()) return;
+        await Future.delayed(const Duration(milliseconds: 10));
+      }
+      throw StateError(message);
+    }
+
+    await player.open(Media(args[1]), play: false);
+    await waitFor(
+      () => player.state.width != null && controller.id.value != null,
+      'open',
+    );
+    final id = controller.id.value;
+    Future<void> resize(int w) async {
+      final h = w * 9 ~/ 16;
+      await controller.setSize(width: w, height: h);
+      await waitFor(
+        () =>
+            controller.rect.value?.width == w &&
+            controller.rect.value?.height == h,
+        'resize $w',
+      );
+      if ((gpu || args[7] == 'current') && controller.id.value != id) {
+        throw StateError('texture ID changed');
+      }
+    }
+
+    await resize(width);
+    await player.play();
+    await Future.delayed(const Duration(seconds: 2));
+    Future<Map<String, String>> snapshot() async => {
+      for (final k in [
+        'time-pos',
+        'frame-drop-count',
+        'decoder-frame-drop-count',
+        'hwdec-current',
+        'current-vo',
+        'container-fps',
+        'width',
+        'height',
+      ])
+        k: await mpv.getProperty(k),
+    };
+    log({
+      'begin': await snapshot(),
+      'texture': [controller.rect.value?.width, controller.rect.value?.height],
+    });
+    final memory = <List<double>>[];
+    void sample() => memory.add([bench(7, 0), bench(8, 0)]);
+    sample();
+    final timer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => sample(),
+    );
+    bench(0, 0);
+    if (stress) {
+      int callbacksSince(int index) {
+        final count = bench(3, 0).toInt();
+        return [
+          for (var i = index; i < count; i++) bench(4, i),
+        ].where((kind) => kind == (gpu ? 1 : 2)).length;
+      }
+
+      for (var j = 0; j < 4; j++) {
+        await player.pause();
+        await player.seek(Duration(seconds: j + 1));
+        await waitFor(
+          () =>
+              !player.state.playing &&
+              (player.state.position.inMilliseconds - 1000 * (j + 1)).abs() <
+                  100,
+          'seek while paused $j',
+        );
+        for (var i = 0; i < 10; i++) {
+          if (i == 5) await player.play();
+          await resize(i.isEven ? 960 : width);
+          final index = bench(3, 0).toInt();
+          await Future.delayed(const Duration(milliseconds: 60));
+          if (i >= 5) {
+            await waitFor(() => callbacksSince(index) > 0, 'playing resize $i');
+          }
+        }
+        final index = bench(3, 0).toInt();
+        await player.open(Media(args[5 + j % 2]));
+        final expected = int.parse(
+          args[5 + j % 2].split(Platform.pathSeparator).last.split('.').first,
+        );
+        await waitFor(
+          () =>
+              player.state.width == expected &&
+              player.state.position.inMilliseconds > 200 &&
+              callbacksSince(index) >= 3,
+          'switch $j',
+        );
+      }
+    } else {
+      await Future.delayed(Duration(seconds: int.parse(args[4])));
+    }
+    final elapsed = bench(1, 0);
+    final cpu = bench(2, 0);
+    timer.cancel();
+    sample();
+    final count = bench(3, 0).toInt();
+    log({
+      'end': await snapshot(),
+      'elapsed': elapsed,
+      'cpu': cpu,
+      'memory': memory,
+      'events': [
+        for (var i = 0; i < count; i++)
+          [bench(4, i).toInt(), bench(5, i), bench(6, i)],
+      ],
+    });
+    await player.dispose().timeout(const Duration(seconds: 5));
+    await Future.delayed(const Duration(milliseconds: 400));
+    log('disposed');
+    exit(0);
+  } catch (e, stack) {
+    log({'error': '$e\n$stack'});
+    exit(1);
+  }
+}

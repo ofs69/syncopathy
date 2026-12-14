@@ -232,7 +232,7 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
     final playlistModel = currentPlaylist.value;
     final index = playlistModel.getIndexForVideo(media);
     if (index >= 0 && index < playlistModel.entries.value.length) {
-      player.jump(index);
+      await player.jump(index);
       return;
     }
 

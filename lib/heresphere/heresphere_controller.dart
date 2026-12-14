@@ -226,8 +226,11 @@ class HereSphereController with EffectDispose {
   /// secret is the password the player is prompted for. Every URL that does
   /// carry a session token is handed out by the server after that login, never
   /// typed by a person.
-  String urlFor(String host) =>
-      'http://$host:${_settings.hereSpherePort.value}';
+  String urlFor(String host) => Uri(
+    scheme: 'http',
+    host: host,
+    port: server.port ?? _settings.hereSpherePort.value,
+  ).toString();
 
   /// Sets the password every client must present.
   ///

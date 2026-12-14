@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/generated/constants.pb.dart';
@@ -14,8 +16,9 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   @override
   ReadonlySignal<bool> get connected => _connected;
   late final ReadonlySignal<bool> _connected = computed(() {
-    return _handyBle.value?.isConnected.value ?? false;
+    return _ready.value && (_handyBle.value?.isConnected.value ?? false);
   });
+  final Signal<bool> _ready = signal(false);
 
   @override
   ReadonlySignal<bool> get isConnecting => _isConnecting;
@@ -56,7 +59,10 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   /// scan that never found anything has already told the user so.
   bool _wasConnected = false;
   bool _reconnecting = false;
+  Future<void>? _closingLink;
   bool _disposed = false;
+  Completer<void>? _cancelConnection;
+  Future<void>? _connectionAttempt;
 
   @override
   ReadonlySignal<HspStateAdapter?> get hspStateAdapter => _hspStateAdapter;
@@ -76,18 +82,24 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     });
     effectAdd([
       effect(() {
-        if (connected.value) {
-          _wasConnected = true;
-          return;
+        final battery = _handyBle.value?.batteryState.value;
+        batteryModel.hasBattery.value = battery != null;
+        if (battery != null) {
+          batteryModel.chargerConnected.value = battery.chargerConnected;
+          batteryModel.batteryLevel.value = battery.level;
         }
-
-        _handyBle.value?.dispose();
-        _handyBle.value = null;
-        batteryModel.hasBattery.value = false;
-
-        // untracked: the retry reads settings and drives tryConnect, none of
-        // which should become a dependency of this effect.
-        if (_wasConnected) untracked(_reconnectAfterLoss);
+      }),
+      effect(() {
+        final ble = _handyBle.value;
+        if (ble == null || ble.isConnected.value) return;
+        untracked(() {
+          _ready.value = false;
+          _handyBle.value = null;
+          _closingLink = ble.dispose();
+          if (_wasConnected && !_isConnecting.value) {
+            unawaited(_reconnectAfterLoss());
+          }
+        });
       }),
     ]);
   }
@@ -142,15 +154,32 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
 
   @override
   Future<void> tryConnect() async {
-    await _handyBle.value?.dispose();
-    _handyBle.value = null;
+    if (_disposed) return;
+    await (_connectionAttempt ??= _connect().whenComplete(() {
+      _connectionAttempt = null;
+    }));
+  }
 
-    _isConnecting.value = true;
+  Future<void> _connect() async {
+    final cancellation = _cancelConnection = Completer<void>();
+    batch(() {
+      _isConnecting.value = true;
+      _ready.value = false;
+    });
     try {
+      await _closingLink;
+      await _handyBle.value?.dispose();
+      _handyBle.value = null;
+      if (cancellation.isCompleted) return;
       final ble = await HandyBle.startScanning(
         settingsModel.min,
         settingsModel.max,
+        cancellation: cancellation,
       );
+      if (cancellation.isCompleted) {
+        await ble?.dispose();
+        return;
+      }
       _handyBle.value = ble;
       if (ble == null) {
         // scanForDevice already timed out (30s) or found nothing.
@@ -161,30 +190,36 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
         return;
       }
       await ble.init();
+      if (cancellation.isCompleted) return;
+      if (!ble.isConnected.value) {
+        _reportConnectFailure(
+          'The Handy disconnected during setup. Try connecting again.',
+        );
+        return;
+      }
 
       // TODO: this is jank
       ble.hspThresholdReached = (starving) =>
           hspThresholdReachedHandler?.call(starving);
       ble.hspLooped = () => hspLoopHandler?.call();
 
-      effectAdd([
-        effect(() {
-          final battery = _handyBle.value?.batteryState.value;
-          batteryModel.hasBattery.value = battery != null;
-          if (battery != null) {
-            batteryModel.chargerConnected.value = battery.chargerConnected;
-            batteryModel.batteryLevel.value = battery.level;
-          }
-        }),
-      ]);
+      _wasConnected = true;
+      _ready.value = true;
     } catch (e) {
       // A thrown scan/init (adapter off, permission denied, GATT failure)
       // would otherwise strand the button on "Scanning…" and leak the
       // half-open handle. Tear it down and surface a reason.
       await _handyBle.value?.dispose();
       _handyBle.value = null;
-      _reportConnectFailure("Couldn't connect to the Handy: $e");
+      if (!cancellation.isCompleted) {
+        _reportConnectFailure(
+          "Couldn't connect to the Handy. Check Bluetooth and try again.",
+          details: e,
+        );
+      }
     } finally {
+      if (!cancellation.isCompleted) cancellation.complete();
+      _cancelConnection = null;
       _isConnecting.value = false;
     }
   }
@@ -192,10 +227,11 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   /// A failed attempt is only worth an alert when the user asked for this
   /// connection; while reconnecting, [_reconnectAfterLoss] reports the outcome
   /// once instead of once per attempt.
-  void _reportConnectFailure(String message) {
+  void _reportConnectFailure(String message, {Object? details}) {
     if (_reconnecting) {
-      Logger.warning(message);
+      Logger.warning(details == null ? message : '$message\n$details');
     } else {
+      if (details != null) Logger.error(message, details);
       AlertManager.showError(message);
     }
   }
@@ -203,11 +239,20 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   @override
   Future<void> dispose() async {
     _disposed = true;
+    final cancellation = _cancelConnection;
+    if (cancellation != null && !cancellation.isCompleted) {
+      cancellation.complete();
+    }
     await super.dispose();
     await _handyBle.value?.dispose();
     _handyBle.value = null;
+    _ready.value = false;
+    batteryModel.hasBattery.value = false;
+    await _connectionAttempt;
+    await _closingLink;
   }
 
   @override
-  IHspCommands? get hspCommandTarget => _handyBle.value;
+  IHspCommands? get hspCommandTarget =>
+      connected.value ? _handyBle.value : null;
 }

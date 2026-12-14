@@ -145,11 +145,8 @@ void main() {
       await settle();
       expect(settings.hereSphereHasPassword.value, isFalse);
 
-      // urlFor reports the configured port, which is 0 here because the OS picked
-      // the real one. Substitute what actually got bound.
-      final bound = controller
-          .urlFor('127.0.0.1')
-          .replaceFirst('127.0.0.1:0', '127.0.0.1:${controller.server.port}');
+      final bound = controller.urlFor('127.0.0.1');
+      expect(Uri.parse(bound).port, controller.server.port);
 
       final client = HttpClient();
       addTearDown(() => client.close(force: true));
@@ -466,9 +463,7 @@ void main() {
       await controller.setPassword('hunter2');
       await settle();
 
-      final url = controller
-          .urlFor('127.0.0.1')
-          .replaceFirst('127.0.0.1:0', '127.0.0.1:${controller.server.port}');
+      final url = controller.urlFor('127.0.0.1');
       final client = HttpClient();
       addTearDown(() => client.close(force: true));
       final request = await client.postUrl(Uri.parse(url));
@@ -497,9 +492,7 @@ void main() {
         settings.hereSphereEnabled.value = true;
         await settle();
 
-        final url = controller
-            .urlFor('127.0.0.1')
-            .replaceFirst('127.0.0.1:0', '127.0.0.1:${controller.server.port}');
+        final url = controller.urlFor('127.0.0.1');
         final client = HttpClient();
         addTearDown(() => client.close(force: true));
         await (await (await client.getUrl(

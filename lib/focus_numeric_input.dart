@@ -22,6 +22,12 @@ class FocusNumericInput extends StatefulWidget {
 }
 
 class _FocusNumericInputState extends State<FocusNumericInput> {
+  static final _signedInteger = RegExp(r'^-?[0-9]*$');
+  static final _signedInput = TextInputFormatter.withFunction(
+    (oldValue, newValue) =>
+        _signedInteger.hasMatch(newValue.text) ? newValue : oldValue,
+  );
+
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 
@@ -51,21 +57,16 @@ class _FocusNumericInputState extends State<FocusNumericInput> {
 
   void _onFocusChange() {
     if (!_focusNode.hasFocus) {
-      var text = _controller.text;
-      if (text.isEmpty) {
-        text = '0';
-      }
-      var parsedValue = double.tryParse(text);
-      if (parsedValue != null) {
-        final min = widget.min;
-        final max = widget.max;
-        if (min != null && parsedValue < min) parsedValue = min;
-        if (max != null && parsedValue > max) parsedValue = max;
-        widget.onChanged(parsedValue);
-      }
-    }
-
-    if (_focusNode.hasFocus) {
+      final raw = _controller.text;
+      var value = double.tryParse(raw.isEmpty ? '0' : raw) ?? widget.value;
+      final min = widget.min;
+      final max = widget.max;
+      if (min != null && value < min) value = min;
+      if (max != null && value > max) value = max;
+      final display = value.round().toString();
+      if (display != raw) _controller.text = display;
+      widget.onChanged(value);
+    } else {
       _controller.selection = TextSelection(
         baseOffset: 0,
         extentOffset: _controller.text.length,
@@ -75,6 +76,7 @@ class _FocusNumericInputState extends State<FocusNumericInput> {
 
   @override
   Widget build(BuildContext context) {
+    final signed = (widget.min ?? 0) < 0;
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
@@ -83,9 +85,9 @@ class _FocusNumericInputState extends State<FocusNumericInput> {
         border: const OutlineInputBorder(),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       ),
-      keyboardType: TextInputType.number,
+      keyboardType: TextInputType.numberWithOptions(signed: signed),
       inputFormatters: <TextInputFormatter>[
-        FilteringTextInputFormatter.digitsOnly,
+        signed ? _signedInput : FilteringTextInputFormatter.digitsOnly,
       ],
     );
   }

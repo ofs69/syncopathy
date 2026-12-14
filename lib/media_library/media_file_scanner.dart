@@ -57,6 +57,19 @@ class MediaFileScanner {
     return MediaType.unknown;
   }
 
+  /// Checks a stored file path against unreadable folders without touching disk.
+  /// The folder paths must be canonicalized once by the caller.
+  static bool isWithinSkippedFolder(String path, Set<String> folders) {
+    if (folders.isEmpty) return false;
+    var directory = p.dirname(p.canonicalize(path));
+    while (!folders.contains(directory)) {
+      final parent = p.dirname(directory);
+      if (parent == directory) return false;
+      directory = parent;
+    }
+    return true;
+  }
+
   /// Recursively lists [searchPaths], splitting entries into media files (by
   /// extension) and `.funscript` files.
   ///

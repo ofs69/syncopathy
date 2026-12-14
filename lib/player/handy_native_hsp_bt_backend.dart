@@ -16,6 +16,7 @@ class HandyNativeHspBluetoothBackend extends HandyBluetoothBackendBase
   @override
   Future<void> tryConnect() async {
     await super.tryConnect();
+    if (!connected.value) return;
     hspThresholdReachedHandler = handleThresholdReached;
     hspLoopHandler = handleLoop;
     hspSetup();

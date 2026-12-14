@@ -10,7 +10,7 @@ import 'package:syncopathy/helper/platform_utils.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/media_library/media_page.dart';
 import 'package:syncopathy/media_library/thumbnail_generator.dart';
-import 'package:syncopathy/model/player_model.dart';
+import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/notification_feed.dart';
 
@@ -61,6 +61,19 @@ class Syncopathy extends StatelessWidget {
   }
 }
 
+/// Watch file changes only. A settings edit or a manual tab change should
+/// never send the user back to an already open video.
+VoidCallback onMediaOpened(
+  ReadonlySignal<PlaybackSession> session,
+  ReadonlySignal<bool> enabled,
+  VoidCallback showPlayer,
+) {
+  final path = computed(() => session.value.currentMedia.value?.mediaPath);
+  return effect(() {
+    if (path.value != null && enabled.peek()) untracked(showPlayer);
+  });
+}
+
 class _NavItem {
   final IconData icon;
   final IconData selectedIcon;
@@ -98,12 +111,14 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
   @override
   void initState() {
     super.initState();
-    final playerModel = context.read<PlayerModel>();
-
+    final session = context.read<ActivePlaybackSession>().session;
+    final settings = context.read<SettingsModel>();
     effectAdd([
-      effect(() {
-        _handleVideoChange(playerModel.currentlyOpen.value);
-      }),
+      onMediaOpened(
+        session,
+        settings.autoSwitchToVideoPlayerTab,
+        () => _onTabChanged(_videoPlayerTabIndex),
+      ),
     ]);
 
     _startupModal();
@@ -136,6 +151,7 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
   @override
   void dispose() {
     effectDispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -145,6 +161,7 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
     }
 
     _selectedIndex = index;
+    if (!_pageController.hasClients) return;
     final int currentPage = _pageController.page?.round() ?? _selectedIndex;
     final int pageDelta = (index - currentPage).abs();
     // Scale the duration with the distance jumped, but clamp it so crossing
@@ -158,20 +175,6 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       duration: Duration(milliseconds: durationMs),
       curve: Curves.ease,
     );
-  }
-
-  void _handleVideoChange(MediaFunscript? currentlyOpen) {
-    final settings = context.read<SettingsModel>();
-
-    if (currentlyOpen != null && settings.autoSwitchToVideoPlayerTab.value) {
-      final videoTab = _videoPlayerTabIndex;
-      _selectedIndex = videoTab;
-      _pageController.animateToPage(
-        videoTab,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.ease,
-      );
-    }
   }
 
   // Single source of truth for the navigation entries; both the rail and the

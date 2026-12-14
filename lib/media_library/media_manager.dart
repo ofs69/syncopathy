@@ -190,7 +190,7 @@ class MediaManager {
     AlertManager.showWarning(
       'Skipped ${skippedPaths.length} '
       '${skippedPaths.length == 1 ? 'folder' : 'folders'} '
-      'that could not be read:\n$examples'
+      'that could not be read. Existing entries were kept:\n$examples'
       '${remaining > 0 ? '\n…and $remaining more (see the log)' : ''}',
     );
   }
@@ -230,8 +230,13 @@ class MediaManager {
       final mediaBox = oBox.store.box<MediaFile>();
       final funscriptBox = oBox.store.box<FunscriptFile>();
 
-      final funscriptMap = _reconcileFunscripts(funscriptBox, result);
-      final mediaMap = _reconcileMedia(mediaBox, result);
+      final skippedFolders = result.skippedPaths.map(p.canonicalize).toSet();
+      final funscriptMap = _reconcileFunscripts(
+        funscriptBox,
+        result,
+        skippedFolders,
+      );
+      final mediaMap = _reconcileMedia(mediaBox, result, skippedFolders);
       _linkMediaToFunscripts(result, mediaMap, funscriptMap);
 
       mediaBox.putMany(mediaMap.values.toList());
@@ -244,6 +249,7 @@ class MediaManager {
   static Map<String, FunscriptFile> _reconcileFunscripts(
     Box<FunscriptFile> funscriptBox,
     _IndexingResult result,
+    Set<String> skippedFolders,
   ) {
     final Map<String, FunscriptFile> funscriptMap = {};
 
@@ -259,7 +265,10 @@ class MediaManager {
         funscript.metadata = found.metadata;
         funscript.algorithmVersion = FunscriptAlgorithms.algorithmVersion;
         funscript.firstIndexedOn ??= DateTime.now();
-      } else {
+      } else if (!MediaFileScanner.isWithinSkippedFolder(
+        funscript.path,
+        skippedFolders,
+      )) {
         funscript.fileNotFound = true;
       }
       funscriptMap[funscript.funscriptHash] = funscript;
@@ -291,6 +300,7 @@ class MediaManager {
   static Map<String, MediaFile> _reconcileMedia(
     Box<MediaFile> mediaBox,
     _IndexingResult result,
+    Set<String> skippedFolders,
   ) {
     final Map<String, MediaFile> mediaMap = {};
 
@@ -314,7 +324,10 @@ class MediaManager {
         if (media.metadata.target == null && found.metadata != null) {
           media.metadata.target = found.metadata!.toEntity();
         }
-      } else {
+      } else if (!MediaFileScanner.isWithinSkippedFolder(
+        media.mediaPath,
+        skippedFolders,
+      )) {
         media.fileNotFound = true;
       }
       mediaMap[media.fileHash] = media;

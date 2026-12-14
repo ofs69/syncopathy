@@ -68,6 +68,7 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
   void dispose() {
     _hideControlsTimer?.cancel();
     _controlsThrottle.dispose();
+    effectDispose();
     super.dispose();
   }
 
@@ -264,9 +265,7 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     SettingsModel settings,
   ) async {
     if (widget.isFullscreen) {
-      if (!kIsWeb) await SimpleMode.exitFullscreen();
-      if (!context.mounted) return;
-      Navigator.pop(context);
+      await Navigator.of(context).maybePop();
     } else {
       if (!kIsWeb) await SimpleMode.enterFullscreen();
       if (!context.mounted) return;

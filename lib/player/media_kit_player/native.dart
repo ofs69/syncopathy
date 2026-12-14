@@ -11,10 +11,18 @@ import 'package:syncopathy/player/media_kit_player/viewport_video_texture.dart';
 /// One-time initialization of the playback engine, before any player is built.
 void initPlaybackEngine() => MediaKit.ensureInitialized();
 
+ReadonlySignal<bool> nativePlaybackPaused(
+  ReadonlySignal<String> loadedPath,
+  ReadonlySignal<bool> mpvPaused,
+) => computed(() => loadedPath.value.isEmpty || mpvPaused.value);
+
 class MediaKitPlayerImpl extends MediaKitVideoPlayer {
   @override
-  ReadonlySignal<bool> get paused => _paused;
-  final Signal<bool> _paused = signal(false);
+  late final ReadonlySignal<bool> paused = nativePlaybackPaused(
+    loadedPath,
+    _mpvPaused,
+  );
+  final Signal<bool> _mpvPaused = signal(true);
 
   @override
   Future<double?> queryDuration() async {
@@ -97,10 +105,11 @@ class MediaKitPlayerImpl extends MediaKitVideoPlayer {
       nativePlayer = player.platform as NativePlayer;
     }
     assert(nativePlayer != null, "Non MPV player not supported");
-    _paused.value = !player.state.playing;
-    // media-kit pause state is weird. listen to mpv directly
+    _mpvPaused.value = !player.state.playing;
+    // mpv's pause property stays unchanged when the playlist is stopped.
+    // Combine it with the loaded path so the playback clock also stops.
     nativePlayer?.observeProperty('pause', (value) async {
-      _paused.value = value == 'yes' ? true : false;
+      _mpvPaused.value = value == 'yes';
     });
     initSignals(player);
 
