@@ -24,5 +24,18 @@ jobs:
       - name: Analyze project source
         run: flutter analyze
 
+      - name: Install ObjectBox for native database tests
+        shell: pwsh
+        run: |
+          # Match the native library bundled by objectbox_flutter_libs on Windows.
+          $archive = Join-Path $env:RUNNER_TEMP 'objectbox.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'objectbox'
+          Invoke-WebRequest -Uri 'https://github.com/objectbox/objectbox-c/releases/download/v5.3.2/objectbox-windows-x64.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '57d7db013bbb46efe415307c9f3baf7564bdc40818ee1f1c42046f4241403d63') {
+            throw 'ObjectBox archive checksum mismatch'
+          }
+          Expand-Archive -Path $archive -DestinationPath $destination
+          Join-Path $destination 'lib' >> $env:GITHUB_PATH
+
       - name: Run tests
         run: flutter test
