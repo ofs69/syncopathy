@@ -208,6 +208,19 @@ class PlayerModel with EffectDispose {
     );
   }
 
+  /// Detach the previous timeline as soon as a replacement is requested.
+  /// An older read must neither publish a script nor report a stale error.
+  Future<void> replaceSimpleFunscript(Future<Funscript> Function() load) async {
+    final generation = ++_loadGeneration;
+    simpleModeFunscript.value = null;
+    try {
+      final script = await load();
+      if (generation == _loadGeneration) simpleModeFunscript.value = script;
+    } catch (_) {
+      if (generation == _loadGeneration) rethrow;
+    }
+  }
+
   void simpleModeEffects() {
     effectAdd([
       effect(() async {
@@ -412,6 +425,7 @@ class PlayerModel with EffectDispose {
   }
 
   void dispose() {
+    _loadGeneration++;
     effectDispose();
   }
 

@@ -79,7 +79,7 @@ class MediaFilterPresetsModel {
       name: name.trim(),
       snapshot: snapshot,
     );
-    presets.add(preset);
+    presets.value = [...presets.value, preset];
     activePresetId.value = preset.id;
     await _save();
     return preset;
@@ -89,11 +89,12 @@ class MediaFilterPresetsModel {
     final index = presets.indexWhere((preset) => preset.id == id);
     if (index < 0) return;
     final old = presets[index];
-    presets[index] = MediaFilterPreset(
-      id: old.id,
-      name: old.name,
-      snapshot: snapshot,
-    );
+    presets.value = [...presets.value]
+      ..[index] = MediaFilterPreset(
+        id: old.id,
+        name: old.name,
+        snapshot: snapshot,
+      );
     await _save();
   }
 
@@ -101,16 +102,17 @@ class MediaFilterPresetsModel {
     final index = presets.indexWhere((preset) => preset.id == id);
     if (index < 0 || name.trim().isEmpty) return;
     final old = presets[index];
-    presets[index] = MediaFilterPreset(
-      id: old.id,
-      name: name.trim(),
-      snapshot: old.snapshot,
-    );
+    presets.value = [...presets.value]
+      ..[index] = MediaFilterPreset(
+        id: old.id,
+        name: name.trim(),
+        snapshot: old.snapshot,
+      );
     await _save();
   }
 
   Future<void> remove(String id) async {
-    presets.removeWhere((preset) => preset.id == id);
+    presets.value = presets.where((preset) => preset.id != id).toList();
     if (activePresetId.value == id) activePresetId.value = null;
     await _save();
   }

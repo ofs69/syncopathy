@@ -21,6 +21,8 @@ class _Adapter implements BluetoothAdapter {
   final connecting = Completer<void>();
   final link = _Link();
   int starts = 0, stops = 0, disconnects = 0, discoveries = 0;
+  int connectFailures = 0, discoveryFailures = 0;
+  bool failToStart = false;
   final timeouts = <Duration>[];
 
   @override
@@ -28,6 +30,7 @@ class _Adapter implements BluetoothAdapter {
 
   @override
   Future<void> startScan(String serviceId) async {
+    if (failToStart) throw StateError('radio unavailable');
     if (++starts == 1) {
       started.complete();
     } else {
@@ -44,6 +47,7 @@ class _Adapter implements BluetoothAdapter {
   Future<void> connect(BleDevice device, Duration timeout) {
     timeouts.add(timeout);
     if (!attempted.isCompleted) attempted.complete();
+    if (timeouts.length <= connectFailures) throw StateError('connect');
     return connecting.future;
   }
 
@@ -55,6 +59,7 @@ class _Adapter implements BluetoothAdapter {
     String rxId,
   ) async {
     discoveries++;
+    if (discoveries <= discoveryFailures) throw StateError('discovery');
     return link;
   }
 
@@ -75,6 +80,57 @@ void main() {
 
   Future<BtDevice?> scan(Completer<void> cancel) =>
       connector.scanForDevice('service', 'tx', 'rx', cancelled: cancel.future);
+
+  test('a scan stream error cleans up and releases the next scan', () async {
+    final cancel = Completer<void>();
+    final first = scan(cancel);
+    await adapter.started.future;
+    adapter.events.addError(StateError('radio off'));
+    expect(await first, isNull);
+    expect(adapter.events.hasListener, isFalse);
+    expect(adapter.stops, 1);
+    final second = scan(cancel);
+    await adapter.restarted.future;
+    cancel.complete();
+    expect(await second, isNull);
+    expect(adapter.stops, 2);
+  });
+
+  test(
+    'failure to start scanning releases the subscription and lock',
+    () async {
+      final cancel = Completer<void>();
+      adapter.failToStart = true;
+      await expectLater(scan(cancel), throwsStateError);
+      expect(adapter.events.hasListener, isFalse);
+      adapter.failToStart = false;
+      final retry = scan(cancel);
+      await adapter.started.future;
+      cancel.complete();
+      expect(await retry, isNull);
+    },
+  );
+
+  test(
+    'failed connection and discovery each disconnect before retry',
+    () async {
+      adapter
+        ..connectFailures = 1
+        ..discoveryFailures = 1;
+      final cancel = Completer<void>();
+      final result = scan(cancel);
+      await adapter.started.future;
+      adapter.connecting.complete();
+      adapter.events.add(_Device());
+      expect(await result, same(adapter.link));
+      expect(adapter.disconnects, 2);
+      expect(adapter.timeouts, List.filled(3, const Duration(seconds: 10)));
+      expect(adapter.discoveries, 2);
+      expect(adapter.stops, 1);
+      expect(adapter.events.hasListener, isFalse);
+      cancel.complete();
+    },
+  );
 
   test(
     'cancelling waits for a stale link to close before a fresh scan',

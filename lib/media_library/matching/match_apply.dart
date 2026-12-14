@@ -146,6 +146,9 @@ class MatchApplier {
               script,
             );
             if (media.funscripts.any((f) => f.id == funscript.id)) continue;
+            // Linking an existing row only persists its ID. Save the verified
+            // path and availability too if discovery found it at a new path.
+            if (!createdFunscript) funscriptBox.put(funscript);
             media.funscripts.add(funscript);
 
             // The script's own name becomes a search alias, so the association
@@ -157,6 +160,7 @@ class MatchApplier {
 
             added.add((funscript, createdFunscript, alias));
           }
+          if (added.isEmpty) continue;
 
           // Only ever fills an empty slot. A media that already has a main
           // script keeps it — this tool adds scripts, it does not re-pick for

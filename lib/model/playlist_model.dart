@@ -48,18 +48,14 @@ class PlaylistModel {
       List<PlaylistItem> items = [];
       for (final Map<String, dynamic> item
           in json.whereType<Map<String, dynamic>>()) {
-        final id = item['id'] as int?;
-        final filename = item['filename'] as String?;
-        final current = item['current'] as bool?;
-
-        if (id != null && filename != null) {
-          items.add(PlaylistItem(id, filename, current ?? false));
+        if (item case {'id': int id, 'filename': String filename}) {
+          items.add(PlaylistItem(id, filename, item['current'] == true));
         }
       }
       return PlaylistModel(items);
-    } catch (_) {}
-
-    return PlaylistModel([]);
+    } on FormatException {
+      return PlaylistModel([]);
+    }
   }
 }
 

@@ -11,15 +11,22 @@ import 'package:syncopathy/persistence/entities/media_file.dart';
 
 /// Decodes a funscript JSON payload and assigns it as the active simple-mode
 /// script, or reports an error if it is a script token or fails to parse.
-void loadSimpleFunscript(PlayerModel playerModel, String path, String json) {
+Future<void> loadSimpleFunscript(
+  PlayerModel playerModel,
+  String path,
+  Future<String> Function() readAsString,
+) async {
   try {
-    final funscript = Funscript.fromJson(jsonDecode(json), path);
-    if (!funscript.likelyScriptToken) {
-      playerModel.simpleModeFunscript.value = funscript;
-    } else {
-      playerModel.simpleModeFunscript.value = null;
-      AlertManager.showError("Script token playback is not supported.");
-    }
+    await playerModel.replaceSimpleFunscript(() async {
+      final json = await readAsString();
+      final funscript = Funscript.fromJson(jsonDecode(json), path);
+      if (funscript.likelyScriptToken) {
+        throw const FormatException('Script token playback is not supported.');
+      }
+      return funscript;
+    });
+  } on FormatException catch (e) {
+    AlertManager.showError(e.message);
   } catch (e) {
     AlertManager.showError(e.toString());
   }
