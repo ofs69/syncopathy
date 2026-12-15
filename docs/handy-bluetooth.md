@@ -286,3 +286,212 @@ flutter test --no-pub -r expanded --dart-define=ONE_LIVE_READ=true tool/handy_bl
 ```
 
 The opt-in probe uses Flutter's Linux test host and the real BlueZ transport. It bypasses the connector's retry loop and `HandyBle.init()`. The live measurement used a temporary version of this probe. The retained version adds offline checks and cleanup handling and was verified offline without a second live connection.
+
+## Windows follow-up after CachyOS, 2026-12-15
+
+**Chrome delivered a verified stroke-range reply on firmware 4.4.** The next two browser connections both timed out on the first request in Syncopathy's startup order. Native Windows received all eight replies and then showed repeated endpoint transitions. A successful RPC exchange and a clean disconnect are separate outcomes.
+
+### Setup and method
+
+The owner confirmed the same Handy, computer and antenna as on CachyOS, with other clients disconnected. The owner restarted the Handy before the first successful connection. An initial chooser attempt ended in `NotFoundError` before selection, with no Windows connection or write. The successful selection followed a page reload.
+
+- Branch `codex/handy-ble-linux` at `a4b1db28`, Windows 11 26H2 build 26300.10251, MediaTek Bluetooth Adapter driver 1.1044.0.556. Flutter 3.50.3, Dart 3.14.3 and locked Universal BLE 3.1.0.
+- Google Chrome 159.0.8154.59 on localhost with a disposable profile, `--no-first-run` and `--no-default-browser-check`. No experimental web platform flag or sandbox override. The three observed renderers had no sandbox-disabling flags. CachyOS used Chromium 159.0.8154.58 with experimental web platform features enabled. The earlier Windows A–D comparison lacks an exact browser build and flag record.
+- Temporary isolated targets used the generated protobuf decoder in memory. All eight methods, IDs, response filters, wrong-ID, wrong-method and RPC-error controls passed offline. The single range request matched the [original bytes](#controlled-browser-comparison-on-44). Each connection waited one second before discovery, subscribed before writing without a GATT response, and used a five-second reply window. The [eight-read comparison](#three-transport-rpc-comparison) stopped at the first missing reply, with 250 ms between successful exchanges. No automatic retries, clock sync, settings writes, playback or normal app initialization.
+
+### Request results
+
+Times are local. GATT, discovery, subscription and write times below come from the client. Each client resolved both characteristics. RX latency starts at the write.
+
+| Client and first request | GATT connected | TX/RX resolved | Subscribed | First write start / completion | RX events / matched |
+| --- | --- | --- | --- | --- | --- |
+| JavaScript, range | 17:58:15.505 | 17.336 | 17.365 | 17.366 / 17.367 | 1 / 1, 26 bytes in 38 ms, valid range |
+| JavaScript, public info | 17:59:06.147 | 07.153 | 07.224 | 07.225 / 07.226 | 0 / 0, timeout |
+| Flutter Web, public info | 18:02:27.630 | 28.642 | 28.709 | 28.709 / 28.711 | 0 / 0, timeout |
+| Native Flutter, public info | 18:03:18.396 | 19.422 | 19.529 | 19.531 / 19.534 | 9 / 8, one extra notification |
+| JavaScript, repeat range | 18:07:41.495 | 42.505 | 42.573 | 42.574 / 42.575 | 0 / 0, timeout |
+| JavaScript, profile | 18:08:23.855 | 24.863 | 24.933 | 24.933 / 24.934 | 0 / 0, timeout |
+
+Only the seconds and milliseconds are shown after the GATT column. The two failed sequences each sent **one** request. Both clients successfully unsubscribed. The timeout occurred before the firmware check could receive a version.
+
+| Native Windows read | Bytes | Latency |
+| --- | ---: | ---: |
+| `PublicInfoGet` | 41 | 116 ms |
+| `SliderStrokeGet` | 26 | 95 ms |
+| `CapabilitiesGet` | 43 | 96 ms |
+| `SlideProfileGet` | 11 | 96 ms |
+| `FfCalibrationGet` | 24 | 97 ms |
+| `BatteryGet` | 31 | 105 ms |
+| `HspStateGet` | 33 | 106 ms |
+| `SettingsRegulatorGet` | 372 | 110 ms |
+
+Native Windows confirmed firmware `4.4.0+ff286564`, a valid range and the Balanced profile. All eight lengths matched CachyOS. Median latency was 101 ms in this one sequence. At 18:03:21.813 the decoder identified a separate 17-byte `NotificationModeChanged` four milliseconds after the HSP state reply. This suggests a possible identity for the same-sized Linux event at the same point in the sequence. Its type on Linux remains unknown.
+
+### Windows endpoint observations
+
+The [passive watcher](../tool/handy_ble/watch.ps1) started at 17:56:49.388. It saw one matching service and increasing packet counts before each connection. The observation column measures time from the first Windows removal through the next matched connection or the end of observation. Reappearances count matched Windows endpoint additions after the initial removal. They cannot establish GATT sessions or identify which side initiated them.
+
+| Client | Local disconnect returned | First removal | Reappearances | Last removal | First fresh advertisement | Observation |
+| --- | --- | --- | ---: | --- | --- | ---: |
+| JavaScript, range | 17:58:22.465 | 17:58:25.583 | 0 | 17:58:25.583 | 17:58:25.659 | 40.6 s |
+| JavaScript, public info | 17:59:12.325 | 17:59:15.384 | 1 | 17:59:18.924 | 17:59:20.926 | 192.2 s |
+| Flutter Web, public info | 18:02:33.810 | 18:02:36.868 | 0 | 18:02:36.868 | 18:02:37.138 | 40.3 s |
+| Native Flutter, public info | 18:03:23.252 | 18:03:26.309 | 10 | 18:04:02.009 | 18:04:02.211 | 255.2 s |
+| JavaScript, repeat range | 18:07:47.674 | 18:07:50.783 | 0 | 18:07:50.783 | 18:07:51.258 | 33.1 s |
+| JavaScript, profile | 18:08:30.033 | 18:08:33.092 | 5 | 18:08:51.091 | 18:08:51.305 | 202.0 s |
+
+The owner reported no restart for the repeat range and profile controls and saw the final loop start and stop. No active probe retried. After the last removal the watcher saw a gap of 14.1 s between advertising packets, then increasing packet counts and no further connected endpoint through 18:11:55.101. Allow time for fresh samples even after the first packet.
+
+### Interpretation and driver checks
+
+- The same 26-byte reply succeeded once and later went missing on the same origin and Chrome profile. The 11-byte profile control also timed out. Changing the first RPC or relying on a smaller reply is unlikely to restore reliable delivery. The earlier success followed a device restart. Its discovery phase took roughly 830 ms after the one-second wait, compared with about 6–12 ms on later browser connections. Device state, discovery caching and timing remain confounded.
+- Within the live test window, Windows reported no Bluetooth driver errors or corresponding radio faults in the System, Kernel-PnP or USB controller logs checked. Two earlier BTHUSB authentication errors predated the tests and were not attributed to the Handy. The radio reported problem code 0. The Microsoft BTHUSB service and MediaTek lower filter were running. These checks cannot tell whether an ATT notification reached the host or which side initiated disconnection.
+- The signed installed driver matches [Gigabyte's MediaTek package for the X870E AORUS ELITE WIFI7](https://www.gigabyte.com/Motherboard/X870E-AORUS-ELITE-WIFI7-rev-10-11/support). The local Windows Update cache offered no matching alternative. [Microsoft Update Catalog 1.1148.0.639](https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=2e70c87b-3b4c-40f5-b169-0873744b7fe6) lists the same radio model and Windows 11 x64, 26H1 and later. No driver or system setting was changed. Compatibility with this specific board and any benefit remain untested.
+- For a future comparison, first record a cold start and a second connection using the same single read on the installed driver. If authorized, use [Microsoft Bluetooth Virtual Sniffer](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/testing-btp-tools-btvs) to correlate host/controller subscription, write, incoming notification and disconnect events with the probe. Keep sensitive logging off and retain only anonymized timings and outcomes. Compare the same sequence after any separately approved driver change with rollback available. A single success after reboot is insufficient.
+
+### Offline startup comparison
+
+Three temporary simulated tests used the [fake device and production HSP mixin](../test/support/fake_hsp_device.dart) with a stopped state already visible at backend creation, no open script and ordered replies delayed by 100 ms. Stream 0 produced a flush and setup 1. Retained streams 3 and 4 each produced a flush followed by setups 1 and 2. The [stream guard](../lib/player/handy_native_hsp_mixin.dart) requests resynchronization before the [normal connection setup](../lib/player/handy_native_hsp_bt_backend.dart). Each setup had exactly one matching stream echo and all runs settled stopped with no buffered points. This reproduces the Linux pattern under that ordering. It does not establish that skipping either setup is safe. No playback behavior changed.
+
+## Windows after the MediaTek driver update, 2026-12-15
+
+**The second browser connection still failed and the endpoint loop returned.** The owner authorized the driver update, rebooted Windows and restarted the Handy. After boot at 18:16:34, both the signed radio driver and the running MediaTek filter reported 1.1148.0.639. The adapter reported problem code 0. Microsoft BTHUSB and BTHPORT remained on 10.0.26100.8655.
+
+The owner confirmed the same Handy in Bluetooth pairing mode with other clients disconnected. Both controls used plain JavaScript on the same localhost origin in a new disposable Chrome 159.0.8154.59 profile with the previous flags and no sandbox override. The owner selected the Handy separately each time with no restart in between. Each connection waited one second before discovery, subscribed to RX and submitted the same ID 1 `SliderStrokeGet` once without a GATT response. The temporary decoder passed offline checks. The browser listened for five seconds, unsubscribed and disconnected. No app, Flutter BLE plugin, playback, clock sync or settings writes were involved.
+
+| Local time | First connection | Second connection |
+| --- | --- | --- |
+| GATT connected | 18:20:29.271 | 18:21:16.853 |
+| TX/RX resolved | 18:20:31.101 | 18:21:17.862 |
+| Subscribed and write started | 18:20:31.130 | 18:21:17.932 |
+| Write completed | 18:20:31.131 | 18:21:17.934 |
+| Events and result | One verified 26-byte reply in 38 ms, valid range | Zero events, timeout |
+| Local disconnect returned | 18:20:36.230 | 18:21:23.032 |
+| First Windows removal | 18:20:39.290 | 18:21:26.091 |
+
+The first removal was followed by a fresh advertisement at 18:20:42.653. There were no matched additions until the second manual connection 37.6 s after removal. Both drivers showed a successful initial read with roughly 830 ms of discovery time beyond the one-second wait. Both later range reads failed with about 10 ms of additional time. Discovery caching and timing are possible explanations to investigate. This comparison cannot isolate them or separate the effects of the two restarts.
+
+The owner saw cycling after the second read. Windows recorded **20 matched reappearances** over 73.0 s from first to final removal. One advertisement arrived at 18:21:55.833 during the loop. Windows added the endpoint again 380 ms later. All disposable Chrome processes were gone by 18:21:57.960, followed by 11 more additions. The final removal was at 18:22:39.133. Advertising resumed at 18:22:40.738 and counts increased through 18:23:15.199, with no further additions. The watcher saw no matching errors in the System, Kernel-PnP or USB controller logs checked during that interval. Active testing ended after the two single reads.
+
+The loop can persist after the browser exits. Endpoint events alone cannot tell whether Windows requested a new connection. For the next authorized comparison, correlate a successful and failed read with a local host/controller trace. Check the subscription, outgoing ATT write, incoming notification, disconnect reason and any new LE connection commands. Keep full packet logging and debug mode off. A missing event in a filtered trace is inconclusive.
+
+## Windows host/controller trace, 2026-12-15
+
+**Windows issued the repeated connection commands.** With MediaTek 1.1148.0.639, [Microsoft BTVS](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/testing-btp-tools-btvs) from Bluetooth Test Platform 1.14.0 captured both a failed Chrome read and a successful native Flutter read. Wireshark 5.0.0's GUI rejected the TCP input on this installation. Its TShark analyzer decoded the local BTVS stream through standard input. The observer matched the advertised service and current connection in memory. Full packet logging and debug mode stayed off. No raw capture was saved.
+
+The Handy remained powered on from the previous tests. The first two probes each opened one connection, waited one second after the client reported connection, subscribed, sent the same nine-byte `SliderStrokeGet` command once without a write response, listened for five seconds, unsubscribed and disconnected. No playback, clock sync or settings changes. Timestamps below are local HCI times except where specified.
+
+| Milestone | Plain JavaScript, Chrome 159.0.8154.59 | Native Flutter, Universal BLE 3.1.0 |
+| --- | --- | --- |
+| LE connection complete | 18:31:22.381 | 18:33:12.364 |
+| Connection reported to client | 18:31:22.383 | 18:33:13.571 |
+| Subscription write acknowledged | 18:31:23.461 | 18:33:14.704 |
+| Identical ATT write command | 18:31:23.463 | 18:33:14.710 |
+| Matched range reply in HCI | None observed | 18:33:14.824, 26 bytes |
+| Matched range reply in client | No RX events | One verified reply in 117 ms |
+| Client disconnect returned | 18:31:28.562 | 18:33:19.810 |
+| Host disconnect command | 18:31:31.583 | 18:33:22.822 |
+| Disconnection complete | 18:31:31.621 | 18:33:22.914 |
+
+Both paths exchanged ATT MTU values 527 and 512. Both showed a 15-byte `NotificationBleStatusChanged` before the subscription write, followed by ATT error 0x0E on attribute 0x000F. Both acknowledged notification enable and disable on 0x0013. The range request used 0x0015, and the native reply arrived on 0x0012. The browser timeout has no corresponding response in the filtered host trace. That narrows the investigation but cannot establish what the Handy received or sent over the air.
+
+The native path included additional Read By Type exchanges during discovery. It sent the RPC 2,346 ms after the controller reported connection. Chrome sent it after 1,082 ms. The same client-side delay therefore produced different timings at the controller.
+
+**Timing control.** The third probe used the same Chrome profile and changed the pre-discovery wait to 2.3 s. The controller reported connection at 18:35:16.445, subscription was acknowledged at 18:35:18.845 and the same write followed at 18:35:18.847. Despite the 2,402 ms interval, there was no matching HCI notification or browser event in five seconds. The client began disconnecting at 18:35:23.946 and finished within the same millisecond. This single trial provides no reason to add a fixed wait to Syncopathy.
+
+### Connection commands during teardown
+
+The [Bluetooth HCI specification](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-61/out/en/host-controller-interface/host-controller-interface-functional-specification.html) distinguishes the host's Disconnect command from its controller's Disconnection Complete event. The requested reason was 0x13. The local completion reported 0x16 (local host termination). Every extra connection in the first two runs began with a host LE Extended Create Connection command (0x2043) **0–1 ms** after that completion, at millisecond timestamp precision. The controller then reported a successful connection. Each matched the Windows endpoint watcher.
+
+| Probe | App range writes | Extra connections | First Windows removal | Final removal | Fresh advertisement after final removal |
+| --- | ---: | ---: | --- | --- | --- |
+| Chrome, 1 s wait | 1 | 11 | 18:31:31.622 | 18:32:10.945 | 18:32:14.032 |
+| Native, 1 s wait | 1 | 19 | 18:33:22.914 | 18:34:30.605 | 18:34:30.931 |
+| Chrome, 2.3 s wait | 1 | 3 | 18:35:27.005 | 18:35:37.799 | 18:35:37.945 |
+
+In total, three probes accounted for 36 successful connections, 36 host disconnect commands and just three range writes. The delayed test's three extra connections also started 1 ms after each disconnect completed. During the 33 extra connections the trace showed MTU exchange, a BLE status notification and repeated Read By Type requests with [ATT error 0x0E](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core_v7.0/out/en/host/attributeprotocol-att--specification.html) (Unlikely Error) on 0x000F. The same error occurred during the successful native read's setup. The capture did not retain the requested attribute type. It cannot establish that the error triggers reconnects or identify which Windows component requested them. No further additions occurred through 18:36:18.640.
+
+For a future read-only control, record the requested attribute type and range for Read By Type, then compare cached and uncached discovery on Windows with identical connection timing. Check which discovery requests actually reach the controller. A new browser profile alone does not establish a cold Windows GATT cache. Keep recovery monitoring independent of RPC success.
+
+## Windows GATT cache controls, 2026-12-15
+
+**The same WinRT client reproduced both outcomes by changing characteristic discovery.** Both cache-only characteristic lookups timed out. All three trials with fresh characteristic discovery returned a range reply, including the one that refreshed only the two standard services. The Handy service's own characteristics could remain cached in that trial.
+
+### Method
+
+The Windows radio, firmware, driver and analyzer were unchanged. A temporary C# WinRT probe bypassed Syncopathy, Flutter and Chrome. Each process scanned passively for the Handy service, rejected multiple candidates or an existing connection, requested primary services with `GetGattServicesAsync(Uncached)`, then called `GetCharacteristicsAsync` once for each of the three services. Only the characteristic cache mode varied in the first five trials. The observer checked the actual ATT requests because [Windows cache policy](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.bluetoothcachemode?view=winrt-26100) allows a cache miss to fall back to a device query.
+
+Subscription was scheduled 1,950 ms after primary discovery returned. The client awaited subscription, issued the same ID 1 `SliderStrokeGet` without a write response, listened for five seconds, unsubscribed and released its WinRT references. Each connection required fresh advertisements and no active endpoint. No cache purge, unpairing, reconnect logic, settings changes, clock sync or movement. The BTVS observer correlated requests and errors by frame number in memory and retained no raw packets.
+
+| Characteristics requested fresh | ATT characteristic queries | Connection to write | Controller reply latency | Extra connections |
+| --- | ---: | ---: | ---: | ---: |
+| None | 0 | 2,535 ms | Timeout | 23 |
+| All services | 6 | 2,526 ms | 114 ms | 7 |
+| Handy service only | 2 | 2,527 ms | 113 ms | 1 |
+| Standard services only | 4 | 2,526 ms | 114 ms | 15 |
+| None, repeated | 0 | 2,528 ms | Timeout | 37 |
+
+The controller saw primary discovery (type 0x2800), identical subscription and range write handles, and the same nine request bytes. A fresh characteristic lookup added two Read By Type requests for 0x2803 per service. The second returned 0x0A (Attribute Not Found) at the end of enumeration. The Handy service covered 0x0010–0xFFFF. The two standard services covered 0x0001–0x0005 and 0x0006–0x000F. The timing column starts at LE connection complete and ends at the ATT write command.
+
+**Decoder detail.** The first fresh run received a 26-byte event in WinRT and the independent HCI decoder matched the response type, ID, field 840 and absence of an RPC error. A temporary strict C# parser rejected it. In both selective runs, the generated Dart decoder verified valid ranges and the strict parser rejected the same events. The envelopes contained response fields 1, 3 and 840. Field 3 is absent from the checked-in `Response` schema. Its meaning is unknown. The first event was not retained for replay. Keep protobuf's normal tolerance for unknown fields.
+
+### Browser control and implications for Syncopathy
+
+The owner selected the same Handy in a fresh Chrome 159.0.8154.59 profile without restarting the device. Plain JavaScript called `getCharacteristics()` on the Handy service and read the notification descriptor (0x2902) before subscribing. Chrome returned both characteristics and the two-byte descriptor. TShark recorded an ATT read and response, but no 0x2803 discovery requests. Windows acknowledged the subscription, and the same range command went out 2,522 ms after connection. No reply was visible in the five-second window at either the controller interface or the browser. The extra descriptor read did not restore delivery.
+
+The [Universal BLE 3.1.0 package](https://pub.dev/packages/universal_ble/versions/3.1.0) already requests uncached primary services and characteristics during native Windows connection. Its web backend delegates discovery to the browser. [Chromium 159's Windows implementation](https://github.com/chromium/chromium/blob/159.0.8154.59/device/bluetooth/bluetooth_gatt_discoverer_winrt.cc) can request uncached services but uses the default characteristic lookup. A plugin fork would still depend on the discovery controls exposed by Chrome. Keep the existing native behavior. No app or plugin changes were made.
+
+### Database Hash and disconnects
+
+The six probes sent six range writes. Windows initiated 88 additional connections. All 182 Read By Type queries for [Database Hash (0x2B2A)](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html), across handles 0x0001–0xFFFF, returned 0x0E on 0x000F. The analyzer matched each error to its request by frame number. Each manual connection had one such query. Each additional connection had two. The hash failure occurred with both successful and failed range reads. It is a reproducible issue to report to the firmware vendor. These traces cannot prove it triggered the reconnects.
+
+| Trial | Client release | First Windows removal | Final removal | First fresh advertisement after final removal |
+| --- | --- | --- | --- | --- |
+| Cached | 18:41:01.576 | 18:41:04.634 | 18:42:26.917 | 18:42:30.165 |
+| All fresh | 18:42:57.018 | 18:43:00.117 | 18:43:24.975 | 18:43:25.177 |
+| Handy fresh | 18:43:51.080 | 18:43:54.165 | 18:43:57.712 | 18:43:57.746 |
+| Standard fresh | 18:44:25.999 | 18:44:29.056 | 18:45:22.821 | 18:45:22.955 |
+| Cached repeat | 18:45:54.860 | 18:45:57.916 | 18:48:10.167 | 18:48:10.297 |
+| Chrome descriptor read | 18:48:59.481 | 18:49:02.540 | 18:49:20.600 | 18:49:21.182 |
+
+This was one device and host in a fixed trial order. Fresh discovery correlated with RPC delivery, including when the Handy characteristic handles came from cache. It did not prevent reconnects. A next comparison could isolate the effect of individual ATT discovery procedures and check whether a firmware fix for Database Hash changes Windows teardown behavior.
+
+### Native Windows playback with MediaTek 1.1148.0.639 (2026-12-15)
+
+The owner authorized clock synchronization and a two-minute movement test using the [CachyOS excerpts](traces/2026-12-15-linux-hsp-two-minutes.md). The signed driver and loaded MediaTek filter both reported 1.1148.0.639, on Windows build 26300. An isolated Flutter debug target used the native HSP backend, Universal BLE 3.1.0 and the embedded media-kit renderer. A headless Windows dry run had failed to advance the generated clip. The embedded version decoded a 140 s, 30 fps test video and advanced from 1,000 to 2,200 ms in the offline check.
+
+The harness processed the two private 125 s windows with `Funscript.fromFile` and `processForHandy` (268 and 271 source actions, 4–24%, 30 percentage points/s before rounding, 1×). Temporary instrumentation limited the connector to one attempt per run, checked each outgoing point against the selected limited excerpt and matched responses by method, ID and setup stream echo. It sampled slider state about every 200 ms during playback. Homing, looping, script speed and reconnect were disabled. No range or calibration changes were sent. The measurements below use elapsed time. The Windows wall clock advanced an hour during passive observation after the first run.
+
+**Startup catch-up.** Firmware 4.4.0+ff286564 reported a 3.00–120.66 mm stroke and an initial position of 3.0 mm, versus 17.3 mm on Linux. The first play reply arrived 152 ms after play was requested. At +331 ms the slider reported 15.3 mm and 94.3 mm/s. The observer triggered its 85 mm/s cutoff and unloaded A at +333 ms. Stop retained 45 points and flush cleared them. After a redundant safety stop and flush, fresh reads confirmed stopped, empty and 0 mm/s at 21.0 mm. All 35 requests matched. A slew limit between script points does not constrain the transition from a stationary carriage to the script. A sampled cutoff can only react after the fact. Check the starting gap separately when evaluating gentle starts.
+
+**Unsolicited event.** The 17-byte event 2.8 ms after the first `HspStateGet` reply decoded as `notificationModeChanged`. The timing and size match the previously unclassified Linux JavaScript event, whose bytes were not retained. The Windows observation cannot establish that the Linux event was identical.
+
+**First teardown.** The app requested disconnect at 18:59:57.273 and completed local cleanup 436 ms later. The Windows watcher first removed the endpoint at 19:00:10.832. It counted 71 matched reappearances, including further cycles after the owner briefly restarted the Handy. The final removal at power-off was 257.7 s after the first removal. No new service packets arrived during the loop. The passive watcher recorded Windows endpoint events only. There was no HCI capture during playback.
+
+#### Two-minute comparison after the power cycle
+
+**The second run completed on one connection.** After the owner left the Handy off, service advertisements returned at 20:05:41.944. Two consecutive five-second intervals showed more packets and no active connection. The owner approved one retry with a gradual lead-in if the restart reset the carriage. The initial reading was 3.0 mm at rest, so the harness replaced the first two seconds of A with a start at 4% and a ramp into the excerpt. The remaining A timing and all of B followed the Linux test. Playback switched scripts after 60.006 s and unloaded after 120.001 s.
+
+[Decoded Windows events](traces/2026-12-15-windows-hsp-two-minutes.jsonl) · [Position comparison](traces/2026-12-15-windows-hsp-two-minutes.svg) · [Linux events](traces/2026-12-15-linux-hsp-two-minutes.jsonl)
+
+| Measurement | Native Windows | Native CachyOS |
+| --- | ---: | ---: |
+| Matched RPC replies | 697/697 | 684/684 |
+| Slider reads | 593 | 578 |
+| HSP exchanges | 47 | 48 |
+| Median / p95 RPC time | 97.5 / 126.0 ms | 54.2 / 65.2 ms |
+| Play A to playing reply | 152 ms | 77 ms |
+| Switch to B playing reply | 446 ms | 135 ms |
+| A samples / span / highest sampled speed | 294 / 24.0 mm / 49.7 mm/s | 284 / 23.7 mm / 50.7 mm/s |
+| B samples / span / highest sampled speed | 293 / 23.7 mm / 43.0 mm/s | 285 / 24.0 mm / 49.8 mm/s |
+| RPC errors / starvation reports | 0 / 0 | 0 / 0 |
+
+Runtimes use monotonic elapsed time. RPC time runs from the application write to the matching reply, with nearest-rank p95. The sample rows count reads requested after the corresponding playing reply and received before switch or unload. The chart also shows transition samples. A 17-byte `notificationModeChanged` followed the initial HSP state reply again and was counted separately. Windows started on stopped stream 0 and sent one setup before load. Linux started on retained stream 4 and sent two. All 21 upload batches matched in count, timestamp boundaries, flush flag, tail, threshold and byte length. Both runs uploaded 210 points for A and 152 for B and applied 16 playback clock corrections.
+
+**Switch latency.** Windows acknowledged setup at +87 ms and the 45-point replacement at +266 ms. The backend sent play at +267 ms using the advancing video time. Responses at +86, +267 and +447 ms reported zero speed at 21.7 mm. The first changed position arrived at +686 ms on Windows and +255 ms on Linux. Sampling and transport delay limit the precision of motion timing. In each run 37 replies reported playing. The difference between the HSP clock and video time at receipt ranged from −32 to +32 ms on Windows and −8 to +37 ms on Linux. Mechanical tracking accuracy remains unmeasured.
+
+**Stop.** The stop reply retained 152 points. Flush cleared them. Fresh state and position reads confirmed stopped, zero buffered points and 0 mm/s at 13.3 mm on both hosts. One completed run per host, different renderers and a modified opening on Windows limit the comparison. The test does not isolate a driver effect.
+
+**Second teardown.** The app requested disconnect at 20:08:16.488. Local cleanup completed in 430 ms. Windows first removed the endpoint at 20:08:30.048 and added it again 540 ms later. There were 24 reappearances at a median interval of 3.54 s. The last removal was at 20:09:55.969, 85.9 s after the first. Advertisements resumed 254 ms later. The watcher saw increasing packet counts and no further connection for 90 s through 20:11:26.012. The runner had exited before the first removal. No BLE request was sent by the harness during the loop.
+
+**Follow-up.** Separate three questions in future tests. Compare startup with a large initial position gap against a limited lead-in. Measure setup, replacement upload and play separately when switching streams. For teardown, compare controller events with and without the endpoint and advertisement watcher running, keeping the driver, firmware and client fixed. The successful playback run does not explain the host's repeated connections.
