@@ -1,0 +1,116 @@
+{"seq":1,"us":3,"videoMs":1000,"phase":"connecting","event":"action","name":"connecting"}
+{"seq":2,"us":4391005,"videoMs":1000,"phase":"connecting","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":3,"us":4469194,"videoMs":1000,"phase":"connecting","event":"tx","name":"PublicInfoGet","id":1,"bytes":9}
+{"seq":4,"us":4516848,"videoMs":1000,"phase":"connecting","event":"rx","name":"PublicInfoGet","bytes":41,"id":1,"txSeq":3,"match":"id","expectedFirmware":true}
+{"seq":5,"us":4519498,"videoMs":1000,"phase":"connecting","event":"tx","name":"SliderStrokeGet","id":2,"bytes":9}
+{"seq":6,"us":4569002,"videoMs":1000,"phase":"connecting","event":"rx","name":"SliderStrokeGet","bytes":26,"id":2,"txSeq":5,"match":"id","min":0.0,"max":1.0,"minMm":3.0,"maxMm":120.66000366210938}
+{"seq":7,"us":4569889,"videoMs":1000,"phase":"connecting","event":"tx","name":"CapabilitiesGet","id":3,"bytes":9}
+{"seq":8,"us":4629846,"videoMs":1000,"phase":"connecting","event":"rx","name":"CapabilitiesGet","bytes":43,"id":3,"txSeq":7,"match":"id"}
+{"seq":9,"us":4630830,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":4,"bytes":9}
+{"seq":10,"us":4689187,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":4,"txSeq":9,"match":"id"}
+{"seq":11,"us":4792212,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":5,"bytes":9}
+{"seq":12,"us":4838626,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":5,"txSeq":11,"match":"id"}
+{"seq":13,"us":4940167,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":6,"bytes":9}
+{"seq":14,"us":4988618,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":6,"txSeq":13,"match":"id"}
+{"seq":15,"us":5090169,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":7,"bytes":9}
+{"seq":16,"us":5139507,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":7,"txSeq":15,"match":"id"}
+{"seq":17,"us":5241310,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":8,"bytes":9}
+{"seq":18,"us":5288463,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":8,"txSeq":17,"match":"id"}
+{"seq":19,"us":5390200,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":9,"bytes":9}
+{"seq":20,"us":5439528,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":9,"txSeq":19,"match":"id"}
+{"seq":21,"us":5541423,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":10,"bytes":9}
+{"seq":22,"us":5588841,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":10,"txSeq":21,"match":"id"}
+{"seq":23,"us":5690474,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":11,"bytes":9}
+{"seq":24,"us":5738524,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":11,"txSeq":23,"match":"id"}
+{"seq":25,"us":5840204,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":12,"bytes":9}
+{"seq":26,"us":5888585,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":12,"txSeq":25,"match":"id"}
+{"seq":27,"us":5990179,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":13,"bytes":9}
+{"seq":28,"us":6038435,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":13,"txSeq":27,"match":"id"}
+{"seq":29,"us":6140532,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":14,"bytes":9}
+{"seq":30,"us":6189537,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":16,"id":14,"txSeq":29,"match":"id"}
+{"seq":31,"us":6192875,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetSet","id":15,"bytes":18}
+{"seq":32,"us":6249626,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetSet","bytes":25,"id":15,"txSeq":31,"match":"id"}
+{"seq":33,"us":6251905,"videoMs":1000,"phase":"connecting","event":"tx","name":"BatteryGet","id":16,"bytes":9}
+{"seq":34,"us":6252490,"videoMs":1000,"phase":"connecting","event":"tx","name":"SlideProfileGet","id":17,"bytes":9}
+{"seq":35,"us":6252687,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspStateGet","id":18,"bytes":9}
+{"seq":36,"us":6310589,"videoMs":1000,"phase":"connecting","event":"rx","name":"BatteryGet","bytes":31,"id":16,"txSeq":33,"match":"id"}
+{"seq":37,"us":6311191,"videoMs":1000,"phase":"connecting","event":"rx","name":"SlideProfileGet","bytes":11,"id":17,"txSeq":34,"match":"id"}
+{"seq":38,"us":6312350,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspStateGet","bytes":34,"id":18,"txSeq":35,"match":"id","state":"STOPPED","stream":0,"deviceMs":2791055,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":39,"us":6315887,"videoMs":1000,"phase":"connecting","event":"tx","name":"FfCalibrationGet","id":19,"bytes":9}
+{"seq":40,"us":6316378,"videoMs":1000,"phase":"connecting","event":"tx","name":"SliderStateGet","id":20,"bytes":9}
+{"seq":41,"us":6369982,"videoMs":1000,"phase":"connecting","event":"rx","name":"FfCalibrationGet","bytes":24,"id":19,"txSeq":39,"match":"id"}
+{"seq":42,"us":6370455,"videoMs":1000,"phase":"connecting","event":"rx","name":"SliderStateGet","bytes":28,"id":20,"txSeq":40,"match":"id","positionMm":3.0,"speedMmS":0.0}
+{"seq":43,"us":6370870,"videoMs":1000,"phase":"connecting","event":"check","name":"stationary","centerPct":5,"lowPct":3,"highPct":7}
+{"seq":44,"us":6376956,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspFlush","id":2147483647,"bytes":13}
+{"seq":45,"us":6377495,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":1}
+{"seq":46,"us":6429782,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspFlush","bytes":38,"id":2147483647,"txSeq":44,"match":"method-fifo","state":"STOPPED","stream":0,"deviceMs":2791163,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":47,"us":6430338,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"txSeq":45,"match":"method-fifo","state":"STOPPED","stream":1,"deviceMs":2791166,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":48,"us":7051926,"videoMs":1000,"phase":"load A","event":"action","name":"load A"}
+{"seq":49,"us":7058225,"videoMs":1000,"phase":"load A","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":2}
+{"seq":50,"us":7059795,"videoMs":1000,"phase":"load A","event":"tx","name":"HspAdd","id":2147483647,"bytes":230,"flush":true,"count":30,"tail":30,"threshold":15,"points":[[0,5],[500,7],[1000,5],[1500,3],[2000,5],[2500,7],[3000,5],[3500,3],[4000,5],[4500,7],[5000,5],[5500,3],[6000,5],[6500,7],[7000,5],[7500,3],[8000,5],[8500,7],[9000,5],[9500,3],[10000,5],[10500,7],[11000,5],[11500,3],[12000,5],[12500,7],[13000,5],[13500,3],[14000,5],[14500,7]]}
+{"seq":51,"us":7119456,"videoMs":1000,"phase":"load A","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"txSeq":49,"match":"method-fifo","state":"STOPPED","stream":2,"deviceMs":2791854,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":52,"us":7359991,"videoMs":1000,"phase":"load A","event":"rx","name":"HspAdd","bytes":49,"id":2147483647,"txSeq":50,"match":"method-fifo","state":"STOPPED","stream":2,"deviceMs":2792093,"points":30,"firstMs":0,"lastMs":14500,"tail":30,"threshold":15,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":53,"us":7864163,"videoMs":1000,"phase":"load A","event":"check","name":"latest STOPPED","state":"STOPPED","stream":2,"deviceMs":2792093,"points":30,"firstMs":0,"lastMs":14500,"tail":30,"threshold":15,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":54,"us":7864488,"videoMs":1000,"phase":"play A","event":"action","name":"play A"}
+{"seq":55,"us":7866609,"videoMs":1033,"phase":"play A","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":56,"us":7867277,"videoMs":1033,"phase":"play A","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":1033,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":57,"us":7900128,"videoMs":1066,"phase":"play A","event":"tx","name":"HspAdd","id":2147483647,"bytes":170,"flush":false,"count":19,"tail":49,"threshold":45,"points":[[15000,5],[15500,3],[16000,5],[16500,7],[17000,5],[17500,3],[18000,5],[18500,7],[19000,5],[19500,3],[20000,5],[20500,7],[21000,5],[21500,3],[22000,5],[22500,7],[23000,5],[23500,3],[24000,5]]}
+{"seq":58,"us":7959917,"videoMs":1100,"phase":"play A","event":"rx","name":"HspPlay","bytes":49,"id":2147483647,"txSeq":56,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":1129,"points":30,"firstMs":0,"lastMs":14500,"tail":30,"threshold":15,"currentPoint":3,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":59,"us":8140095,"videoMs":1300,"phase":"play A","event":"rx","name":"HspAdd","bytes":50,"id":2147483647,"txSeq":57,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":1308,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":3,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":60,"us":8902318,"videoMs":2066,"phase":"play A","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":2066,"filter":0.8999999761581421}
+{"seq":61,"us":8979665,"videoMs":2133,"phase":"play A","event":"rx","name":"HspCurrentTimeSet","bytes":50,"id":2147483647,"txSeq":60,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":2146,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":5,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":62,"us":9314315,"videoMs":2466,"phase":"play A","event":"tx","name":"BatteryGet","id":21,"bytes":9}
+{"seq":63,"us":9368453,"videoMs":2533,"phase":"play A","event":"rx","name":"BatteryGet","bytes":31,"id":21,"txSeq":62,"match":"id"}
+{"seq":64,"us":10281958,"videoMs":3433,"phase":"play A","event":"check","name":"latest PLAYING","state":"PLAYING","stream":2,"deviceMs":2146,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":5,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":65,"us":10282242,"videoMs":3433,"phase":"pause","event":"action","name":"pause"}
+{"seq":66,"us":10283300,"videoMs":3433,"phase":"pause","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":67,"us":10283552,"videoMs":3433,"phase":"pause","event":"tx","name":"HspPause","id":2147483647,"bytes":13}
+{"seq":68,"us":10331031,"videoMs":3433,"phase":"pause","event":"rx","name":"HspPause","bytes":50,"id":2147483647,"txSeq":67,"match":"method-fifo","state":"PAUSED","stream":2,"deviceMs":3496,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":7,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":69,"us":11139988,"videoMs":3433,"phase":"pause","event":"check","name":"latest PAUSED","state":"PAUSED","stream":2,"deviceMs":3496,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":7,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":70,"us":11140343,"videoMs":3433,"phase":"seek paused","event":"action","name":"seek paused","toMs":6000}
+{"seq":71,"us":11946000,"videoMs":6000,"phase":"seek paused","event":"check","name":"latest PAUSED","state":"PAUSED","stream":2,"deviceMs":3496,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":7,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":72,"us":11946301,"videoMs":6000,"phase":"resume A","event":"action","name":"resume A"}
+{"seq":73,"us":11947484,"videoMs":6033,"phase":"resume A","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":74,"us":11947720,"videoMs":6033,"phase":"resume A","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":6033,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":75,"us":12039449,"videoMs":6100,"phase":"resume A","event":"rx","name":"HspPlay","bytes":50,"id":2147483647,"txSeq":74,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":6127,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":13,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":76,"us":12370198,"videoMs":6433,"phase":"resume A","event":"tx","name":"BatteryGet","id":22,"bytes":9}
+{"seq":77,"us":12428525,"videoMs":6500,"phase":"resume A","event":"rx","name":"BatteryGet","bytes":31,"id":22,"txSeq":76,"match":"id"}
+{"seq":78,"us":13870350,"videoMs":7933,"phase":"resume A","event":"check","name":"latest PLAYING","state":"PLAYING","stream":2,"deviceMs":6127,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":13,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":79,"us":13870689,"videoMs":7933,"phase":"seek playing","event":"action","name":"seek playing","toMs":10000}
+{"seq":80,"us":13871644,"videoMs":10000,"phase":"seek playing","event":"player","name":"clock","paused":false,"seeking":true}
+{"seq":81,"us":13880898,"videoMs":10033,"phase":"seek playing","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":82,"us":13881052,"videoMs":10033,"phase":"seek playing","event":"tx","name":"HspPause","id":2147483647,"bytes":13}
+{"seq":83,"us":13929474,"videoMs":10066,"phase":"seek playing","event":"rx","name":"HspPause","bytes":50,"id":2147483647,"txSeq":82,"match":"method-fifo","state":"PAUSED","stream":2,"deviceMs":8016,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":17,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":84,"us":13930176,"videoMs":10066,"phase":"seek playing","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":10066,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":85,"us":14019356,"videoMs":10166,"phase":"seek playing","event":"rx","name":"HspPlay","bytes":50,"id":2147483647,"txSeq":84,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":10157,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":21,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":86,"us":15015263,"videoMs":11166,"phase":"seek playing","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":11166,"filter":0.8999999761581421}
+{"seq":87,"us":15099527,"videoMs":11233,"phase":"seek playing","event":"rx","name":"HspCurrentTimeSet","bytes":50,"id":2147483647,"txSeq":86,"match":"method-fifo","state":"PLAYING","stream":2,"deviceMs":11251,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":23,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":88,"us":15429218,"videoMs":11566,"phase":"seek playing","event":"tx","name":"BatteryGet","id":23,"bytes":9}
+{"seq":89,"us":15490561,"videoMs":11633,"phase":"seek playing","event":"rx","name":"BatteryGet","bytes":31,"id":23,"txSeq":88,"match":"id"}
+{"seq":90,"us":15690012,"videoMs":11833,"phase":"seek playing","event":"check","name":"latest PLAYING","state":"PLAYING","stream":2,"deviceMs":11251,"points":49,"firstMs":0,"lastMs":24000,"tail":49,"threshold":45,"currentPoint":23,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":91,"us":15690455,"videoMs":11833,"phase":"switch A to B","event":"action","name":"switch A to B"}
+{"seq":92,"us":15691312,"videoMs":11833,"phase":"switch A to B","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":3}
+{"seq":93,"us":15691969,"videoMs":11833,"phase":"switch A to B","event":"tx","name":"HspAdd","id":2147483647,"bytes":363,"flush":true,"count":46,"tail":61,"threshold":60,"points":[[6000,5],[6400,4],[6800,4],[7200,5],[7600,6],[8000,6],[8400,5],[8800,4],[9200,4],[9600,5],[10000,6],[10400,6],[10800,5],[11200,4],[11600,4],[12000,5],[12400,6],[12800,6],[13200,5],[13600,4],[14000,4],[14400,5],[14800,6],[15200,6],[15600,5],[16000,4],[16400,4],[16800,5],[17200,6],[17600,6],[18000,5],[18400,4],[18800,4],[19200,5],[19600,6],[20000,6],[20400,5],[20800,4],[21200,4],[21600,5],[22000,6],[22400,6],[22800,5],[23200,4],[23600,4],[24000,5]]}
+{"seq":94,"us":15729386,"videoMs":11866,"phase":"switch A to B","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"txSeq":92,"match":"method-fifo","state":"STOPPED","stream":3,"deviceMs":2800464,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":95,"us":15849546,"videoMs":12000,"phase":"switch A to B","event":"rx","name":"HspAdd","bytes":53,"id":2147483647,"txSeq":93,"match":"method-fifo","state":"STOPPED","stream":3,"deviceMs":2800583,"points":46,"firstMs":6000,"lastMs":24000,"tail":61,"threshold":60,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":96,"us":15850073,"videoMs":12000,"phase":"switch A to B","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":12000,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":97,"us":15939369,"videoMs":12066,"phase":"switch A to B","event":"rx","name":"HspPlay","bytes":53,"id":2147483647,"txSeq":96,"match":"method-fifo","state":"PLAYING","stream":3,"deviceMs":12091,"points":46,"firstMs":6000,"lastMs":24000,"tail":61,"threshold":60,"currentPoint":16,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":98,"us":16748278,"videoMs":12900,"phase":"switch A to B","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":12900,"filter":0.8999999761581421}
+{"seq":99,"us":16839435,"videoMs":12966,"phase":"switch A to B","event":"rx","name":"HspCurrentTimeSet","bytes":53,"id":2147483647,"txSeq":98,"match":"method-fifo","state":"PLAYING","stream":3,"deviceMs":12992,"points":46,"firstMs":6000,"lastMs":24000,"tail":61,"threshold":60,"currentPoint":18,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":100,"us":18108958,"videoMs":14233,"phase":"switch A to B","event":"check","name":"latest PLAYING","state":"PLAYING","stream":3,"deviceMs":12992,"points":46,"firstMs":6000,"lastMs":24000,"tail":61,"threshold":60,"currentPoint":18,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":101,"us":18109191,"videoMs":14233,"phase":"stop and unload B","event":"action","name":"stop and unload B"}
+{"seq":102,"us":18109958,"videoMs":14233,"phase":"stop and unload B","event":"tx","name":"HspStop","id":2147483647,"bytes":13}
+{"seq":103,"us":18110639,"videoMs":14233,"phase":"stop and unload B","event":"tx","name":"HspFlush","id":2147483647,"bytes":13}
+{"seq":104,"us":18112958,"videoMs":14233,"phase":"stop and unload B","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":105,"us":18160327,"videoMs":14233,"phase":"stop and unload B","event":"rx","name":"HspStop","bytes":53,"id":2147483647,"txSeq":102,"match":"method-fifo","state":"STOPPED","stream":3,"deviceMs":14314,"points":46,"firstMs":6000,"lastMs":24000,"tail":61,"threshold":60,"currentPoint":21,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":106,"us":18160608,"videoMs":14233,"phase":"stop and unload B","event":"rx","name":"HspFlush","bytes":42,"id":2147483647,"txSeq":103,"match":"method-fifo","state":"STOPPED","stream":3,"deviceMs":2802897,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":60,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":107,"us":18492220,"videoMs":14233,"phase":"stop and unload B","event":"tx","name":"BatteryGet","id":24,"bytes":9}
+{"seq":108,"us":18549334,"videoMs":14233,"phase":"stop and unload B","event":"rx","name":"BatteryGet","bytes":31,"id":24,"txSeq":107,"match":"id"}
+{"seq":109,"us":18865166,"videoMs":14233,"phase":"final check","event":"action","name":"final check"}
+{"seq":110,"us":18865611,"videoMs":14233,"phase":"final check","event":"tx","name":"HspStateGet","id":25,"bytes":9}
+{"seq":111,"us":18909361,"videoMs":14233,"phase":"final check","event":"rx","name":"HspStateGet","bytes":38,"id":25,"txSeq":110,"match":"id","state":"STOPPED","stream":3,"deviceMs":2803642,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":60,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"maxPoints":100000,"pauseOnStarving":false}
+{"seq":112,"us":18910500,"videoMs":14233,"phase":"final check","event":"tx","name":"SliderStateGet","id":26,"bytes":9}
+{"seq":113,"us":18969449,"videoMs":14233,"phase":"final check","event":"rx","name":"SliderStateGet","bytes":33,"id":26,"txSeq":112,"match":"id","positionMm":9.0,"speedMmS":0.0}
+{"seq":114,"us":18969661,"videoMs":14233,"phase":"final check","event":"check","name":"stopped empty stationary","positionMm":9.0,"speedMmS":0.0}
+{"seq":115,"us":18969798,"videoMs":14233,"phase":"disconnect","event":"action","name":"disconnect"}
+{"seq":116,"us":21548337,"videoMs":14233,"phase":"disconnect","event":"check","name":"disconnected"}

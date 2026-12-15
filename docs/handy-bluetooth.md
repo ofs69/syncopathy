@@ -1,6 +1,6 @@
 # Handy Bluetooth field notes
 
-These observations come from one Handy in Bluetooth pairing mode on Windows on 2026-12-15. The owner identified the original firmware as 4.3. After the update, public RPC reported `4.4.0+ff286564`, model 4.0. Idle tests used the Flutter app's Simple Mode controls, in-memory settings, a paused empty player and Home Mode off. Separate probes used the app's BLE transport and protobuf worker.
+These observations come from one Handy in Bluetooth pairing mode on Windows and [CachyOS](#cachyos-comparison-2026-12-15) on 2026-12-15. The owner identified the original firmware as 4.3. After the update, public RPC reported `4.4.0+ff286564`, model 4.0. Windows idle tests used the Flutter app's Simple Mode controls, in-memory settings, a paused empty player and Home Mode off. Separate probes used the app's BLE transport and protobuf worker.
 
 ## Supported firmware
 
@@ -189,3 +189,100 @@ Compare `BLE scan candidate`, `BLE scan connected` and `BLE scan GATT ready` bef
 The trace also names notifications, command results, errors and clock correction targets. Multiple commands share a fire-and-forget ID. A response name alone cannot identify an individual write. `BLE disconnect returned` means the plugin returned control to the app. Use the Windows watcher to check endpoint status.
 
 Record the OS, plugin version, capability flags, request name, result or error code, and timing for future comparisons. Keep device addresses, names, connection keys and raw payloads out of shared traces.
+
+## CachyOS comparison, 2026-12-15
+
+The [single-read controls](#single-read-controls) reproduced the Windows request on two Linux clients. A subsequent [three-transport RPC comparison](#three-transport-rpc-comparison) added Flutter Web and verified 24 replies across eight queries per client.
+
+### Single-read controls
+
+**Both Linux clients received a verified 26-byte stroke-range reply.** The owner confirmed the Windows and CachyOS runs used the same computer and Bluetooth antenna, booted into different operating systems. The Handy was in Bluetooth pairing mode with other clients disconnected. The Windows session identified firmware `4.4.0+ff286564`. The single-read controls skipped the firmware query. The later comparison verified the same build on all three transports.
+
+The test used `codex/handy-ble-linux` at `ae7276d`, CachyOS kernel `7.3.8-1-cachyos`, BlueZ 5.88 with the Bluetooth service active, Chromium 159.0.8154.58 (Arch Linux), Flutter 3.50.3, Dart 3.14.3 and Universal BLE 3.1.0 from the lockfile. Each client connected once, waited one second before discovery, subscribed to RX, sent the same nine-byte `SliderStrokeGet` without a GATT response and listened for five seconds. Neither client started Syncopathy, synchronized clocks, moved the device, changed settings or retried.
+
+| Milestone | Plain JavaScript in Chromium | Native Flutter on Linux |
+| --- | ---: | ---: |
+| GATT connected | 2,421 ms | 1,557 ms |
+| TX/RX resolved and notifications enabled | 3,473 ms | 3,617 ms |
+| Write started / completed | 3,473 / 3,474 ms | 3,617 / 3,619 ms |
+| First RX from write start | 60 ms | 62 ms |
+| Events / verified replies | 1 / 1 | 1 / 1 |
+| Local disconnect returned | 8,475 ms | 11,413 ms |
+| BlueZ disconnected (local time) | 17:55:11.233 | 17:57:06.223 |
+| First fresh advertising update after BlueZ disconnect | 204 ms | 208 ms |
+| BlueZ reconnections observed in 30 seconds | 0 | 0 |
+
+Browser elapsed times start at the click and include the owner's chooser time. Native elapsed times start at probe startup. The first matching candidate appeared at 429 ms, followed by a one-second check for multiple candidates. Native discovery finished at 3,562 ms. A temporary in-memory parser on the [browser probe](../tool/handy_ble/web_bluetooth_probe.html) and the generated Dart decoder on Linux both verified response type, ID 1, no error and the stroke-range result. The checked-in HTML alone counts events. The two latency samples do not establish a performance difference.
+
+**Teardown.** The browser finished around 17:55:08.831, about 2.4 seconds before BlueZ reported disconnection. Native disconnect started at 17:57:03.434 and returned at 17:57:06.225, just after the BlueZ event. An independent BlueZ observer watched connection changes and started service-filtered discovery after each disconnect. It saw one fresh RSSI/data update in each 30-second window. Two additional five-second scans per transport each found one fresh matching source and no connection. BlueZ sometimes listed two cached matches. Cached entries alone do not establish reconnection. These observations confirm advertising resumed at the sampled times. They cannot establish continuous packet delivery or exclude later cycling.
+
+**Browser configuration.** [Can I use](https://caniuse.com/web-bluetooth) lists Chrome 159 support. [Chrome's platform guidance](https://developer.chrome.com/docs/capabilities/bluetooth) describes an experimental flag for Linux. The live test used a disposable profile with `--enable-experimental-web-platform-features` and the renderer sandbox enabled. The owner's regular browser exposed the API on localhost too. A separate fresh headless Flutter test profile without that flag did not. Neither availability check requested a device. These profiles differ in more than one respect, so they do not establish the default for every Linux desktop installation.
+
+**Interpretation and next step.** The same antenna and Handy delivered notifications through both Linux paths. In the [Windows comparison](#controlled-browser-comparison-on-44), the native read succeeded while all four browser clients received zero notifications. This narrows the investigation to differences between the host configurations, including the OS Bluetooth stack, driver, browser build and flags. It does not isolate a cause or establish a firmware regression. On Windows, repeat the plain JavaScript read with a matched Chromium version and documented flags, then compare a separate read-only `SlideProfileGet` if the range reply is still missing. Measure reconnections separately.
+
+### Three-transport RPC comparison
+
+**All 24 requests returned a matching response with no RPC errors or timeouts.** Each client independently confirmed firmware `4.4.0+ff286564`, a valid stroke range, one slider, the Balanced profile and stopped HSP playback. The battery and calibration replies both contained state messages. All three clients decoded the 372-byte regulator reply.
+
+The table gives the request order and ID, the received RPC frame length including the envelope, and milliseconds from write start to the matching RX event. All three clients received the same length for each query.
+
+| ID | Read-only RPC | Bytes | Plain JavaScript | Flutter Web | Native Linux |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | `PublicInfoGet` | 41 | 61 ms | 62 ms | 61 ms |
+| 2 | `SliderStrokeGet` | 26 | 49 ms | 49 ms | 47 ms |
+| 3 | `CapabilitiesGet` | 43 | 50 ms | 48 ms | 49 ms |
+| 4 | `SlideProfileGet` | 11 | 50 ms | 48 ms | 50 ms |
+| 5 | `FfCalibrationGet` | 24 | 50 ms | 52 ms | 50 ms |
+| 6 | `BatteryGet` | 31 | 49 ms | 49 ms | 48 ms |
+| 7 | `HspStateGet` | 33 | 50 ms | 50 ms | 49 ms |
+| 8 | `SettingsRegulatorGet` | 372 | 52 ms | 51 ms | 51 ms |
+| | **Median across eight reads** | | **50 ms** | **49.5 ms** | **49.5 ms** |
+
+**Method.** The same CachyOS environment and locked dependencies were used for all three clients. Plain JavaScript used the browser GATT API directly. Flutter Web and native Linux used Universal BLE 3.1.0 through [BluetoothAdapter](../lib/player/bluetooth_connector.dart). The two browser clients used the same localhost origin and disposable Chromium profile with experimental web platform features enabled. The owner selected the Handy in each browser run.
+
+Each isolated client connected once, waited one second before discovery, attached the RX listener and awaited notification subscription. The first three reads followed the application's startup order. The probes sent the [schema-verified requests](../protos/handy_rpc.proto) sequentially without GATT write responses, allowed five seconds per reply and waited 250 ms after each match. They listened for one additional second after the sequence, unsubscribed and disconnected. No retries, app startup, playback, clock synchronization or settings changes occurred.
+
+All three used the generated protobuf decoder in memory, compiled to JavaScript for the standalone browser probe. A match required response type, the expected ID and result field, and no RPC error. Plain JavaScript received nine events, including an extra 17-byte event immediately after the 33-byte HSP state reply. Its type is unknown because the probe only recorded its length. Both Flutter clients received exactly eight events. No raw payloads were retained.
+
+| Teardown measurement | Plain JavaScript | Flutter Web | Native Linux |
+| --- | ---: | ---: | ---: |
+| Disconnect request to BlueZ disconnection, approximate | 2.34 s | 2.01 s | 1.89 s |
+| First fresh advertising update after BlueZ disconnection | 208 ms | 35 ms | 210 ms |
+| Five-second scans with a fresh match | 3/3 | 3/3 | 3/3 |
+| BlueZ reconnections in 31 seconds | 0 | 0 | 0 |
+
+The browser disconnect calls returned within 1 ms. Native disconnect returned around the BlueZ event. An independent observer monitored connection changes for 31 seconds after each BlueZ disconnection and sampled advertising at approximately 0, 20 and 26 seconds. Each scan saw one fresh matching source. These observations cannot exclude later cycling.
+
+**Limits and Windows follow-up.** Each RPC ran once per transport in fixed order. The first query took 61–62 ms and the others 47–52 ms. The sample cannot separate request order from RPC type or establish a speed advantage. The same firmware and antenna delivered both small and large replies through all three Linux paths. This leaves Windows browser configuration, driver and OS behavior open. Repeat the Windows single-read controls first, then compare the same sequence if delivery succeeds. Decode any extra event separately from matched replies.
+
+The eight-query clients were temporary and have been removed. The checked-in [browser probe](../tool/handy_ble/web_bluetooth_probe.html) and Linux control below exercise the original single range read.
+
+### Native Flutter playback trace
+
+**The owner saw movement during the first minute of the two-minute native run.** The three completed runs below used the same Handy on firmware `4.4.0+ff286564`. Each report links to its decoded event log. Counts include startup, telemetry and final checks.
+
+| Native Linux run | Matched RPCs | HSP exchanges | Slider reads | Switch to playing reply | First advertising update after disconnect |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Synthetic play, pause and seek](traces/2026-12-15-linux-hsp.md) | 44/44 | 20 | 2 | 249 ms | 430 ms |
+| [Two real excerpts with pause and seeks](traces/2026-12-15-linux-hsp-excerpts.md) | 166/166 | 22 | 120 | 143 ms | 233 ms |
+| [Two minutes with a switch at 60 seconds](traces/2026-12-15-linux-hsp-two-minutes.md) | 684/684 | 48 | 578 | 135 ms | 36 ms |
+
+**Method and limits.** The owner separately authorized limited movement and clock sync. An isolated Flutter harness drove the [native HSP backend](../lib/player/handy_native_hsp_bt_backend.dart), [HandyBle](../lib/player/handy_ble.dart) and a headless media-kit player using generated video. Timed actions controlled the player and selected the active script without the library or UI. The real excerpts passed through [processForHandy](../lib/funscript_algo.dart) at 1× with positions remapped to 4–24% of the stroke. Script speed and looping were off. There were no range writes, homing, calibration changes or automatic reconnects. The temporary instrumentation and private source scripts are excluded. The playback observations apply to native Linux only.
+
+**Playback behavior.** The two short runs exercised both seek paths. A paused seek sent no HSP write until resume, which used `HspPlay` at the new player time. Neither run exercised the standalone `HspResume` RPC. Seeking while playing sent `HspPause` followed by `HspPlay`. In all three runs the video continued through the script change. The Handy replied stopped to `HspSetup` and `HspAdd` with `flush=true`, then playing to `HspPlay`. The table measures the interval from selection to that reply. Mechanical response time was not measured.
+
+**Motion and buffering.** The owner did not notice movement in the short runs. The synthetic run sampled only the endpoints. The short real excerpts produced 23.7 and 23.3 mm of reported travel and a stationary 14.3 mm reading through the paused seek. During the two-minute test the Handy reported spans of 23.7 and 24.0 mm, with 21 uploads and 16 clock corrections. Slider polling adds traffic and cannot establish frame-by-frame tracking. No starvation or RPC error appeared. The short real run received one additional 52-byte `HspThresholdReached` notification after the last upload. The earlier 17-byte browser event remains unidentified.
+
+**Stream IDs and correlation.** The synthetic run began on stopped stream 0 and sent one setup before load. The completed real-script runs began on stopped streams 3 and 4 and each sent two setups before load. Both echoes arrived. The first attempt with real excerpts stopped before upload because the temporary recorder assumed A would always use stream 2. After stop, flush, disconnect and stable advertising, the corrected recorder checked outgoing points against the selected script. It paired setup replies by echoed stream ID as well as RPC ID and method. The backend reuses ID `2147483647` for commands sent without a completion callback. A simulated test with a retained stream and delayed setup echoes could establish whether the second setup is necessary. These observations alone do not justify a wire protocol change.
+
+**Stop and teardown.** The three `HspStop` replies retained 46, 39 and 152 points respectively. Each `HspFlush` reply reported zero. Independent final reads confirmed stopped playback, an empty buffer and zero slider speed. BlueZ saw no reconnect for 31 seconds after each disconnect. Three five-second scans per run each saw one fresh matching source.
+
+### Repeating the isolated Linux control
+
+Run the [Linux probe](../tool/handy_ble/linux_read_once_test.dart) from the project root. With no define it checks the protocol offline. For a live read, first confirm the intended Handy is the only one advertising nearby, other clients are disconnected and advertising is steady. Monitor BlueZ independently. Stop on cycling.
+
+```sh
+flutter test --no-pub -r expanded --dart-define=ONE_LIVE_READ=true tool/handy_ble/linux_read_once_test.dart
+```
+
+The opt-in probe uses Flutter's Linux test host and the real BlueZ transport. It bypasses the connector's retry loop and `HandyBle.init()`. The live measurement used a temporary version of this probe. The retained version adds offline checks and cleanup handling and was verified offline without a second live connection.

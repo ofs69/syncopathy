@@ -1,0 +1,361 @@
+{"seq":1,"us":184,"videoMs":1000,"phase":"offline","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":2,"us":1389438,"videoMs":1000,"phase":"connecting","event":"action","name":"connecting"}
+{"seq":3,"us":3740424,"videoMs":1000,"phase":"connecting","event":"tx","name":"PublicInfoGet","id":1,"bytes":9}
+{"seq":4,"us":3786651,"videoMs":1000,"phase":"connecting","event":"rx","name":"PublicInfoGet","bytes":41,"id":1,"expectedFirmware":true,"txSeq":3}
+{"seq":5,"us":3789284,"videoMs":1000,"phase":"connecting","event":"tx","name":"SliderStrokeGet","id":2,"bytes":9}
+{"seq":6,"us":3840201,"videoMs":1000,"phase":"connecting","event":"rx","name":"SliderStrokeGet","bytes":26,"id":2,"minMm":3.0,"maxMm":120.66000366210938,"txSeq":5}
+{"seq":7,"us":3841064,"videoMs":1000,"phase":"connecting","event":"tx","name":"CapabilitiesGet","id":3,"bytes":9}
+{"seq":8,"us":3902234,"videoMs":1000,"phase":"connecting","event":"rx","name":"CapabilitiesGet","bytes":43,"id":3,"txSeq":7}
+{"seq":9,"us":3903337,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":4,"bytes":9}
+{"seq":10,"us":3960452,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":4,"txSeq":9}
+{"seq":11,"us":4062437,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":5,"bytes":9}
+{"seq":12,"us":4109962,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":5,"txSeq":11}
+{"seq":13,"us":4211422,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":6,"bytes":9}
+{"seq":14,"us":4259845,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":6,"txSeq":13}
+{"seq":15,"us":4361411,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":7,"bytes":9}
+{"seq":16,"us":4409611,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":7,"txSeq":15}
+{"seq":17,"us":4510443,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":8,"bytes":9}
+{"seq":18,"us":4559724,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":8,"txSeq":17}
+{"seq":19,"us":4660555,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":9,"bytes":9}
+{"seq":20,"us":4709838,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":9,"txSeq":19}
+{"seq":21,"us":4810396,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":10,"bytes":9}
+{"seq":22,"us":4859647,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":10,"txSeq":21}
+{"seq":23,"us":4960531,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":11,"bytes":9}
+{"seq":24,"us":5009965,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":11,"txSeq":23}
+{"seq":25,"us":5111488,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":12,"bytes":9}
+{"seq":26,"us":5160835,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":12,"txSeq":25}
+{"seq":27,"us":5262418,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":13,"bytes":9}
+{"seq":28,"us":5310013,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":13,"txSeq":27}
+{"seq":29,"us":5411688,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetGet","id":14,"bytes":9}
+{"seq":30,"us":5459823,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetGet","bytes":25,"id":14,"txSeq":29}
+{"seq":31,"us":5461309,"videoMs":1000,"phase":"connecting","event":"tx","name":"ClockOffsetSet","id":15,"bytes":18}
+{"seq":32,"us":5519870,"videoMs":1000,"phase":"connecting","event":"rx","name":"ClockOffsetSet","bytes":25,"id":15,"txSeq":31}
+{"seq":33,"us":5521775,"videoMs":1000,"phase":"connecting","event":"tx","name":"BatteryGet","id":16,"bytes":9}
+{"seq":34,"us":5522204,"videoMs":1000,"phase":"connecting","event":"tx","name":"SlideProfileGet","id":17,"bytes":9}
+{"seq":35,"us":5522319,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspStateGet","id":18,"bytes":9}
+{"seq":36,"us":5580213,"videoMs":1000,"phase":"connecting","event":"rx","name":"BatteryGet","bytes":31,"id":16,"txSeq":33}
+{"seq":37,"us":5580812,"videoMs":1000,"phase":"connecting","event":"rx","name":"SlideProfileGet","bytes":11,"id":17,"txSeq":34}
+{"seq":38,"us":5585050,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspStateGet","bytes":36,"id":18,"state":"STOPPED","stream":3,"deviceMs":3513337,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":35}
+{"seq":39,"us":5585236,"videoMs":1000,"phase":"connecting","event":"tx","name":"FfCalibrationGet","id":19,"bytes":9}
+{"seq":40,"us":5587475,"videoMs":1000,"phase":"connecting","event":"tx","name":"SliderStateGet","id":20,"bytes":9}
+{"seq":41,"us":5640942,"videoMs":1000,"phase":"connecting","event":"rx","name":"FfCalibrationGet","bytes":24,"id":19,"txSeq":39}
+{"seq":42,"us":5641560,"videoMs":1000,"phase":"connecting","event":"rx","name":"SliderStateGet","bytes":33,"id":20,"positionMm":9.0,"speedMmS":0.0,"txSeq":40}
+{"seq":43,"us":5641917,"videoMs":1000,"phase":"connecting","event":"check","name":"stationary empty"}
+{"seq":44,"us":5645972,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspFlush","id":2147483647,"bytes":13}
+{"seq":45,"us":5646453,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":1}
+{"seq":46,"us":5646549,"videoMs":1000,"phase":"connecting","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":2}
+{"seq":47,"us":5699892,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspFlush","bytes":40,"id":2147483647,"state":"STOPPED","stream":3,"deviceMs":3513445,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":44}
+{"seq":48,"us":5700351,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"state":"STOPPED","stream":1,"deviceMs":3513448,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":45}
+{"seq":49,"us":5702136,"videoMs":1000,"phase":"connecting","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"state":"STOPPED","stream":2,"deviceMs":3513451,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":46}
+{"seq":50,"us":6246272,"videoMs":1000,"phase":"load A","event":"action","name":"load A"}
+{"seq":51,"us":6250481,"videoMs":1000,"phase":"load A","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":3}
+{"seq":52,"us":6252074,"videoMs":1000,"phase":"load A","event":"tx","name":"HspAdd","id":2147483647,"bytes":281,"flush":true,"count":36,"tail":36,"threshold":30,"firstMs":0,"lastMs":24050}
+{"seq":53,"us":6300916,"videoMs":1000,"phase":"load A","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"state":"STOPPED","stream":3,"deviceMs":3514046,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":51}
+{"seq":54,"us":6330927,"videoMs":1000,"phase":"load A","event":"rx","name":"HspAdd","bytes":50,"id":2147483647,"state":"STOPPED","stream":3,"deviceMs":3514075,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":52}
+{"seq":55,"us":7151492,"videoMs":1000,"phase":"load A","event":"check","name":"latest STOPPED"}
+{"seq":56,"us":7151798,"videoMs":1000,"phase":"play A","event":"action","name":"play A"}
+{"seq":57,"us":7152708,"videoMs":1000,"phase":"play A","event":"tx","name":"SliderStateGet","id":21,"bytes":9}
+{"seq":58,"us":7155286,"videoMs":1033,"phase":"play A","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":59,"us":7156144,"videoMs":1033,"phase":"play A","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":1033,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":60,"us":7199854,"videoMs":1066,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":33,"id":21,"positionMm":9.0,"speedMmS":0.0,"txSeq":57}
+{"seq":61,"us":7231828,"videoMs":1100,"phase":"play A","event":"rx","name":"HspPlay","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":1110,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":3,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":59}
+{"seq":62,"us":7305473,"videoMs":1166,"phase":"play A","event":"tx","name":"SliderStateGet","id":22,"bytes":9}
+{"seq":63,"us":7350819,"videoMs":1200,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":22,"positionMm":14.333333969116211,"speedMmS":44.638710021972656,"txSeq":62}
+{"seq":64,"us":7456425,"videoMs":1333,"phase":"play A","event":"tx","name":"SliderStateGet","id":23,"bytes":9}
+{"seq":65,"us":7500585,"videoMs":1366,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":23,"positionMm":20.33333396911621,"speedMmS":37.51805877685547,"txSeq":64}
+{"seq":66,"us":7606374,"videoMs":1466,"phase":"play A","event":"tx","name":"SliderStateGet","id":24,"bytes":9}
+{"seq":67,"us":7650844,"videoMs":1500,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":24,"positionMm":25.666667938232422,"speedMmS":35.939945220947266,"txSeq":66}
+{"seq":68,"us":7757392,"videoMs":1633,"phase":"play A","event":"tx","name":"SliderStateGet","id":25,"bytes":9}
+{"seq":69,"us":7799640,"videoMs":1666,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":25,"positionMm":30.33333396911621,"speedMmS":34.47407531738281,"txSeq":68}
+{"seq":70,"us":7905406,"videoMs":1766,"phase":"play A","event":"tx","name":"SliderStateGet","id":26,"bytes":9}
+{"seq":71,"us":7950594,"videoMs":1800,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":33,"id":26,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":70}
+{"seq":72,"us":8056379,"videoMs":1933,"phase":"play A","event":"tx","name":"SliderStateGet","id":27,"bytes":9}
+{"seq":73,"us":8100829,"videoMs":1966,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":31,"id":27,"positionMm":31.0,"speedMmS":0.0,"txSeq":72}
+{"seq":74,"us":8189515,"videoMs":2066,"phase":"play A","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":2066,"filter":0.8999999761581421}
+{"seq":75,"us":8206376,"videoMs":2066,"phase":"play A","event":"tx","name":"SliderStateGet","id":28,"bytes":9}
+{"seq":76,"us":8249966,"videoMs":2100,"phase":"play A","event":"rx","name":"HspCurrentTimeSet","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":2130,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":4,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":74}
+{"seq":77,"us":8250144,"videoMs":2100,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":28,"positionMm":23.666667938232422,"speedMmS":41.769805908203125,"txSeq":75}
+{"seq":78,"us":8356386,"videoMs":2233,"phase":"play A","event":"tx","name":"SliderStateGet","id":29,"bytes":9}
+{"seq":79,"us":8400893,"videoMs":2266,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":29,"positionMm":18.33333396911621,"speedMmS":34.06532287597656,"txSeq":78}
+{"seq":80,"us":8506534,"videoMs":2366,"phase":"play A","event":"tx","name":"SliderStateGet","id":30,"bytes":9}
+{"seq":81,"us":8550819,"videoMs":2400,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":30,"positionMm":13.333333969116211,"speedMmS":27.891077041625977,"txSeq":80}
+{"seq":82,"us":8582586,"videoMs":2433,"phase":"play A","event":"tx","name":"BatteryGet","id":31,"bytes":9}
+{"seq":83,"us":8640018,"videoMs":2500,"phase":"play A","event":"rx","name":"BatteryGet","bytes":31,"id":31,"txSeq":82}
+{"seq":84,"us":8656389,"videoMs":2533,"phase":"play A","event":"tx","name":"SliderStateGet","id":32,"bytes":9}
+{"seq":85,"us":8700594,"videoMs":2566,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":32,"positionMm":9.0,"speedMmS":30.508787155151367,"txSeq":84}
+{"seq":86,"us":8806541,"videoMs":2666,"phase":"play A","event":"tx","name":"SliderStateGet","id":33,"bytes":9}
+{"seq":87,"us":8849813,"videoMs":2700,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":31,"id":33,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":86}
+{"seq":88,"us":8955386,"videoMs":2833,"phase":"play A","event":"tx","name":"SliderStateGet","id":34,"bytes":9}
+{"seq":89,"us":8999593,"videoMs":2866,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":31,"id":34,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":88}
+{"seq":90,"us":9105481,"videoMs":2966,"phase":"play A","event":"tx","name":"SliderStateGet","id":35,"bytes":9}
+{"seq":91,"us":9150860,"videoMs":3000,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":35,"positionMm":10.666666984558105,"speedMmS":27.308935165405273,"txSeq":90}
+{"seq":92,"us":9257397,"videoMs":3133,"phase":"play A","event":"tx","name":"SliderStateGet","id":36,"bytes":9}
+{"seq":93,"us":9300632,"videoMs":3166,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":36,"positionMm":15.666666984558105,"speedMmS":38.83835220336914,"txSeq":92}
+{"seq":94,"us":9406565,"videoMs":3266,"phase":"play A","event":"tx","name":"SliderStateGet","id":37,"bytes":9}
+{"seq":95,"us":9450755,"videoMs":3300,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":37,"positionMm":21.0,"speedMmS":33.90931701660156,"txSeq":94}
+{"seq":96,"us":9556525,"videoMs":3433,"phase":"play A","event":"tx","name":"SliderStateGet","id":38,"bytes":9}
+{"seq":97,"us":9600830,"videoMs":3466,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":38,"positionMm":26.33333396911621,"speedMmS":31.971193313598633,"txSeq":96}
+{"seq":98,"us":9707132,"videoMs":3566,"phase":"play A","event":"tx","name":"SliderStateGet","id":39,"bytes":9}
+{"seq":99,"us":9751233,"videoMs":3600,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":39,"positionMm":29.0,"speedMmS":30.93995475769043,"txSeq":98}
+{"seq":100,"us":9857535,"videoMs":3733,"phase":"play A","event":"tx","name":"SliderStateGet","id":40,"bytes":9}
+{"seq":101,"us":9899590,"videoMs":3766,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":33,"id":40,"positionMm":29.0,"speedMmS":0.0,"txSeq":100}
+{"seq":102,"us":10005372,"videoMs":3866,"phase":"play A","event":"tx","name":"SliderStateGet","id":41,"bytes":9}
+{"seq":103,"us":10050629,"videoMs":3900,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":41,"positionMm":26.33333396911621,"speedMmS":47.26826477050781,"txSeq":102}
+{"seq":104,"us":10157440,"videoMs":4033,"phase":"play A","event":"tx","name":"SliderStateGet","id":42,"bytes":9}
+{"seq":105,"us":10199683,"videoMs":4066,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":31,"id":42,"positionMm":24.0,"speedMmS":0.0,"txSeq":104}
+{"seq":106,"us":10220446,"videoMs":4099,"phase":"play A","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":4099,"filter":0.5}
+{"seq":107,"us":10290737,"videoMs":4166,"phase":"play A","event":"rx","name":"HspCurrentTimeSet","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":4170,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":6,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":106}
+{"seq":108,"us":10305370,"videoMs":4166,"phase":"play A","event":"tx","name":"SliderStateGet","id":43,"bytes":9}
+{"seq":109,"us":10349803,"videoMs":4200,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":31,"id":43,"positionMm":24.0,"speedMmS":0.0,"txSeq":108}
+{"seq":110,"us":10455364,"videoMs":4333,"phase":"play A","event":"tx","name":"SliderStateGet","id":44,"bytes":9}
+{"seq":111,"us":10499544,"videoMs":4366,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":33,"id":44,"positionMm":24.33333396911621,"speedMmS":0.0,"txSeq":110}
+{"seq":112,"us":10605377,"videoMs":4466,"phase":"play A","event":"tx","name":"SliderStateGet","id":45,"bytes":9}
+{"seq":113,"us":10650567,"videoMs":4500,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":38,"id":45,"positionMm":29.0,"speedMmS":30.032447814941406,"txSeq":112}
+{"seq":114,"us":10756371,"videoMs":4633,"phase":"play A","event":"tx","name":"SliderStateGet","id":46,"bytes":9}
+{"seq":115,"us":10800648,"videoMs":4666,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":33,"id":46,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":114}
+{"seq":116,"us":10906385,"videoMs":4766,"phase":"play A","event":"tx","name":"SliderStateGet","id":47,"bytes":9}
+{"seq":117,"us":10950585,"videoMs":4800,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":47,"positionMm":27.0,"speedMmS":32.62611389160156,"txSeq":116}
+{"seq":118,"us":11056414,"videoMs":4933,"phase":"play A","event":"tx","name":"SliderStateGet","id":48,"bytes":9}
+{"seq":119,"us":11101694,"videoMs":4966,"phase":"play A","event":"rx","name":"SliderStateGet","bytes":36,"id":48,"positionMm":21.33333396911621,"speedMmS":38.182437896728516,"txSeq":118}
+{"seq":120,"us":11253224,"videoMs":5133,"phase":"play A","event":"check","name":"latest PLAYING"}
+{"seq":121,"us":11253374,"videoMs":5133,"phase":"pause","event":"action","name":"pause"}
+{"seq":122,"us":11253713,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":49,"bytes":9}
+{"seq":123,"us":11255030,"videoMs":5133,"phase":"pause","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":124,"us":11255225,"videoMs":5133,"phase":"pause","event":"tx","name":"HspPause","id":2147483647,"bytes":13}
+{"seq":125,"us":11309746,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":36,"id":49,"positionMm":14.333333969116211,"speedMmS":32.64695739746094,"txSeq":122}
+{"seq":126,"us":11310115,"videoMs":5133,"phase":"pause","event":"rx","name":"HspPause","bytes":50,"id":2147483647,"state":"PAUSED","stream":3,"deviceMs":5192,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":8,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":124}
+{"seq":127,"us":11416391,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":50,"bytes":9}
+{"seq":128,"us":11460735,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":50,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":127}
+{"seq":129,"us":11566398,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":51,"bytes":9}
+{"seq":130,"us":11610649,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":51,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":129}
+{"seq":131,"us":11641351,"videoMs":5133,"phase":"pause","event":"tx","name":"BatteryGet","id":52,"bytes":9}
+{"seq":132,"us":11699624,"videoMs":5133,"phase":"pause","event":"rx","name":"BatteryGet","bytes":31,"id":52,"txSeq":131}
+{"seq":133,"us":11716330,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":53,"bytes":9}
+{"seq":134,"us":11760564,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":53,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":133}
+{"seq":135,"us":11866380,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":54,"bytes":9}
+{"seq":136,"us":11910564,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":54,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":135}
+{"seq":137,"us":12016416,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":55,"bytes":9}
+{"seq":138,"us":12059631,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":55,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":137}
+{"seq":139,"us":12165410,"videoMs":5133,"phase":"pause","event":"tx","name":"SliderStateGet","id":56,"bytes":9}
+{"seq":140,"us":12210773,"videoMs":5133,"phase":"pause","event":"rx","name":"SliderStateGet","bytes":31,"id":56,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":139}
+{"seq":141,"us":12354258,"videoMs":5133,"phase":"pause","event":"check","name":"latest PAUSED"}
+{"seq":142,"us":12354549,"videoMs":5133,"phase":"seek paused","event":"action","name":"seek paused","toMs":8000}
+{"seq":143,"us":12355111,"videoMs":5133,"phase":"seek paused","event":"tx","name":"SliderStateGet","id":57,"bytes":9}
+{"seq":144,"us":12389672,"videoMs":8000,"phase":"seek paused","event":"rx","name":"SliderStateGet","bytes":31,"id":57,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":143}
+{"seq":145,"us":12495415,"videoMs":8000,"phase":"seek paused","event":"tx","name":"SliderStateGet","id":58,"bytes":9}
+{"seq":146,"us":12540669,"videoMs":8000,"phase":"seek paused","event":"rx","name":"SliderStateGet","bytes":31,"id":58,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":145}
+{"seq":147,"us":12646443,"videoMs":8000,"phase":"seek paused","event":"tx","name":"SliderStateGet","id":59,"bytes":9}
+{"seq":148,"us":12690580,"videoMs":8000,"phase":"seek paused","event":"rx","name":"SliderStateGet","bytes":31,"id":59,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":147}
+{"seq":149,"us":12796417,"videoMs":8000,"phase":"seek paused","event":"tx","name":"SliderStateGet","id":60,"bytes":9}
+{"seq":150,"us":12839552,"videoMs":8000,"phase":"seek paused","event":"rx","name":"SliderStateGet","bytes":31,"id":60,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":149}
+{"seq":151,"us":12945383,"videoMs":8000,"phase":"seek paused","event":"tx","name":"SliderStateGet","id":61,"bytes":9}
+{"seq":152,"us":12990775,"videoMs":8000,"phase":"seek paused","event":"rx","name":"SliderStateGet","bytes":31,"id":61,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":151}
+{"seq":153,"us":13205243,"videoMs":8000,"phase":"seek paused","event":"check","name":"latest PAUSED"}
+{"seq":154,"us":13205556,"videoMs":8000,"phase":"resume A","event":"action","name":"resume A"}
+{"seq":155,"us":13206202,"videoMs":8000,"phase":"resume A","event":"tx","name":"SliderStateGet","id":62,"bytes":9}
+{"seq":156,"us":13207492,"videoMs":8033,"phase":"resume A","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":157,"us":13207690,"videoMs":8033,"phase":"resume A","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":8033,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":158,"us":13260801,"videoMs":8066,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":31,"id":62,"positionMm":14.333333969116211,"speedMmS":0.0,"txSeq":155}
+{"seq":159,"us":13291655,"videoMs":8100,"phase":"resume A","event":"rx","name":"HspPlay","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":8118,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":14,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":157}
+{"seq":160,"us":13367398,"videoMs":8166,"phase":"resume A","event":"tx","name":"SliderStateGet","id":63,"bytes":9}
+{"seq":161,"us":13410751,"videoMs":8233,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":36,"id":63,"positionMm":10.666666984558105,"speedMmS":33.90151596069336,"txSeq":160}
+{"seq":162,"us":13516400,"videoMs":8333,"phase":"resume A","event":"tx","name":"SliderStateGet","id":64,"bytes":9}
+{"seq":163,"us":13559716,"videoMs":8366,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":31,"id":64,"positionMm":10.0,"speedMmS":0.0,"txSeq":162}
+{"seq":164,"us":13665378,"videoMs":8466,"phase":"resume A","event":"tx","name":"SliderStateGet","id":65,"bytes":9}
+{"seq":165,"us":13710800,"videoMs":8533,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":31,"id":65,"positionMm":10.0,"speedMmS":0.0,"txSeq":164}
+{"seq":166,"us":13816533,"videoMs":8633,"phase":"resume A","event":"tx","name":"SliderStateGet","id":66,"bytes":9}
+{"seq":167,"us":13859707,"videoMs":8666,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":31,"id":66,"positionMm":10.0,"speedMmS":0.0,"txSeq":166}
+{"seq":168,"us":13965540,"videoMs":8766,"phase":"resume A","event":"tx","name":"SliderStateGet","id":67,"bytes":9}
+{"seq":169,"us":14010816,"videoMs":8833,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":67,"positionMm":11.0,"speedMmS":17.546974182128906,"txSeq":168}
+{"seq":170,"us":14116441,"videoMs":8933,"phase":"resume A","event":"tx","name":"SliderStateGet","id":68,"bytes":9}
+{"seq":171,"us":14160653,"videoMs":8966,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":68,"positionMm":16.0,"speedMmS":35.64630126953125,"txSeq":170}
+{"seq":172,"us":14266385,"videoMs":9066,"phase":"resume A","event":"tx","name":"SliderStateGet","id":69,"bytes":9}
+{"seq":173,"us":14310704,"videoMs":9133,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":69,"positionMm":21.666667938232422,"speedMmS":35.06781768798828,"txSeq":172}
+{"seq":174,"us":14416391,"videoMs":9233,"phase":"resume A","event":"tx","name":"SliderStateGet","id":70,"bytes":9}
+{"seq":175,"us":14460691,"videoMs":9266,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":70,"positionMm":26.666667938232422,"speedMmS":29.06618881225586,"txSeq":174}
+{"seq":176,"us":14566493,"videoMs":9366,"phase":"resume A","event":"tx","name":"SliderStateGet","id":71,"bytes":9}
+{"seq":177,"us":14611911,"videoMs":9433,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":71,"positionMm":31.33333396911621,"speedMmS":38.446495056152344,"txSeq":176}
+{"seq":178,"us":14700464,"videoMs":9500,"phase":"resume A","event":"tx","name":"BatteryGet","id":72,"bytes":9}
+{"seq":179,"us":14718423,"videoMs":9533,"phase":"resume A","event":"tx","name":"SliderStateGet","id":73,"bytes":9}
+{"seq":180,"us":14760028,"videoMs":9566,"phase":"resume A","event":"rx","name":"BatteryGet","bytes":31,"id":72,"txSeq":178}
+{"seq":181,"us":14760292,"videoMs":9566,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":33,"id":73,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":179}
+{"seq":182,"us":14866480,"videoMs":9666,"phase":"resume A","event":"tx","name":"SliderStateGet","id":74,"bytes":9}
+{"seq":183,"us":14910583,"videoMs":9733,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":33,"id":74,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":182}
+{"seq":184,"us":15016434,"videoMs":9833,"phase":"resume A","event":"tx","name":"SliderStateGet","id":75,"bytes":9}
+{"seq":185,"us":15060732,"videoMs":9866,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":33,"id":75,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":184}
+{"seq":186,"us":15166493,"videoMs":9966,"phase":"resume A","event":"tx","name":"SliderStateGet","id":76,"bytes":9}
+{"seq":187,"us":15209719,"videoMs":10033,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":76,"positionMm":29.33333396911621,"speedMmS":17.59127426147461,"txSeq":186}
+{"seq":188,"us":15315446,"videoMs":10133,"phase":"resume A","event":"tx","name":"SliderStateGet","id":77,"bytes":9}
+{"seq":189,"us":15360799,"videoMs":10166,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":36,"id":77,"positionMm":29.666667938232422,"speedMmS":44.02540588378906,"txSeq":188}
+{"seq":190,"us":15466472,"videoMs":10266,"phase":"resume A","event":"tx","name":"SliderStateGet","id":78,"bytes":9}
+{"seq":191,"us":15511690,"videoMs":10333,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":38,"id":78,"positionMm":28.33333396911621,"speedMmS":32.079044342041016,"txSeq":190}
+{"seq":192,"us":15617485,"videoMs":10433,"phase":"resume A","event":"tx","name":"SliderStateGet","id":79,"bytes":9}
+{"seq":193,"us":15659635,"videoMs":10500,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":33,"id":79,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":192}
+{"seq":194,"us":15765506,"videoMs":10566,"phase":"resume A","event":"tx","name":"SliderStateGet","id":80,"bytes":9}
+{"seq":195,"us":15810853,"videoMs":10633,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":36,"id":80,"positionMm":27.33333396911621,"speedMmS":31.75399398803711,"txSeq":194}
+{"seq":196,"us":15916391,"videoMs":10733,"phase":"resume A","event":"tx","name":"SliderStateGet","id":81,"bytes":9}
+{"seq":197,"us":15960851,"videoMs":10766,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":36,"id":81,"positionMm":21.666667938232422,"speedMmS":41.06633758544922,"txSeq":196}
+{"seq":198,"us":16066417,"videoMs":10866,"phase":"resume A","event":"tx","name":"SliderStateGet","id":82,"bytes":9}
+{"seq":199,"us":16110590,"videoMs":10933,"phase":"resume A","event":"rx","name":"SliderStateGet","bytes":31,"id":82,"positionMm":20.33333396911621,"speedMmS":0.0,"txSeq":198}
+{"seq":200,"us":16240549,"videoMs":11066,"phase":"resume A","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":28,"targetMs":11066,"filter":0.5}
+{"seq":201,"us":16306491,"videoMs":11133,"phase":"resume A","event":"check","name":"latest PLAYING"}
+{"seq":202,"us":16306620,"videoMs":11133,"phase":"seek playing","event":"action","name":"seek playing","toMs":14000}
+{"seq":203,"us":16307013,"videoMs":11133,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":83,"bytes":9}
+{"seq":204,"us":16308037,"videoMs":14000,"phase":"seek playing","event":"player","name":"clock","paused":false,"seeking":true}
+{"seq":205,"us":16320694,"videoMs":14000,"phase":"seek playing","event":"rx","name":"HspCurrentTimeSet","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":11147,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":21,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":200}
+{"seq":206,"us":16340010,"videoMs":14033,"phase":"seek playing","event":"player","name":"clock","paused":false,"seeking":false}
+{"seq":207,"us":16340110,"videoMs":14033,"phase":"seek playing","event":"tx","name":"HspPause","id":2147483647,"bytes":13}
+{"seq":208,"us":16350562,"videoMs":14033,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":83,"positionMm":26.0,"speedMmS":33.87251663208008,"txSeq":203}
+{"seq":209,"us":16380534,"videoMs":14066,"phase":"seek playing","event":"rx","name":"HspPause","bytes":50,"id":2147483647,"state":"PAUSED","stream":3,"deviceMs":11207,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":21,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":207}
+{"seq":210,"us":16380985,"videoMs":14066,"phase":"seek playing","event":"tx","name":"HspPlay","id":2147483647,"bytes":32,"startTime":14066,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":211,"us":16456384,"videoMs":14133,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":84,"bytes":9}
+{"seq":212,"us":16470566,"videoMs":14133,"phase":"seek playing","event":"rx","name":"HspPlay","bytes":50,"id":2147483647,"state":"PLAYING","stream":3,"deviceMs":14158,"points":36,"firstMs":0,"lastMs":24050,"tail":36,"threshold":30,"currentPoint":26,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":210}
+{"seq":213,"us":16500582,"videoMs":14166,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":84,"positionMm":26.0,"speedMmS":34.29597854614258,"txSeq":211}
+{"seq":214,"us":16606412,"videoMs":14299,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":85,"bytes":9}
+{"seq":215,"us":16651633,"videoMs":14333,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":85,"positionMm":20.666667938232422,"speedMmS":34.3865966796875,"txSeq":214}
+{"seq":216,"us":16757426,"videoMs":14433,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":86,"bytes":9}
+{"seq":217,"us":16800620,"videoMs":14466,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":86,"positionMm":15.666666984558105,"speedMmS":34.61276626586914,"txSeq":216}
+{"seq":218,"us":16906659,"videoMs":14600,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":87,"bytes":9}
+{"seq":219,"us":16951599,"videoMs":14633,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":87,"positionMm":11.666666984558105,"speedMmS":27.36243438720703,"txSeq":218}
+{"seq":220,"us":17057536,"videoMs":14733,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":88,"bytes":9}
+{"seq":221,"us":17100590,"videoMs":14766,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":88,"positionMm":7.6666669845581055,"speedMmS":33.896827697753906,"txSeq":220}
+{"seq":222,"us":17206659,"videoMs":14900,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":89,"bytes":9}
+{"seq":223,"us":17250836,"videoMs":14933,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":31,"id":89,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":222}
+{"seq":224,"us":17356421,"videoMs":15033,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":90,"bytes":9}
+{"seq":225,"us":17399781,"videoMs":15066,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":31,"id":90,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":224}
+{"seq":226,"us":17505385,"videoMs":15166,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":91,"bytes":9}
+{"seq":227,"us":17549623,"videoMs":15233,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":91,"positionMm":8.0,"speedMmS":0.0,"txSeq":226}
+{"seq":228,"us":17655376,"videoMs":15333,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":92,"bytes":9}
+{"seq":229,"us":17700670,"videoMs":15366,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":92,"positionMm":12.0,"speedMmS":28.93048095703125,"txSeq":228}
+{"seq":230,"us":17761376,"videoMs":15433,"phase":"seek playing","event":"tx","name":"BatteryGet","id":93,"bytes":9}
+{"seq":231,"us":17807326,"videoMs":15500,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":94,"bytes":9}
+{"seq":232,"us":17821780,"videoMs":15500,"phase":"seek playing","event":"rx","name":"BatteryGet","bytes":31,"id":93,"txSeq":230}
+{"seq":233,"us":17850618,"videoMs":15533,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":94,"positionMm":17.666667938232422,"speedMmS":38.583168029785156,"txSeq":231}
+{"seq":234,"us":17956531,"videoMs":15633,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":95,"bytes":9}
+{"seq":235,"us":18000867,"videoMs":15666,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":95,"positionMm":22.666667938232422,"speedMmS":34.78260803222656,"txSeq":234}
+{"seq":236,"us":18106657,"videoMs":15799,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":96,"bytes":9}
+{"seq":237,"us":18150693,"videoMs":15833,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":96,"positionMm":27.666667938232422,"speedMmS":27.147380828857422,"txSeq":236}
+{"seq":238,"us":18256403,"videoMs":15933,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":97,"bytes":9}
+{"seq":239,"us":18300806,"videoMs":15966,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":38,"id":97,"positionMm":31.33333396911621,"speedMmS":37.79513168334961,"txSeq":238}
+{"seq":240,"us":18407092,"videoMs":16100,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":98,"bytes":9}
+{"seq":241,"us":18450870,"videoMs":16133,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":98,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":240}
+{"seq":242,"us":18557461,"videoMs":16233,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":99,"bytes":9}
+{"seq":243,"us":18600778,"videoMs":16266,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":99,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":242}
+{"seq":244,"us":18706866,"videoMs":16399,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":100,"bytes":9}
+{"seq":245,"us":18750589,"videoMs":16433,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":100,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":244}
+{"seq":246,"us":18856479,"videoMs":16533,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":101,"bytes":9}
+{"seq":247,"us":18899670,"videoMs":16566,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":101,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":246}
+{"seq":248,"us":19005428,"videoMs":16666,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":102,"bytes":9}
+{"seq":249,"us":19050799,"videoMs":16733,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":33,"id":102,"positionMm":31.33333396911621,"speedMmS":0.0,"txSeq":248}
+{"seq":250,"us":19156534,"videoMs":16833,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":103,"bytes":9}
+{"seq":251,"us":19200882,"videoMs":16866,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":103,"positionMm":27.33333396911621,"speedMmS":34.699676513671875,"txSeq":250}
+{"seq":252,"us":19306948,"videoMs":17000,"phase":"seek playing","event":"tx","name":"SliderStateGet","id":104,"bytes":9}
+{"seq":253,"us":19350654,"videoMs":17033,"phase":"seek playing","event":"rx","name":"SliderStateGet","bytes":36,"id":104,"positionMm":21.666667938232422,"speedMmS":40.17955017089844,"txSeq":252}
+{"seq":254,"us":19507231,"videoMs":17200,"phase":"seek playing","event":"check","name":"latest PLAYING"}
+{"seq":255,"us":19507412,"videoMs":17200,"phase":"switch A to B","event":"action","name":"switch A to B"}
+{"seq":256,"us":19508221,"videoMs":17200,"phase":"switch A to B","event":"tx","name":"HspSetup","id":2147483647,"bytes":15,"stream":4}
+{"seq":257,"us":19508618,"videoMs":17200,"phase":"switch A to B","event":"tx","name":"HspAdd","id":2147483647,"bytes":314,"flush":true,"count":39,"tail":54,"threshold":45,"firstMs":7474,"lastMs":24050}
+{"seq":258,"us":19508726,"videoMs":17200,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":105,"bytes":9}
+{"seq":259,"us":19559833,"videoMs":17233,"phase":"switch A to B","event":"rx","name":"HspSetup","bytes":40,"id":2147483647,"state":"STOPPED","stream":4,"deviceMs":3527306,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":0,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":256}
+{"seq":260,"us":19560117,"videoMs":17233,"phase":"switch A to B","event":"rx","name":"HspAdd","bytes":53,"id":2147483647,"state":"STOPPED","stream":4,"deviceMs":3527314,"points":39,"firstMs":7474,"lastMs":24050,"tail":54,"threshold":45,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":257}
+{"seq":261,"us":19561128,"videoMs":17233,"phase":"switch A to B","event":"tx","name":"HspPlay","id":2147483647,"bytes":33,"startTime":17233,"rate":1.0,"loop":false,"pauseOnStarving":false}
+{"seq":262,"us":19562566,"videoMs":17233,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":105,"positionMm":14.666666984558105,"speedMmS":33.55937957763672,"txSeq":258}
+{"seq":263,"us":19650570,"videoMs":17333,"phase":"switch A to B","event":"rx","name":"HspPlay","bytes":54,"id":2147483647,"state":"PLAYING","stream":4,"deviceMs":17323,"points":39,"firstMs":7474,"lastMs":24050,"tail":54,"threshold":45,"currentPoint":22,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":261}
+{"seq":264,"us":19668402,"videoMs":17333,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":106,"bytes":9}
+{"seq":265,"us":19710531,"videoMs":17400,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":106,"positionMm":16.33333396911621,"speedMmS":29.365699768066406,"txSeq":264}
+{"seq":266,"us":19816401,"videoMs":17500,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":107,"bytes":9}
+{"seq":267,"us":19861637,"videoMs":17533,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":33,"id":107,"positionMm":18.33333396911621,"speedMmS":0.0,"txSeq":266}
+{"seq":268,"us":19967393,"videoMs":17633,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":108,"bytes":9}
+{"seq":269,"us":20010627,"videoMs":17700,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":108,"positionMm":23.33333396911621,"speedMmS":42.48155212402344,"txSeq":268}
+{"seq":270,"us":20116401,"videoMs":17800,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":109,"bytes":9}
+{"seq":271,"us":20161514,"videoMs":17833,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":109,"positionMm":28.0,"speedMmS":27.489866256713867,"txSeq":270}
+{"seq":272,"us":20267485,"videoMs":17933,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":110,"bytes":9}
+{"seq":273,"us":20311700,"videoMs":18000,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":33,"id":110,"positionMm":30.33333396911621,"speedMmS":0.0,"txSeq":272}
+{"seq":274,"us":20417387,"videoMs":18100,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":111,"bytes":9}
+{"seq":275,"us":20461769,"videoMs":18133,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":111,"positionMm":28.666667938232422,"speedMmS":34.445404052734375,"txSeq":274}
+{"seq":276,"us":20567405,"videoMs":18233,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":112,"bytes":9}
+{"seq":277,"us":20574436,"videoMs":18266,"phase":"switch A to B","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":29,"targetMs":18266,"filter":0.8999999761581421}
+{"seq":278,"us":20610524,"videoMs":18300,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":112,"positionMm":23.666667938232422,"speedMmS":37.51898193359375,"txSeq":276}
+{"seq":279,"us":20640550,"videoMs":18333,"phase":"switch A to B","event":"rx","name":"HspCurrentTimeSet","bytes":54,"id":2147483647,"state":"PLAYING","stream":4,"deviceMs":18331,"points":39,"firstMs":7474,"lastMs":24050,"tail":54,"threshold":45,"currentPoint":24,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":277}
+{"seq":280,"us":20716518,"videoMs":18400,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":113,"bytes":9}
+{"seq":281,"us":20761569,"videoMs":18433,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":113,"positionMm":24.0,"speedMmS":31.30572509765625,"txSeq":280}
+{"seq":282,"us":20822340,"videoMs":18500,"phase":"switch A to B","event":"tx","name":"BatteryGet","id":114,"bytes":9}
+{"seq":283,"us":20867365,"videoMs":18533,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":115,"bytes":9}
+{"seq":284,"us":20881549,"videoMs":18566,"phase":"switch A to B","event":"rx","name":"BatteryGet","bytes":31,"id":114,"txSeq":282}
+{"seq":285,"us":20910533,"videoMs":18600,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":115,"positionMm":29.0,"speedMmS":31.390682220458984,"txSeq":283}
+{"seq":286,"us":21016586,"videoMs":18700,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":116,"bytes":9}
+{"seq":287,"us":21059706,"videoMs":18733,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":116,"positionMm":28.0,"speedMmS":28.692264556884766,"txSeq":286}
+{"seq":288,"us":21165527,"videoMs":18833,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":117,"bytes":9}
+{"seq":289,"us":21210552,"videoMs":18900,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":117,"positionMm":29.33333396911621,"speedMmS":40.145408630371094,"txSeq":288}
+{"seq":290,"us":21316354,"videoMs":19000,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":118,"bytes":9}
+{"seq":291,"us":21360556,"videoMs":19033,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":31,"id":118,"positionMm":31.0,"speedMmS":0.0,"txSeq":290}
+{"seq":292,"us":21466390,"videoMs":19133,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":119,"bytes":9}
+{"seq":293,"us":21510539,"videoMs":19200,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":31,"id":119,"positionMm":31.0,"speedMmS":0.0,"txSeq":292}
+{"seq":294,"us":21616374,"videoMs":19300,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":120,"bytes":9}
+{"seq":295,"us":21659746,"videoMs":19333,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":31,"id":120,"positionMm":31.0,"speedMmS":0.0,"txSeq":294}
+{"seq":296,"us":21765395,"videoMs":19433,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":121,"bytes":9}
+{"seq":297,"us":21810852,"videoMs":19500,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":121,"positionMm":26.666667938232422,"speedMmS":35.63011169433594,"txSeq":296}
+{"seq":298,"us":21916339,"videoMs":19600,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":122,"bytes":9}
+{"seq":299,"us":21960821,"videoMs":19633,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":122,"positionMm":21.33333396911621,"speedMmS":36.677589416503906,"txSeq":298}
+{"seq":300,"us":22066415,"videoMs":19733,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":123,"bytes":9}
+{"seq":301,"us":22110833,"videoMs":19800,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":123,"positionMm":16.666667938232422,"speedMmS":35.25023651123047,"txSeq":300}
+{"seq":302,"us":22216525,"videoMs":19900,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":124,"bytes":9}
+{"seq":303,"us":22260580,"videoMs":19933,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":36,"id":124,"positionMm":12.0,"speedMmS":27.79805564880371,"txSeq":302}
+{"seq":304,"us":22366382,"videoMs":20033,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":125,"bytes":9}
+{"seq":305,"us":22411578,"videoMs":20100,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":125,"positionMm":11.666666984558105,"speedMmS":23.81922149658203,"txSeq":304}
+{"seq":306,"us":22517505,"videoMs":20200,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":126,"bytes":9}
+{"seq":307,"us":22560580,"videoMs":20233,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":38,"id":126,"positionMm":17.0,"speedMmS":36.598060607910156,"txSeq":306}
+{"seq":308,"us":22607458,"videoMs":20300,"phase":"switch A to B","event":"tx","name":"HspCurrentTimeSet","id":2147483647,"bytes":29,"targetMs":20300,"filter":0.5}
+{"seq":309,"us":22666375,"videoMs":20333,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":127,"bytes":9}
+{"seq":310,"us":22680671,"videoMs":20366,"phase":"switch A to B","event":"rx","name":"HspCurrentTimeSet","bytes":54,"id":2147483647,"state":"PLAYING","stream":4,"deviceMs":20373,"points":39,"firstMs":7474,"lastMs":24050,"tail":54,"threshold":45,"currentPoint":30,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":308}
+{"seq":311,"us":22710723,"videoMs":20400,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":33,"id":127,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":309}
+{"seq":312,"us":22816373,"videoMs":20500,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":128,"bytes":10}
+{"seq":313,"us":22859881,"videoMs":20533,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":34,"id":128,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":312}
+{"seq":314,"us":22864027,"videoMs":20533,"phase":"switch A to B","event":"notification","name":"HspThresholdReached","bytes":52}
+{"seq":315,"us":22965387,"videoMs":20633,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":129,"bytes":10}
+{"seq":316,"us":23010487,"videoMs":20700,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":37,"id":129,"positionMm":12.333333969116211,"speedMmS":26.946609497070312,"txSeq":315}
+{"seq":317,"us":23116485,"videoMs":20800,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":130,"bytes":10}
+{"seq":318,"us":23161625,"videoMs":20833,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":37,"id":130,"positionMm":7.6666669845581055,"speedMmS":34.41880416870117,"txSeq":317}
+{"seq":319,"us":23267530,"videoMs":20933,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":131,"bytes":10}
+{"seq":320,"us":23310797,"videoMs":21000,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":32,"id":131,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":319}
+{"seq":321,"us":23416369,"videoMs":21100,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":132,"bytes":10}
+{"seq":322,"us":23460641,"videoMs":21133,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":32,"id":132,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":321}
+{"seq":323,"us":23566358,"videoMs":21233,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":133,"bytes":10}
+{"seq":324,"us":23610586,"videoMs":21300,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":32,"id":133,"positionMm":7.6666669845581055,"speedMmS":0.0,"txSeq":323}
+{"seq":325,"us":23716380,"videoMs":21400,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":134,"bytes":10}
+{"seq":326,"us":23760699,"videoMs":21433,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":39,"id":134,"positionMm":11.666666984558105,"speedMmS":28.830577850341797,"txSeq":325}
+{"seq":327,"us":23866458,"videoMs":21533,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":135,"bytes":10}
+{"seq":328,"us":23882465,"videoMs":21566,"phase":"switch A to B","event":"tx","name":"BatteryGet","id":136,"bytes":10}
+{"seq":329,"us":23910660,"videoMs":21600,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":34,"id":135,"positionMm":13.666666984558105,"speedMmS":0.0,"txSeq":327}
+{"seq":330,"us":23939584,"videoMs":21600,"phase":"switch A to B","event":"rx","name":"BatteryGet","bytes":32,"id":136,"txSeq":328}
+{"seq":331,"us":24017384,"videoMs":21700,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":137,"bytes":10}
+{"seq":332,"us":24060819,"videoMs":21733,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":37,"id":137,"positionMm":12.666666984558105,"speedMmS":30.617202758789062,"txSeq":331}
+{"seq":333,"us":24166392,"videoMs":21833,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":138,"bytes":10}
+{"seq":334,"us":24210549,"videoMs":21900,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":32,"id":138,"positionMm":10.0,"speedMmS":0.0,"txSeq":333}
+{"seq":335,"us":24316391,"videoMs":22000,"phase":"switch A to B","event":"tx","name":"SliderStateGet","id":139,"bytes":10}
+{"seq":336,"us":24360578,"videoMs":22033,"phase":"switch A to B","event":"rx","name":"SliderStateGet","bytes":32,"id":139,"positionMm":10.0,"speedMmS":0.0,"txSeq":335}
+{"seq":337,"us":24508220,"videoMs":22200,"phase":"switch A to B","event":"check","name":"latest PLAYING"}
+{"seq":338,"us":24508425,"videoMs":22200,"phase":"stop and unload B","event":"action","name":"stop and unload B"}
+{"seq":339,"us":24509132,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"HspStop","id":2147483647,"bytes":13}
+{"seq":340,"us":24509405,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"HspFlush","id":2147483647,"bytes":13}
+{"seq":341,"us":24510310,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"SliderStateGet","id":140,"bytes":10}
+{"seq":342,"us":24511297,"videoMs":22200,"phase":"stop and unload B","event":"player","name":"clock","paused":true,"seeking":false}
+{"seq":343,"us":24570005,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"HspStop","bytes":54,"id":2147483647,"state":"STOPPED","stream":4,"deviceMs":22264,"points":39,"firstMs":7474,"lastMs":24050,"tail":54,"threshold":45,"currentPoint":34,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":339}
+{"seq":344,"us":24570144,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"HspFlush","bytes":42,"id":2147483647,"state":"STOPPED","stream":4,"deviceMs":3532319,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":45,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":340}
+{"seq":345,"us":24571482,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"SliderStateGet","bytes":39,"id":140,"positionMm":17.33333396911621,"speedMmS":40.04511260986328,"txSeq":341}
+{"seq":346,"us":24677459,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"SliderStateGet","id":141,"bytes":10}
+{"seq":347,"us":24720617,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"SliderStateGet","bytes":34,"id":141,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":346}
+{"seq":348,"us":24826375,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"SliderStateGet","id":142,"bytes":10}
+{"seq":349,"us":24870690,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"SliderStateGet","bytes":34,"id":142,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":348}
+{"seq":350,"us":24976479,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"SliderStateGet","id":143,"bytes":10}
+{"seq":351,"us":25020511,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"SliderStateGet","bytes":34,"id":143,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":350}
+{"seq":352,"us":25126402,"videoMs":22200,"phase":"stop and unload B","event":"tx","name":"SliderStateGet","id":144,"bytes":10}
+{"seq":353,"us":25170651,"videoMs":22200,"phase":"stop and unload B","event":"rx","name":"SliderStateGet","bytes":34,"id":144,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":352}
+{"seq":354,"us":25311230,"videoMs":22200,"phase":"final check","event":"action","name":"final check"}
+{"seq":355,"us":25311582,"videoMs":22200,"phase":"final check","event":"tx","name":"HspStateGet","id":145,"bytes":10}
+{"seq":356,"us":25351562,"videoMs":22200,"phase":"final check","event":"rx","name":"HspStateGet","bytes":39,"id":145,"state":"STOPPED","stream":4,"deviceMs":3533094,"points":0,"firstMs":0,"lastMs":0,"tail":0,"threshold":45,"currentPoint":0,"rate":1.0,"loop":false,"scriptSpeed":false,"txSeq":355}
+{"seq":357,"us":25351877,"videoMs":22200,"phase":"final check","event":"tx","name":"SliderStateGet","id":146,"bytes":10}
+{"seq":358,"us":25410549,"videoMs":22200,"phase":"final check","event":"rx","name":"SliderStateGet","bytes":34,"id":146,"positionMm":17.33333396911621,"speedMmS":0.0,"txSeq":357}
+{"seq":359,"us":25410714,"videoMs":22200,"phase":"final check","event":"check","name":"stopped empty stationary"}
+{"seq":360,"us":25410846,"videoMs":22200,"phase":"disconnect","event":"action","name":"disconnect"}
+{"seq":361,"us":27539479,"videoMs":22200,"phase":"disconnect","event":"check","name":"disconnected"}
