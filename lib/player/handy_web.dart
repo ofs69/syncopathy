@@ -22,7 +22,8 @@ class RatelimitMiddleware implements HttpInterceptor {
   @override
   FutureOr<BaseRequest> interceptRequest({required BaseRequest request}) {
     if (kDebugMode) {
-      debugPrint(request.url.toString());
+      // The event stream carries credentials in the query string.
+      debugPrint('${request.method} ${request.url.path}');
     }
     return request;
   }
@@ -95,7 +96,7 @@ class ApiQueue {
     try {
       return _requestPool.withResource(() => request(_clientInternal));
     } catch (ex) {
-      Logger.error(ex.toString());
+      Logger.error('Handy request failed (${ex.runtimeType}).');
     }
     return Future.value(null);
   }
@@ -215,6 +216,12 @@ class HandyWeb with EffectDispose implements IHspCommands {
     return _connected.value;
   }
 
+  Future<void> dispose() async {
+    effectDispose();
+    _applyStrokeRangeDebouncer.dispose();
+    await disconnect();
+  }
+
   Future<void> disconnect() async {
     _connected.value = false;
     await sseSubscription?.cancel();
@@ -276,13 +283,17 @@ class HandyWeb with EffectDispose implements IHspCommands {
                 currentData += line.substring(5);
               }
             },
-            onError: (e) {
-              AlertManager.showError("Handy stream error: $e");
+            onError: (_) {
+              AlertManager.showError(
+                "The Handy event stream was interrupted. Try reconnecting.",
+              );
             },
             cancelOnError: true,
           );
-    } catch (e) {
-      AlertManager.showError("Handy connection error: $e");
+    } catch (_) {
+      AlertManager.showError(
+        "Could not open the Handy event stream. Check the connection key and try again.",
+      );
     }
     return null;
   }

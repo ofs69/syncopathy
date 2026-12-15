@@ -58,11 +58,10 @@ def exercise(page, url, directory):
     """)
     page.goto(url)
     page.locator("canvas").first.wait_for(state="attached")
-    # Flutter paints the welcome dialog and toolbar on the canvas. These
-    # coordinates are for the fixed desktop viewport below.
+    # The welcome action has keyboard focus. Exercise it and the same
+    # Open files shortcut a user can trigger without locating canvas buttons.
     page.wait_for_timeout(800)
-    page.mouse.click(357, 557)
-    page.mouse.click(918, 556)
+    page.keyboard.press("Enter")
     page.wait_for_timeout(500)
     page.evaluate("""() => {
       const create = URL.createObjectURL, revoke = URL.revokeObjectURL;
@@ -75,9 +74,16 @@ def exercise(page, url, directory):
       URL.revokeObjectURL = url => { live.delete(url); revoke.call(URL, url) };
     }""")
 
+    # Keep interception enabled between swaps. Toggling it for each
+    # expect_file_chooser can race the next shortcut in Chromium.
+    def check_chooser(chooser):
+        assert chooser.is_multiple(), "Media and scripts must be selectable together"
+
+    page.on("filechooser", check_chooser)
+
     def pick(*files):
         with page.expect_file_chooser(timeout=5000) as picker:
-            page.mouse.click(1008, 28, delay=80)
+            page.keyboard.press("Control+o")
         picker.value.set_files(list(files))
 
     def check(width, start, playing):

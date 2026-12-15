@@ -16,6 +16,7 @@ import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/script_player_settings.dart';
 import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/scrolling_graph.dart';
+import 'package:syncopathy/simple/file_status.dart';
 import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:syncopathy/video_controls.dart';
 import 'package:syncopathy/settings_overlay.dart';
@@ -97,6 +98,10 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
               widget.showSettings.value ||
               !settings.embeddedVideoPlayer.value;
           final showSettings = widget.showSettings.value;
+          final empty =
+              syncopathySimpleMode && player.currentMedia.value == null;
+          final expanded =
+              widget.isFullscreen || WebPlayerLayout.isExpanded(context);
           final videoSurface = widget.player.buildVideoSurface();
 
           // Read the dimensions here so the signal builder tracks them even
@@ -133,19 +138,39 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                           children: [
                             if (videoSurface != null)
                               _videoContainer(videoSurface, display),
-                            Align(
-                              alignment: AlignmentGeometry.bottomCenter,
-                              child: _buildOverlayColumn(
-                                context,
-                                player,
-                                activeSession,
-                                playerModel,
-                                settings,
-                                showSettings: showSettings,
-                                showControls: showControls,
-                                displayWidth: display.width,
+                            // Desktop fullscreen has its own route, so it
+                            // doesn't inherit VideoPlayerPage's empty state.
+                            if (empty && widget.isFullscreen)
+                              const SimpleEmptyPlayer(),
+                            if (empty && expanded)
+                              Align(
+                                alignment: Alignment.topRight,
+                                child: IconButton(
+                                  icon: const Icon(Icons.fullscreen_exit),
+                                  tooltip: kIsWeb
+                                      ? 'Exit expanded view'
+                                      : 'Exit fullscreen',
+                                  onPressed: () => _onFullscreenToggle(
+                                    context,
+                                    player,
+                                    settings,
+                                  ),
+                                ),
                               ),
-                            ),
+                            if (!empty)
+                              Align(
+                                alignment: AlignmentGeometry.bottomCenter,
+                                child: _buildOverlayColumn(
+                                  context,
+                                  player,
+                                  activeSession,
+                                  playerModel,
+                                  settings,
+                                  showSettings: showSettings,
+                                  showControls: showControls,
+                                  displayWidth: display.width,
+                                ),
+                              ),
                           ],
                         ),
                       ],

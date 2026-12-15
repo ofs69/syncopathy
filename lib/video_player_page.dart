@@ -7,6 +7,7 @@ import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/video_player.dart';
+import 'package:syncopathy/simple/file_status.dart';
 import 'package:syncopathy/video_widget.dart';
 
 class VideoPlayerPage extends SignalStatefulWidget {
@@ -81,6 +82,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
           duration: const Duration(milliseconds: 500),
           child: hasMedia
               ? const SizedBox.shrink(key: ValueKey("no_loading_overlay"))
+              : syncopathySimpleMode
+              ? const SimpleEmptyPlayer()
               : inPlaylistTransition
               ? _overlayCard(
                   key: const ValueKey('transition_overlay'),
@@ -107,10 +110,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      syncopathySimpleMode
-                          ? 'Open a video and funscript to begin.'
-                          : 'Pick something from your library to begin.',
+                    const Text(
+                      'Pick something from your library to begin.',
                       textAlign: TextAlign.center,
                     ),
                   ],

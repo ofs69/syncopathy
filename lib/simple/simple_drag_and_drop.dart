@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/helper/effect_dispose_mixin.dart';
+import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
@@ -15,11 +17,65 @@ class SimpleModeDragAndDrop extends SignalStatefulWidget {
   State<SimpleModeDragAndDrop> createState() => _SimpleModeDragAndDropState();
 }
 
-class _SimpleModeDragAndDropState extends State<SimpleModeDragAndDrop> {
+class _SimpleModeDragAndDropState extends State<SimpleModeDragAndDrop>
+    with EffectDispose {
   final Signal<bool> _isDragging = signal(false);
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _feedback;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!syncopathySimpleMode) return;
+    final model = context.read<PlayerModel>();
+    final player = context.read<VideoPlayer>();
+    effectAdd([
+      effect(() {
+        final error = model.simpleError.value;
+        final message = error ?? model.simpleNotice.value;
+        if (message == null && _feedback == null) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              message !=
+                  (model.simpleError.value ?? model.simpleNotice.value)) {
+            return;
+          }
+          final messenger = ScaffoldMessenger.of(context);
+          if (_feedback != null) {
+            // A previous file message may still be queued behind a tip.
+            messenger.clearSnackBars();
+            _feedback = null;
+          }
+          // The empty player already explains errors and staged scripts.
+          if (message == null ||
+              (player.currentMedia.value == null &&
+                  activePageIndex.value == 0)) {
+            return;
+          }
+          final feedback = messenger.showSnackBar(
+            SnackBar(
+              content: Text(message),
+              duration: Duration(seconds: error == null ? 2 : 4),
+              action: error == null
+                  ? null
+                  : SnackBarAction(
+                      label: 'View details',
+                      onPressed: () => Scaffold.of(context).openEndDrawer(),
+                    ),
+            ),
+          );
+          _feedback = feedback;
+          feedback.closed.then((_) {
+            if (identical(_feedback, feedback)) _feedback = null;
+          });
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }),
+    ]);
+  }
 
   @override
   void dispose() {
+    effectDispose();
     _isDragging.dispose();
     super.dispose();
   }
@@ -65,7 +121,7 @@ class _SimpleModeDragAndDropState extends State<SimpleModeDragAndDrop> {
               ),
               SizedBox(height: 16),
               Text(
-                "Drop files here to load them",
+                "Drop media or a .funscript here",
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSecondary,
                   fontSize: 20,

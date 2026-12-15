@@ -210,10 +210,40 @@ class PlayerModel with EffectDispose {
     );
   }
 
+  final simpleLoading = signal(false);
+  final simpleError = signal<String?>(null);
+  final simpleNotice = signal<String?>(null);
+
   Future<void>? _openingMedia;
   MediaFile? _scriptMedia;
 
-  void cancelSimpleSelection() => _loadGeneration++;
+  void cancelSimpleSelection() {
+    _loadGeneration++;
+    simpleLoading.value = false;
+    simpleNotice.value = null;
+    simpleError.value = null;
+  }
+
+  void unloadSimpleScript() {
+    cancelSimpleSelection();
+    simpleModeFunscript.value = null;
+  }
+
+  /// A close can arrive during an asynchronous read or an uncancellable open.
+  /// Queue the close behind the decoder and ahead of any subsequent selection.
+  Future<void> closeSimpleMedia(Future<void> Function() close) async {
+    unloadSimpleScript();
+    final pending = _openingMedia;
+    final done = Completer<void>();
+    _openingMedia = done.future;
+    try {
+      if (pending != null) await pending;
+      await close();
+    } finally {
+      if (identical(_openingMedia, done.future)) _openingMedia = null;
+      done.complete();
+    }
+  }
 
   /// A selection owns both files. Parse before switching the video, and
   /// serialize decoder calls (which cannot be cancelled once submitted).
@@ -225,6 +255,14 @@ class PlayerModel with EffectDispose {
     final generation = ++_loadGeneration;
     final session = _session.value;
     final initial = session.currentMedia.value;
+    final clearingScript =
+        initial != null &&
+        media != null &&
+        readScript == null &&
+        simpleModeFunscript.value != null;
+    simpleLoading.value = true;
+    simpleNotice.value = null;
+    simpleError.value = null;
     // A script chosen on an empty player belongs to its first video only.
     final staged = initial == null && readScript == null
         ? simpleModeFunscript.value
@@ -244,7 +282,7 @@ class PlayerModel with EffectDispose {
         try {
           await openMedia(media);
         } finally {
-          _openingMedia = null;
+          if (identical(_openingMedia, done.future)) _openingMedia = null;
           done.complete();
         }
       }
@@ -257,8 +295,15 @@ class PlayerModel with EffectDispose {
       }
       _skipToActionProcessed = false;
       simpleModeFunscript.value = script;
+      if (clearingScript) {
+        simpleNotice.value = 'Previous script cleared for the new media.';
+      } else if (script != null && current == null) {
+        simpleNotice.value = 'Script loaded. Open media to start playback.';
+      }
     } catch (_) {
       if (generation == _loadGeneration) rethrow;
+    } finally {
+      if (generation == _loadGeneration) simpleLoading.value = false;
     }
   }
 
@@ -269,6 +314,7 @@ class PlayerModel with EffectDispose {
         final media = session.currentMedia.value;
         final funscript = simpleModeFunscript.value;
         if (funscript == null) {
+          _processingDebouncer.cancel();
           _scriptMedia = null;
           _currentlyOpen.value = null;
           return;
@@ -467,6 +513,8 @@ class PlayerModel with EffectDispose {
 
   void dispose() {
     _loadGeneration++;
+    _processingDebouncer.dispose();
+    _viewCountDebouncer.dispose();
     effectDispose();
   }
 

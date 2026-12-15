@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:args/args.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,10 +19,12 @@ import 'package:syncopathy/platform/library/library.dart' as media_library;
 import 'package:syncopathy/player/media_kit_player/media_kit_player.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/video_player.dart';
+import 'package:syncopathy/simple/launch.dart';
 import 'package:syncopathy/syncopathy.dart';
 import 'package:syncopathy/update_checker.dart';
 
-Future<Widget> _initializeAppAndRun({required bool simple}) async {
+Future<Widget> _initializeAppAndRun(LaunchOptions options) async {
+  final simple = options.simple;
   syncopathySimpleMode = simple;
   await PlatformInit.initPlatform(simple);
 
@@ -62,7 +63,13 @@ Future<Widget> _initializeAppAndRun({required bool simple}) async {
 
   final alertManager = AlertManager();
   getIt.registerSingleton<AlertManager>(alertManager);
-  unawaited(UpdateChecker.notifyIfUpdateAvailable());
+  if (!kIsWeb) unawaited(UpdateChecker.notifyIfUpdateAvailable());
+  // Native video controllers need a mounted surface before opening media.
+  if (options.files.isNotEmpty) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(options.openFiles(playerModel));
+    });
+  }
 
   return MultiProvider(
     providers: [
@@ -129,47 +136,10 @@ void main(List<String> args) async {
   AppFonts.registerLicenses();
   initPlaybackEngine();
 
-  String? openFile;
-  bool isSimple = false;
-  if (!kIsWeb) {
-    final parser = ArgParser()
-      ..addFlag(
-        'simple',
-        abbr: 's',
-        negatable: false,
-        help: 'Enable simple interface (automatic if [file] is provided).',
-      )
-      ..addOption(
-        'hwdec',
-        help:
-            'Override the video hardware decoding mode for this run, taking '
-            'precedence over the setting. Accepts any mpv --hwdec value '
-            '(e.g. no, auto, auto-copy, vaapi). Useful for diagnosing GPU '
-            'driver problems.',
-        valueHelp: 'mode',
-      )
-      ..addOption(
-        'data-dir',
-        help:
-            'Keep the database, thumbnails, logs and mpv config in this '
-            'directory instead of the application support directory. Use it '
-            'to debug against a throwaway library.',
-        valueHelp: 'path',
-      );
-    final results = parser.parse(args);
-
-    openFile = results.rest.isNotEmpty ? results.rest.first : null;
-    isSimple = (results['simple'] as bool) || (openFile != null);
-    // Must land before any settings are read, since the effective hwdec value
-    // is derived from it.
-    hwdecOverride = results['hwdec'] as String?;
-    // Must land before platform init opens the database.
-    dataDirOverride = results['data-dir'] as String?;
-  } else {
-    // Web always runs in simple mode.
-    isSimple = true;
-  }
-
-  final mainApp = await _initializeAppAndRun(simple: isSimple);
-  runApp(mainApp);
+  final options = kIsWeb
+      ? const LaunchOptions.web()
+      : LaunchOptions.parse(args);
+  hwdecOverride = options.hwdec;
+  dataDirOverride = options.dataDir;
+  runApp(await _initializeAppAndRun(options));
 }

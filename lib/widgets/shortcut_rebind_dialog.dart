@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 
@@ -70,7 +71,7 @@ class _ShortcutRebindDialogState extends State<ShortcutRebindDialog> {
   /// (custom override, falling back to its default).
   String? _conflictName(SettingsModel settings, ShortcutBinding binding) {
     final custom = settings.customShortcuts.value;
-    for (final s in ShortcutDefinitions.all) {
+    for (final s in ShortcutDefinitions.forMode(simple: syncopathySimpleMode)) {
       if (s.id == widget.shortcut.id) continue;
       final effective = custom[s.id] ?? s.defaultBinding;
       if (effective == binding) return s.name;

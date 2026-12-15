@@ -10,6 +10,15 @@ class UpdateChecker {
   static const String _repoName =
       'syncopathy'; // Replace with your GitHub repository name
 
+  static Future<void> openDesktopDownload() async {
+    final url = Uri.parse(
+      'https://github.com/$_repoOwner/$_repoName/releases/latest',
+    );
+    if (!await launchUrl(url)) {
+      AlertManager.showError('Could not open desktop downloads.');
+    }
+  }
+
   static Future<void> openReleasePage() async {
     final url = Uri.parse('https://github.com/$_repoOwner/$_repoName/releases');
     if (!await launchUrl(url)) {

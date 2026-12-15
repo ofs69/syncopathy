@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
+import 'package:syncopathy/platform/bluetooth_support.dart';
 
 class ConnectionButton extends StatelessWidget {
   const ConnectionButton({super.key, this.compact = false});
@@ -52,6 +55,7 @@ class ConnectionButton extends StatelessWidget {
         // Shared border so all three states keep the same footprint and swapping
         // between them doesn't reshape the control or shift toolbar neighbours.
         final buttonStyle = TextButton.styleFrom(
+          visualDensity: syncopathySimpleMode ? VisualDensity.standard : null,
           side: BorderSide(
             color: colorScheme.outline.withAlphaF(0.5),
             width: 1.0,
@@ -69,7 +73,21 @@ class ConnectionButton extends StatelessWidget {
         }
 
         final Widget child;
-        if (isConnecting) {
+        if (isBluetooth && !bluetoothSupported) {
+          child = Tooltip(
+            key: const ValueKey('unavailable'),
+            message: bluetoothUnavailable,
+            child: button(
+              const Icon(Icons.bluetooth_disabled),
+              'Bluetooth unavailable',
+              () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text(bluetoothUnavailable)),
+                );
+              },
+            ),
+          );
+        } else if (isConnecting) {
           // The scan/connect can otherwise spin forever; tapping tears the
           // backend down, aborting it.
           child = Tooltip(
@@ -104,7 +122,7 @@ class ConnectionButton extends StatelessWidget {
                 connected ? connectedIcon : disconnectedIcon,
                 color: connected ? successColor : colorScheme.error,
               ),
-              connected ? "Connected" : "Disconnected",
+              connected ? "Connected" : (kIsWeb ? "Connect" : "Disconnected"),
               () => connected
                   ? _confirmDisconnect(context, playerModel)
                   : playerModel.connectBackend(),

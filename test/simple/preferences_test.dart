@@ -10,6 +10,7 @@ void main() {
         preferences: () async => throw StateError('blocked'),
       );
       expect(await store.get('settings'), isNull);
+      expect(store.sessionOnly.value, isTrue);
       expect(await store.dismissedModalVersion(), 0);
       await store.dismissModal(1);
       await store.put('settings', {'offset': 42});
@@ -32,6 +33,7 @@ void main() {
       expect(await store.get('settings'), isNull);
       expect(await store.get('other'), isNull);
       expect(await store.dismissedModalVersion(), 0);
+      expect(store.sessionOnly.value, isFalse);
       await store.dismissModal(2);
       await store.put('settings', {'offset': 7});
       final next = KeyValueStore();

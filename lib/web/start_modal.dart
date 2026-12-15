@@ -1,159 +1,115 @@
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:syncopathy/platform/bluetooth_support.dart';
+import 'package:syncopathy/platform/key_value_store/key_value_store_web.dart';
+import 'package:syncopathy/update_checker.dart';
 
-class StartupModal extends SignalStatefulWidget {
+class StartupModal extends StatefulWidget {
   const StartupModal({super.key});
-  static const int currentModalVersion = 1;
+  static const int currentModalVersion = 2;
 
   @override
   State<StartupModal> createState() => _StartupModalState();
 }
 
 class _StartupModalState extends State<StartupModal> {
-  final Signal<bool> _neverShowAgain = signal(false);
-
-  // Created once and disposed in dispose() — building them inline in build()
-  // leaks a recognizer on every rebuild.
-  late final TapGestureRecognizer _repoTap = TapGestureRecognizer()
-    ..onTap = () => _launch("https://github.com/ofs69/syncopathy");
-  late final TapGestureRecognizer _bluetoothTap = TapGestureRecognizer()
-    ..onTap = () => _launch("https://caniuse.com/web-bluetooth");
+  bool _neverShowAgain = false;
 
   @override
-  void dispose() {
-    _repoTap.dispose();
-    _bluetoothTap.dispose();
-    _neverShowAgain.dispose();
-    super.dispose();
-  }
-
-  Future<void> _launch(String url) async {
-    try {
-      final ok = await launchUrl(Uri.parse(url));
-      if (!ok && mounted) _showLaunchError(url);
-    } catch (_) {
-      if (mounted) _showLaunchError(url);
-    }
-  }
-
-  void _showLaunchError(String url) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text("Couldn't open $url")));
-  }
-
-  TextStyle get _linkStyle => TextStyle(
-    color: Theme.of(context).colorScheme.primary,
-    decoration: TextDecoration.underline,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final neverShowAgain = _neverShowAgain.value;
-
-    return AlertDialog(
-      title: const Text("Welcome!"),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text.rich(
-              TextSpan(
-                style: Theme.of(context).textTheme.bodyMedium,
-                children: [
-                  const TextSpan(
-                    text: "This is a client-side browser version of ",
-                  ),
-                  TextSpan(
-                    text: "syncopathy",
-                    style: _linkStyle,
-                    recognizer: _repoTap,
-                  ),
-                  const TextSpan(text: ".\n"),
-                  TextSpan(
-                    text:
-                        "Beware that only chromium browsers have web bluetooth capabilities needed for this app.\n\n",
-                  ),
-                  TextSpan(text: "You can check support here "),
-                  TextSpan(
-                    text: "web bluetooth",
-                    style: _linkStyle,
-                    recognizer: _bluetoothTap,
-                  ),
-                  TextSpan(text: ".\n"),
-                ],
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) {
+      final temporary = KeyValueStore.current?.sessionOnly.value ?? false;
+      final compact = MediaQuery.sizeOf(context).width < 480;
+      return AlertDialog(
+        constraints: const BoxConstraints(maxWidth: 580),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        title: const Text('Welcome to Syncopathy Web'),
+        titleTextStyle: compact ? Theme.of(context).textTheme.titleLarge : null,
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _tip(
+                Icons.folder_open,
+                'Open a local video or audio file and add a .funscript to sync a device. Your media stays on this device.',
               ),
-            ),
-            _buildBulletPoint(
-              "Keep the tab always in focus when playing video.",
-            ),
-            _buildBulletPoint(
-              "No minimizing or tab switching when playing video.",
-            ),
-            _buildBulletPoint(
-              "You're limited to playing local videos and funscripts.\nScript token playback is not supported.",
-            ),
-          ],
-        ),
-      ),
-      actionsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      actions: [
-        Row(
-          children: [
-            // Checkbox and label — the whole thing toggles, not just the box.
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(4),
-                onTap: () => _neverShowAgain.value = !neverShowAgain,
-                child: Row(
+              _tip(
+                Icons.bluetooth,
+                bluetoothSupported
+                    ? 'For Bluetooth, use a compatible browser such as Chrome or Edge and choose your device when prompted.'
+                    : bluetoothUnavailable,
+              ),
+              _tip(
+                Icons.tab,
+                'Keep this tab visible during playback. Switching tabs or minimizing the window can interrupt synchronization.',
+              ),
+              _tip(
+                Icons.movie_outlined,
+                'Playback depends on your browser’s supported formats. Script tokens are unsupported.',
+              ),
+              _tip(
+                Icons.computer,
+                'For the media library and more formats, use the desktop app.',
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: UpdateChecker.openDesktopDownload,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Checkbox(
-                      value: neverShowAgain,
-                      onChanged: (bool? value) {
-                        _neverShowAgain.value = value ?? false;
-                      },
-                    ),
-                    const Flexible(
-                      child: Text(
-                        "Don't show again",
-                        style: TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
+                    Icon(Icons.download, size: 20),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('Download desktop app')),
                   ],
                 ),
               ),
-            ),
-
-            // Dismiss Button
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(neverShowAgain);
-              },
-              child: const Text("OK"),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBulletPoint(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            " • ",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              if (temporary) _tip(Icons.warning_amber, KeyValueStore.warning),
+            ],
           ),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 15))),
+        ),
+        actionsAlignment: temporary
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.spaceBetween,
+        actionsPadding: const EdgeInsets.fromLTRB(12, 0, 24, 20),
+        actionsOverflowButtonSpacing: 8,
+        actions: [
+          if (!temporary)
+            Semantics(
+              checked: _neverShowAgain,
+              child: TextButton.icon(
+                icon: Icon(
+                  _neverShowAgain
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank,
+                ),
+                label: const Text("Don't show again"),
+                onPressed: () =>
+                    setState(() => _neverShowAgain = !_neverShowAgain),
+              ),
+            ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () =>
+                Navigator.of(context).pop(!temporary && _neverShowAgain),
+            child: const Text('Get started'),
+          ),
         ],
-      ),
-    );
-  }
+      );
+    },
+  );
+
+  Widget _tip(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
 }

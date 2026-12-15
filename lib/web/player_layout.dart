@@ -14,6 +14,10 @@ class WebPlayerLayout extends SignalStatefulWidget {
 
   final Widget Function(BuildContext, bool fullscreen) builder;
 
+  static bool isExpanded(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Expansion>()?.expanded ??
+      false;
+
   @override
   State<WebPlayerLayout> createState() => _WebPlayerLayoutState();
 }
@@ -54,8 +58,20 @@ class _WebPlayerLayoutState extends State<WebPlayerLayout> {
           }
           return KeyEventResult.ignored;
         },
-        child: widget.builder(context, _entry != null),
+        child: _Expansion(
+          expanded: _entry != null,
+          child: widget.builder(context, _entry != null),
+        ),
       ),
     );
   }
+}
+
+class _Expansion extends InheritedWidget {
+  final bool expanded;
+  const _Expansion({required this.expanded, required super.child});
+
+  @override
+  bool updateShouldNotify(_Expansion oldWidget) =>
+      oldWidget.expanded != expanded;
 }

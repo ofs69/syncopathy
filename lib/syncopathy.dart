@@ -106,7 +106,16 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
 
   Future<void> _startupModal() async {
     if (!kIsWeb) return;
-    final storage = KeyValueStore();
+    final storage = KeyValueStore.current ?? KeyValueStore();
+    effectAdd([
+      effect(() {
+        if (!storage.sessionOnly.value) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) AlertManager.showWarning(KeyValueStore.warning);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }),
+    ]);
     final version = await storage.dismissedModalVersion();
     if (version >= StartupModal.currentModalVersion) return;
     await WidgetsBinding.instance.endOfFrame;
@@ -264,7 +273,8 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                       : null,
                 ),
               ),
-            if (!fullscreen) const VerticalDivider(thickness: 1, width: 1),
+            if (!isPortrait && !fullscreen)
+              const VerticalDivider(thickness: 1, width: 1),
             Expanded(
               child: Stack(
                 children: [

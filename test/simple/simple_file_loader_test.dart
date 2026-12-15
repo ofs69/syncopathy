@@ -32,6 +32,11 @@ class _VideoPlayer extends FakePlaybackSession implements VideoPlayer {
   }
 
   @override
+  Future<void> closeMedia() async {
+    currentMedia.value = null;
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -199,10 +204,12 @@ void main() {
     gate.completeError(StateError('decoder failed'));
     await pending;
     expect(model.currentlyOpen.value, isNull);
-    expect(alerts.alerts.single.message, contains('decoder failed'));
+    expect(alerts.alerts.single.message, contains("Couldn't play"));
+    expect(model.simpleError.value, isNot(contains('decoder failed')));
     session.opening = null;
     await select([video('B'), script('B', 6000)]);
     expect(model.currentlyOpen.value!.media.name, 'B.webm');
+    expect(model.simpleError.value, isNull);
   });
 
   test('a local video without a MIME type still opens', () async {
@@ -318,6 +325,56 @@ void main() {
       expect(session.opens, ['active.webm']);
       await loader.openFiles(model, [video('next')]);
       expect(released.last, 'blob:active');
+    },
+  );
+
+  test(
+    'unloading a script cancels pending reads without closing media',
+    () async {
+      final pending = Completer<String>();
+      final loading = open(() => pending.future);
+      expect(model.simpleLoading.value, isTrue);
+      model.unloadSimpleScript();
+      pending.complete(valid);
+      await loading;
+      expect(model.simpleLoading.value, isFalse);
+      expect(model.simpleModeFunscript.value, isNull);
+      expect(session.currentMedia.value?.name, 'clip.mp4');
+    },
+  );
+
+  test(
+    'close waits for the decoder, clears both files and releases the active URL once',
+    () async {
+      final released = <String>[];
+      final loader = SimpleFileLoader(
+        canPlay: (_) => true,
+        release: released.add,
+      );
+      final gate = session.opening = Completer<void>();
+      final loading = loader.openFiles(model, [video('A'), script('A', 2000)]);
+      await Future<void>.delayed(Duration.zero);
+      final closing = loader.closeMedia(model);
+      gate.complete();
+      await Future.wait([loading, closing]);
+      expect(session.currentMedia.value, isNull);
+      expect(model.simpleModeFunscript.value, isNull);
+      expect(released.where((name) => name.startsWith('blob:')), ['blob:A']);
+    },
+  );
+
+  test(
+    'script-first and media replacement explain which script is active',
+    () async {
+      session.currentMedia.value = null;
+      await select([script('A', 2000)]);
+      expect(model.simpleNotice.value, contains('Script loaded'));
+      await select([video('A')]);
+      expect(model.simpleNotice.value, isNull);
+      await select([video('B')]);
+      expect(model.simpleNotice.value, contains('script cleared'));
+      expect(model.currentlyOpen.value, isNull);
+      expect(alerts.alerts, isEmpty);
     },
   );
 }

@@ -20,6 +20,7 @@ jobs:
           flutter test --platform chrome
           test/simple/preferences_test.dart
           test/simple/simple_file_loader_test.dart
+          test/simple/simple_settings_test.dart
           test/simple/video_player_page_test.dart
       - name: Compile GitHub Pages app without credentials
         run: flutter build web --release --no-wasm-dry-run --base-href /syncopathy-web/

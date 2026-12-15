@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:syncopathy/platform/bluetooth_support.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/generated/constants.pb.dart';
 import 'package:syncopathy/logging.dart';
@@ -110,6 +112,14 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   /// reconnect that worked and then dropped again is retried afresh.
   Future<void> _reconnectAfterLoss() async {
     if (_reconnecting || _disposed) return;
+    if (kIsWeb) {
+      // The chooser requires user activation. A background retry cannot
+      // reliably open it and can keep the UI stuck in scanning mode.
+      AlertManager.showWarning(
+        'Bluetooth disconnected. Tap Connect to choose your device again.',
+      );
+      return;
+    }
     if (!settingsModel.autoReconnect.value) return;
 
     _reconnecting = true;
@@ -149,12 +159,21 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
 
   @override
   Widget settingsWidget(BuildContext context) {
-    return Text("Only use this with firmware v4.1.1+");
+    if (!bluetoothSupported) return const Text(bluetoothUnavailable);
+    return const Text(
+      kIsWeb
+          ? 'Requires Handy firmware 4.1.1 or later. Choose your device in the browser prompt. If disconnected, tap Connect again.'
+          : 'Only use this with firmware v4.1.1+',
+    );
   }
 
   @override
   Future<void> tryConnect() async {
     if (_disposed) return;
+    if (!bluetoothSupported) {
+      AlertManager.showWarning(bluetoothUnavailable);
+      return;
+    }
     await (_connectionAttempt ??= _connect().whenComplete(() {
       _connectionAttempt = null;
     }));

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
@@ -5,10 +6,12 @@ import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/heatmap.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/video_player.dart';
+import 'package:syncopathy/web/player_layout.dart';
 
 class VideoControls extends SignalStatefulWidget {
   final VoidCallback? onFullscreenToggle;
@@ -55,26 +58,29 @@ class _VideoControlsState extends State<VideoControls> {
           final localOwnsPlayback = activeSession.localOwnsPlayback.value;
 
           return Container(
-            padding: const EdgeInsets.fromLTRB(4.0, 0.0, 4.0, 4.0),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             decoration: stdBoxShadow(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. Heatmap Row
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: _buildHeatmapRow(session, playerModel, settingsModel),
-                ),
+                _buildHeatmapRow(session, playerModel, settingsModel),
 
                 const SizedBox(height: 8.0),
 
                 ExcludeFocus(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final compact = constraints.maxWidth < 620;
+                      final shortSlider = constraints.maxWidth < 620;
+                      // Simple Mode has no playlist selector. Keep these
+                      // controls in a single row in small landscape windows.
+                      final compact =
+                          constraints.maxWidth <
+                          (syncopathySimpleMode && localOwnsPlayback
+                              ? 550
+                              : 620);
                       final audio = _wrapInContainer(
                         localOwnsPlayback
-                            ? _buildVolumeSlider(player, compact)
+                            ? _buildVolumeSlider(player, shortSlider)
                             : _buildSessionStatus(session),
                       );
                       final time = _wrapInContainer(
@@ -101,7 +107,11 @@ class _VideoControlsState extends State<VideoControls> {
                               _buildSettingsButton(),
                               IconButton(
                                 icon: const Icon(Icons.fullscreen),
-                                tooltip: 'Toggle fullscreen',
+                                tooltip: kIsWeb
+                                    ? (WebPlayerLayout.isExpanded(context)
+                                          ? 'Exit expanded view'
+                                          : 'Expand video')
+                                    : 'Toggle fullscreen',
                                 onPressed: widget.onFullscreenToggle,
                               ),
                             ],
@@ -115,7 +125,7 @@ class _VideoControlsState extends State<VideoControls> {
                             Row(
                               children: [
                                 audio,
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
@@ -125,6 +135,7 @@ class _VideoControlsState extends State<VideoControls> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 4),
                             Row(
                               children: [
                                 play,
@@ -143,11 +154,17 @@ class _VideoControlsState extends State<VideoControls> {
                       return Row(
                         children: [
                           play,
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 8),
                           audio,
-                          const SizedBox(width: 4),
-                          time,
-                          const Spacer(),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: time,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           actions,
                         ],
                       );
@@ -316,7 +333,7 @@ class _VideoControlsState extends State<VideoControls> {
 
   Widget _wrapInContainer(Widget child) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: ShapeDecoration(
         color: Colors.black.withAlphaF(0.25),
         shape: const StadiumBorder(),

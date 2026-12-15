@@ -5,7 +5,6 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/connection_button.dart';
 import 'package:syncopathy/helper/constants.dart';
-import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/home_button.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/battery_model.dart';
@@ -14,6 +13,7 @@ import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/platform/library/library.dart' as media_library;
 import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/playlist_controls.dart';
+import 'package:syncopathy/simple/file_status.dart';
 import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -33,8 +33,11 @@ class CustomAppBarState extends State<CustomAppBar> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => SignalBuilder(
-      builder: (context) =>
-          _appBar(context, compact: kIsWeb && constraints.maxWidth < 680),
+      builder: (context) => _appBar(
+        context,
+        compact:
+            syncopathySimpleMode && constraints.maxWidth < (kIsWeb ? 680 : 760),
+      ),
     ),
   );
 
@@ -49,6 +52,8 @@ class CustomAppBarState extends State<CustomAppBar> {
     final currentlyOpen = playerModel.currentlyOpen.value;
 
     return AppBar(
+      titleSpacing: compact ? 8 : null,
+      titleTextStyle: compact ? Theme.of(context).textTheme.titleMedium : null,
       backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       flexibleSpace: !kIsWeb
           ? DragToMoveArea(child: Container(color: Colors.transparent))
@@ -60,52 +65,36 @@ class CustomAppBarState extends State<CustomAppBar> {
       ),
       actions: [
         HomeButton(),
-        if (kIsWeb) SizedBox(width: 4),
         if (kIsWeb)
           IconButton(
             icon: const Icon(Icons.fullscreen),
-            tooltip: "Fullscreen",
+            tooltip: "Browser fullscreen",
             onPressed: () async {
               SimpleMode.toggleFullscreen();
             },
           ),
-        if (syncopathySimpleMode) SizedBox(width: 4),
-        if (syncopathySimpleMode && compact)
-          IconButton(
-            tooltip: 'Open files',
-            icon: const Icon(Icons.open_in_browser),
-            onPressed: () => SimpleMode.pickAndLoadFiles(playerModel),
-          )
-        else if (syncopathySimpleMode)
-          TextButton.icon(
-            label: Text("Open files..."),
-            onPressed: () =>
-                SimpleMode.pickAndLoadFiles(context.read<PlayerModel>()),
-            icon: Icon(Icons.open_in_browser),
-            style: TextButton.styleFrom(
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outline.withAlphaF(0.5),
-                width: 1.0,
-              ),
-            ),
+        if (syncopathySimpleMode) ...[
+          SizedBox(width: compact ? 4 : 8),
+          SimpleFileMenu(compact: compact),
+          SizedBox(width: compact ? 4 : 8),
+        ] else ...[
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+            child: currentlyOpen == null
+                ? const SizedBox.shrink()
+                : media_library.mediaActions(
+                    context,
+                    currentlyOpen.media,
+                    currentPlaylist.entries.length > 1,
+                  ),
           ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-          child: currentlyOpen == null
-              ? const SizedBox.shrink()
-              : media_library.mediaActions(
-                  context,
-                  currentlyOpen.media,
-                  currentPlaylist.entries.length > 1,
-                ),
-        ),
-        if (currentlyOpen?.media != null) const SizedBox(width: 4),
-        const PlaylistControls(),
-        const SizedBox(width: 4),
-
+          if (currentlyOpen?.media != null) const SizedBox(width: 4),
+          const PlaylistControls(),
+          const SizedBox(width: 4),
+        ],
         if (hasBattery && compact)
           Tooltip(
             message: '${batteryModel.batteryLevel.value}%',
@@ -117,10 +106,10 @@ class CustomAppBarState extends State<CustomAppBar> {
           )
         else if (hasBattery)
           _buildBatteryIndicator(context, batteryModel, chargerConnected),
-        media_library.hereSphereStatus(),
-        const SizedBox(width: 4.0),
+        if (!syncopathySimpleMode) media_library.hereSphereStatus(),
+        if (!syncopathySimpleMode || hasBattery) const SizedBox(width: 4),
         ConnectionButton(compact: compact),
-        const SizedBox(width: 4.0),
+        if (!compact) const SizedBox(width: 4),
 
         _buildNotificationButton(),
         const SizedBox(width: 4),

@@ -110,6 +110,13 @@ class ShortcutDefinitions {
     defaultActivator: SingleActivator(LogicalKeyboardKey.space),
   );
 
+  static const openFiles = AppShortcut(
+    id: 'openFiles',
+    name: 'Open files',
+    description: 'Choose media or a script',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyO, control: true),
+  );
+
   static const nextTrack = AppShortcut(
     id: 'nextTrack',
     name: 'Next Track',
@@ -131,7 +138,14 @@ class ShortcutDefinitions {
     defaultActivator: SingleActivator(LogicalKeyboardKey.keyH),
   );
 
+  static List<AppShortcut> forMode({required bool simple}) => [
+    togglePause,
+    if (simple) openFiles else ...[nextTrack, previousTrack],
+    toggleHomeMode,
+  ];
+
   static List<AppShortcut> get all => [
+    openFiles,
     togglePause,
     nextTrack,
     previousTrack,

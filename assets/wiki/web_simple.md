@@ -1,22 +1,20 @@
-#### Use a Chromium-based browser for better video playback and Web Bluetooth support.
+# Getting started
+  - Select **Open files** or drag files onto the player. Choose one video or audio file and, optionally, one `.funscript`. You can open both together in either order.
+  - If you open a script first, **Waiting for media** means it will attach to the first media file you open. The player does not search for matching scripts.
+  - Opening new media by itself clears the previous script. To replace just the script, open it while the intended media is loaded.
+  - Use the arrow next to **Open files** to check filenames and manage the current files. **Unload script** keeps the media open. **Close media** clears both files.
+  - Press **Ctrl+O** to open files or **Space** to play or pause. You can change these shortcuts in Settings.
+  - Plain `.funscript` files are supported. Script tokens are unsupported.
 
-# Getting Started
-  - Connect your device.
-  - Drag and drop a video and `.funscript` file together or separately.
-  - Or use `Open files...` in the top-right corner to load both files together or single files.
-  - Opening a different video clears the previous script. To replace only the script, open it while the intended video is loaded. On an empty player, you can open a script first.
-  - If your browser blocks storage, settings last only until you reload the page.
-  - Syncopathy does not automatically load a matching `.funscript` file from the video's directory. Load both files manually.
-
-# Video Players
-  - Only embedded mode is available.
-  - The `Video Player` tab uses the browser's built-in video playback.
+# In the browser
+  - **Expand video** hides the navigation. Press Escape to return. **Browser fullscreen** in the top bar toggles the browser window itself.
+  - Keep the tab visible for reliable synchronization. Background tabs can interrupt timing.
+  - If your browser reserves a keyboard shortcut, use **Open files** or change the shortcut in Settings.
+  - Playback uses the browser’s built-in player. If a format will not play, try the desktop app from **Settings → Web version**. The media library is available on desktop.
+  - Settings are saved in this browser when storage is available. If storage is blocked, they last only until you reload or close the tab. Reopen your files after a reload.
 
 # Connecting your device
-  - Choose one of four device backends.
-  - If you use The Handy, choose Handy HSP (Bluetooth or Web).
-    - Use exclusive Bluetooth mode (pulsing blue LED) or exclusive Wi-Fi mode (constant magenta LED).
-    - Do not use hybrid mode, which alternates between blue and magenta.
-  - The Handy HDSP backend is similar to using The Handy with Buttplug, except it does not require Intiface.
-  - For other devices, use Buttplug Stroker.
-    - This requires Intiface, and your device must be connected through it.
+  - Select a connection under **Settings → Player Backend**. You can play media without connecting a device.
+  - **Handy HSP Bluetooth** and **Handy HDSP** require Web Bluetooth and compatible hardware. Try Chrome or Edge. Use exclusive Bluetooth mode, tap **Connect** and choose the device in the browser prompt. If the connection drops, tap **Connect** again.
+  - **Handy HSP Web** uses Wi-Fi and requires a connection key. The Handy API receives the key and script movement data. The media file stays on your device. The key is saved in this browser when storage is available. Clear the field to forget it.
+  - For other devices, choose **Buttplug Stroker** and connect your device through Intiface.

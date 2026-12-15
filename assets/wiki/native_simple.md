@@ -1,8 +1,11 @@
-# Getting Started
-  - Connect your device.
-  - Drag and drop a video and `.funscript` file together or separately.
-  - Or use `Open files...` in the top-right corner to load both files together or single files.
-  - Syncopathy does not automatically load a matching `.funscript` file from the video's directory. Load both files manually.
+# Getting started
+  - Select **Open files** or drag files onto the player. Choose one video or audio file and, optionally, one `.funscript`. You can open both together in either order.
+  - If you open a script first, **Waiting for media** means it will attach to the first media file you open. The player does not search for matching scripts.
+  - Opening new media by itself clears the previous script. To replace just the script, open it while the intended media is loaded.
+  - Use the arrow next to **Open files** to check filenames and manage the current files. **Unload script** keeps the media open. **Close media** clears both files.
+  - Press **Ctrl+O** to open files or **Space** to play or pause. You can change these shortcuts in Settings.
+  - Plain `.funscript` files are supported. Script tokens are unsupported.
+  - You can also launch Syncopathy with media and script paths, for example `syncopathy "My video.mp4" "My video.funscript"`. Providing a path starts Simple Mode automatically.
 
 # Video Players
   - Syncopathy has two video player modes: embedded and external.

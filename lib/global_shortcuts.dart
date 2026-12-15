@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/model/player_model.dart';
+import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -9,6 +12,10 @@ import 'package:syncopathy/player/video_player.dart';
 
 class TogglePauseIntent extends Intent {
   const TogglePauseIntent();
+}
+
+class OpenFilesIntent extends Intent {
+  const OpenFilesIntent();
 }
 
 class NextTrackIntent extends Intent {
@@ -89,9 +96,14 @@ class _GlobalShortcutsState extends State<GlobalShortcuts> {
         _shortcutManager.shortcuts = <ShortcutActivator, Intent>{
           getActivator(ShortcutDefinitions.togglePause):
               const TogglePauseIntent(),
-          getActivator(ShortcutDefinitions.nextTrack): const NextTrackIntent(),
-          getActivator(ShortcutDefinitions.previousTrack):
-              const PreviousTrackIntent(),
+          if (syncopathySimpleMode)
+            getActivator(ShortcutDefinitions.openFiles): const OpenFilesIntent()
+          else ...{
+            getActivator(ShortcutDefinitions.nextTrack):
+                const NextTrackIntent(),
+            getActivator(ShortcutDefinitions.previousTrack):
+                const PreviousTrackIntent(),
+          },
           getActivator(ShortcutDefinitions.toggleHomeMode):
               const ToggleHomeModeIntent(),
         };
@@ -100,6 +112,11 @@ class _GlobalShortcutsState extends State<GlobalShortcuts> {
           manager: _shortcutManager,
           child: Actions(
             actions: <Type, Action<Intent>>{
+              if (syncopathySimpleMode)
+                OpenFilesIntent: CallbackAction<OpenFilesIntent>(
+                  onInvoke: (_) =>
+                      SimpleMode.pickAndLoadFiles(context.read<PlayerModel>()),
+                ),
               // Aimed at whichever session owns playback, not at the local
               // player: with HereSphere in charge, the pause key was stopping
               // an idle mpv while the headset carried on.

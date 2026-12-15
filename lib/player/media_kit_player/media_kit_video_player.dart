@@ -278,7 +278,12 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
         onTimeout: () => 'The decoder did not load the file in time.',
       );
       if (error != null) {
-        throw FormatException("Can't play ${media.name}. $error");
+        Logger.warning('Decoder error: $error');
+        throw FormatException(
+          kIsWeb
+              ? "Couldn't play ${media.name}. The file may be damaged or its format unsupported. Try the desktop app."
+              : "Couldn't play ${media.name}. Check that the file exists and isn't damaged.",
+        );
       }
       if (kIsWeb && resume) {
         await waitForVideoSurface();

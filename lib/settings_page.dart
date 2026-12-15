@@ -17,6 +17,7 @@ import 'package:syncopathy/player/handy_bluetooth_backend_base.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/update_checker.dart';
+import 'package:syncopathy/web/version_info.dart';
 import 'package:syncopathy/widgets/shortcut_rebind_dialog.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -45,8 +46,11 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final cardBuilders = _getCardBuilders();
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final inset = narrow ? 12.0 : 24.0;
+    final gap = narrow ? 12.0 : 20.0;
     return SingleChildScrollView(
-      padding: EdgeInsets.all(24.0),
+      padding: EdgeInsets.all(inset),
       child: MasonryGridView.count(
         physics: const NeverScrollableScrollPhysics(),
         shrinkWrap: true,
@@ -54,8 +58,8 @@ class _SettingsPageState extends State<SettingsPage> {
             .clamp(1, 3)
             .toInt(),
         itemCount: cardBuilders.length,
-        mainAxisSpacing: 24, // Vertical gap between cards
-        crossAxisSpacing: 24, // Horizontal gap between
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
         itemBuilder: (context, index) {
           return cardBuilders[index](context);
         },
@@ -124,8 +128,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       (context) => _buildSettingsCard(
         context,
-        title: 'App',
-        children: [_buildUpdateChecker(context)],
+        title: kIsWeb ? 'Web version' : 'App',
+        children: [
+          if (kIsWeb) const WebVersionInfo() else _buildUpdateChecker(context),
+        ],
       ),
     ];
   }
@@ -137,19 +143,23 @@ class _SettingsPageState extends State<SettingsPage> {
     required List<Widget> children,
   }) {
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            if (subtitle != null) ...[
-              const SizedBox(height: 4),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        child: ListTileTheme.merge(
+          contentPadding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleLarge),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+              const SizedBox(height: 8),
+              ...children,
             ],
-            const SizedBox(height: 16),
-            ...children,
-          ],
+          ),
         ),
       ),
     );
@@ -248,7 +258,7 @@ class _SettingsPageState extends State<SettingsPage> {
               isThreeLine: true,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Slider(
                 value: durationMs.toDouble(),
                 min: HomeTarget.minMoveDurationMs.toDouble(),
@@ -276,18 +286,20 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context) {
         final customShortcuts = settings.customShortcuts.value;
         return Column(
-          children: ShortcutDefinitions.all.map((shortcut) {
-            final binding =
-                customShortcuts[shortcut.id] ?? shortcut.defaultBinding;
-            return ListTile(
-              title: Text(shortcut.name),
-              subtitle: Text(shortcut.description),
-              trailing: OutlinedButton(
-                onPressed: () => _showRebindDialog(context, shortcut),
-                child: Text(binding.toString()),
-              ),
-            );
-          }).toList(),
+          children: ShortcutDefinitions.forMode(simple: syncopathySimpleMode)
+              .map((shortcut) {
+                final binding =
+                    customShortcuts[shortcut.id] ?? shortcut.defaultBinding;
+                return ListTile(
+                  title: Text(shortcut.name),
+                  subtitle: Text(shortcut.description),
+                  trailing: OutlinedButton(
+                    onPressed: () => _showRebindDialog(context, shortcut),
+                    child: Text(binding.toString()),
+                  ),
+                );
+              })
+              .toList(),
         );
       },
     );
@@ -305,7 +317,10 @@ class _SettingsPageState extends State<SettingsPage> {
     );
 
     if (newBinding != null) {
-      settings.customShortcuts[shortcut.id] = newBinding;
+      settings.customShortcuts.value = {
+        ...settings.customShortcuts.value,
+        shortcut.id: newBinding,
+      };
     }
   }
 
@@ -350,7 +365,7 @@ class _SettingsPageState extends State<SettingsPage> {
               isThreeLine: true,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
+              padding: const EdgeInsets.only(bottom: 8),
               child: DropdownMenu<HwdecMode>(
                 initialSelection: mode,
                 enabled: !overridden,
@@ -463,6 +478,15 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  String _backendLabel(PlayerBackendType type) {
+    if (!kIsWeb) return type.toDisplayString();
+    return switch (type) {
+      PlayerBackendType.handyStrokerStreamingBluetooth => 'Handy HSP Bluetooth',
+      PlayerBackendType.handyStrokerCommand => 'Handy HDSP',
+      _ => type.toDisplayString(),
+    };
+  }
+
   Widget _buildPlayerBackendSettings(BuildContext context) {
     final settings = context.read<SettingsModel>();
     final playerModel = context.read<PlayerModel>();
@@ -476,41 +500,33 @@ class _SettingsPageState extends State<SettingsPage> {
 
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8.0,
-                vertical: 0.0,
+            if (!isLoaded)
+              const Center(child: CircularProgressIndicator())
+            else
+              DropdownMenu<PlayerBackendType>(
+                initialSelection: backendType,
+                expandedInsets: EdgeInsets.zero,
+                requestFocusOnTap: false,
+                enableSearch: false,
+                inputDecorationTheme: const InputDecorationTheme(
+                  contentPadding: EdgeInsets.symmetric(vertical: 8.0),
+                ),
+                dropdownMenuEntries: PlayerBackendType.values.map((e) {
+                  return DropdownMenuEntry<PlayerBackendType>(
+                    value: e,
+                    label: _backendLabel(e),
+                  );
+                }).toList(),
+                onSelected: (selectedEnum) {
+                  if (selectedEnum != null) {
+                    settings.playerBackendType.value = selectedEnum;
+                  }
+                },
               ),
-              child: !isLoaded
-                  ? Center(child: CircularProgressIndicator())
-                  : DropdownMenu<PlayerBackendType>(
-                      initialSelection: backendType,
-                      expandedInsets: EdgeInsets.zero,
-                      requestFocusOnTap: false,
-                      enableSearch: false,
-                      inputDecorationTheme: const InputDecorationTheme(
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 8.0,
-                        ),
-                      ),
-                      dropdownMenuEntries: PlayerBackendType.values.map((e) {
-                        return DropdownMenuEntry<PlayerBackendType>(
-                          value: e,
-                          label: e.toDisplayString(),
-                        );
-                      }).toList(),
-                      onSelected: (selectedEnum) {
-                        if (selectedEnum != null) {
-                          settings.playerBackendType.value = selectedEnum;
-                        }
-                      },
-                    ),
-            ),
             if (backend != null && isLoaded)
               ListTile(title: backend.settingsWidget(context)),
             // Only the Bluetooth backends can lose a connection on their own.
-            if (backend != null && isLoaded && backend.isBluetooth)
+            if (!kIsWeb && backend != null && isLoaded && backend.isBluetooth)
               _buildAutoReconnectSettings(context),
           ],
         );
