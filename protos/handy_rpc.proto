@@ -1,4 +1,4 @@
-// Auto-generated on 2026-10-10 12:08:16
+// Auto-generated on 2026-11-11 09:17:34
 syntax = "proto3";
 package hdy_rpc;
 import "notifications.proto";
@@ -132,6 +132,7 @@ message Request {
         RequestSlideProfileTuningGet request_slide_profile_tuning_get = 855; //Added in FW4.4
         RequestSlideMaintResultGet request_slide_maint_result_get = 856; //Added in FW4.4 - last maintenance test results (582/583)
         RequestSliderEndMove request_slider_end_move = 857; //Added in FW4.4 - park the carriage at a physical end in any mode (stops what runs, keeps the mode)
+        RequestFfCalibrationGet request_ff_calibration_get = 859; //Added in FW4.4 - ff calibration state + last run
         //HSP - 860
         RequestHspSetup request_hsp_setup = 860;
         RequestHspAdd request_hsp_add = 861;
@@ -234,6 +235,7 @@ message Response {
         ResponseSlideSnapshotGet response_slide_snapshot_get = 853; //Added in FW4.4
         ResponseSlideProfileTuningGet response_slide_profile_tuning_get = 855; //Added in FW4.4
         ResponseSlideMaintResultGet response_slide_maint_result_get = 856; //Added in FW4.4
+        ResponseFfCalibrationGet response_ff_calibration_get = 859; //Added in FW4.4
         //HSP - 860
         ResponseHspSetup response_hsp_setup = 860;
         ResponseHspAdd response_hsp_add = 861;

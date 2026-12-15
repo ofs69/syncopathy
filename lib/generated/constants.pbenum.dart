@@ -430,7 +430,9 @@ class ButtonEvent extends $pb.ProtobufEnum {
 }
 
 ///
-/// Excact copy of ESP_IDF wifi_auth_mode_t
+/// Exact copy of ESP-IDF 6.0 wifi_auth_mode_t (the firmware sends the IDF value as is).
+/// NB! Before FW4.4 the proto stopped at AUTH_MAX = 10, but IDF 5+ already sent 10 = WPA3-Enterprise 192-bit;
+/// AUTH_MAX is 17 now and never sent (it is IDF's end marker).
 class AuthModes extends $pb.ProtobufEnum {
   static const AuthModes AUTH_OPEN =
       AuthModes._(0, _omitEnumNames ? '' : 'AUTH_OPEN');
@@ -452,8 +454,22 @@ class AuthModes extends $pb.ProtobufEnum {
       AuthModes._(8, _omitEnumNames ? '' : 'AUTH_WAPI_PSK');
   static const AuthModes AUTH_OWE =
       AuthModes._(9, _omitEnumNames ? '' : 'AUTH_OWE');
+  static const AuthModes AUTH_WPA3_ENT_192 =
+      AuthModes._(10, _omitEnumNames ? '' : 'AUTH_WPA3_ENT_192');
+  static const AuthModes AUTH_DUMMY_1 =
+      AuthModes._(11, _omitEnumNames ? '' : 'AUTH_DUMMY_1');
+  static const AuthModes AUTH_DUMMY_2 =
+      AuthModes._(12, _omitEnumNames ? '' : 'AUTH_DUMMY_2');
+  static const AuthModes AUTH_DPP =
+      AuthModes._(13, _omitEnumNames ? '' : 'AUTH_DPP');
+  static const AuthModes AUTH_WPA3_ENTERPRISE =
+      AuthModes._(14, _omitEnumNames ? '' : 'AUTH_WPA3_ENTERPRISE');
+  static const AuthModes AUTH_WPA2_WPA3_ENTERPRISE =
+      AuthModes._(15, _omitEnumNames ? '' : 'AUTH_WPA2_WPA3_ENTERPRISE');
+  static const AuthModes AUTH_WPA_ENTERPRISE =
+      AuthModes._(16, _omitEnumNames ? '' : 'AUTH_WPA_ENTERPRISE');
   static const AuthModes AUTH_MAX =
-      AuthModes._(10, _omitEnumNames ? '' : 'AUTH_MAX');
+      AuthModes._(17, _omitEnumNames ? '' : 'AUTH_MAX');
 
   static const $core.List<AuthModes> values = <AuthModes>[
     AUTH_OPEN,
@@ -466,11 +482,18 @@ class AuthModes extends $pb.ProtobufEnum {
     AUTH_WPA2_WPA3_PSK,
     AUTH_WAPI_PSK,
     AUTH_OWE,
+    AUTH_WPA3_ENT_192,
+    AUTH_DUMMY_1,
+    AUTH_DUMMY_2,
+    AUTH_DPP,
+    AUTH_WPA3_ENTERPRISE,
+    AUTH_WPA2_WPA3_ENTERPRISE,
+    AUTH_WPA_ENTERPRISE,
     AUTH_MAX,
   ];
 
   static final $core.List<AuthModes?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 10);
+      $pb.ProtobufEnum.$_initByValueList(values, 17);
   static AuthModes? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -510,7 +533,8 @@ class WifiState extends $pb.ProtobufEnum {
 }
 
 ///
-/// Excact copy of ESP_IDF wifi_err_reason_t (except for the first one)
+/// Exact copy of ESP-IDF 6.0 wifi_err_reason_t (except for the first one). The firmware sends the IDF value as is.
+/// Renamed in FW4.4 to the IDF 6 names (same values): 4 was ASSOC_EXPIRE, 6 NOT_AUTHED, 7 NOT_ASSOCED.
 class WifiFailedReason extends $pb.ProtobufEnum {
   static const WifiFailedReason WIFI_REASON_DO_NOT_USE =
       WifiFailedReason._(0, _omitEnumNames ? '' : 'WIFI_REASON_DO_NOT_USE');
@@ -520,14 +544,17 @@ class WifiFailedReason extends $pb.ProtobufEnum {
       WifiFailedReason._(2, _omitEnumNames ? '' : 'WIFI_REASON_AUTH_EXPIRE');
   static const WifiFailedReason WIFI_REASON_AUTH_LEAVE =
       WifiFailedReason._(3, _omitEnumNames ? '' : 'WIFI_REASON_AUTH_LEAVE');
-  static const WifiFailedReason WIFI_REASON_ASSOC_EXPIRE =
-      WifiFailedReason._(4, _omitEnumNames ? '' : 'WIFI_REASON_ASSOC_EXPIRE');
+  static const WifiFailedReason WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY =
+      WifiFailedReason._(
+          4, _omitEnumNames ? '' : 'WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY');
   static const WifiFailedReason WIFI_REASON_ASSOC_TOOMANY =
       WifiFailedReason._(5, _omitEnumNames ? '' : 'WIFI_REASON_ASSOC_TOOMANY');
-  static const WifiFailedReason WIFI_REASON_NOT_AUTHED =
-      WifiFailedReason._(6, _omitEnumNames ? '' : 'WIFI_REASON_NOT_AUTHED');
-  static const WifiFailedReason WIFI_REASON_NOT_ASSOCED =
-      WifiFailedReason._(7, _omitEnumNames ? '' : 'WIFI_REASON_NOT_ASSOCED');
+  static const WifiFailedReason WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA =
+      WifiFailedReason._(
+          6, _omitEnumNames ? '' : 'WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA');
+  static const WifiFailedReason WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA =
+      WifiFailedReason._(7,
+          _omitEnumNames ? '' : 'WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA');
   static const WifiFailedReason WIFI_REASON_ASSOC_LEAVE =
       WifiFailedReason._(8, _omitEnumNames ? '' : 'WIFI_REASON_ASSOC_LEAVE');
   static const WifiFailedReason WIFI_REASON_ASSOC_NOT_AUTHED =
@@ -660,16 +687,31 @@ class WifiFailedReason extends $pb.ProtobufEnum {
   static const WifiFailedReason WIFI_REASON_SA_QUERY_TIMEOUT =
       WifiFailedReason._(
           209, _omitEnumNames ? '' : 'WIFI_REASON_SA_QUERY_TIMEOUT');
+  static const WifiFailedReason WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY =
+      WifiFailedReason._(
+          210,
+          _omitEnumNames
+              ? ''
+              : 'WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY');
+  static const WifiFailedReason WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD =
+      WifiFailedReason._(
+          211,
+          _omitEnumNames
+              ? ''
+              : 'WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD');
+  static const WifiFailedReason WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD =
+      WifiFailedReason._(212,
+          _omitEnumNames ? '' : 'WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD');
 
   static const $core.List<WifiFailedReason> values = <WifiFailedReason>[
     WIFI_REASON_DO_NOT_USE,
     WIFI_REASON_UNSPECIFIED,
     WIFI_REASON_AUTH_EXPIRE,
     WIFI_REASON_AUTH_LEAVE,
-    WIFI_REASON_ASSOC_EXPIRE,
+    WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY,
     WIFI_REASON_ASSOC_TOOMANY,
-    WIFI_REASON_NOT_AUTHED,
-    WIFI_REASON_NOT_ASSOCED,
+    WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA,
+    WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA,
     WIFI_REASON_ASSOC_LEAVE,
     WIFI_REASON_ASSOC_NOT_AUTHED,
     WIFI_REASON_DISASSOC_PWRCAP_BAD,
@@ -720,6 +762,9 @@ class WifiFailedReason extends $pb.ProtobufEnum {
     WIFI_REASON_ROAMING,
     WIFI_REASON_ASSOC_COMEBACK_TIME_TOO_LONG,
     WIFI_REASON_SA_QUERY_TIMEOUT,
+    WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY,
+    WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD,
+    WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD,
   ];
 
   static final $core.Map<$core.int, WifiFailedReason> _byValue =

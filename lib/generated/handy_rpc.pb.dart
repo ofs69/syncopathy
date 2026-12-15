@@ -931,6 +931,7 @@ enum Request_Params {
   requestSlideProfileTuningGet,
   requestSlideMaintResultGet,
   requestSliderEndMove,
+  requestFfCalibrationGet,
   requestHspSetup,
   requestHspAdd,
   requestHspFlush,
@@ -1030,6 +1031,7 @@ class Request extends $pb.GeneratedMessage {
     $1.RequestSlideProfileTuningGet? requestSlideProfileTuningGet,
     $1.RequestSlideMaintResultGet? requestSlideMaintResultGet,
     $1.RequestSliderEndMove? requestSliderEndMove,
+    $1.RequestFfCalibrationGet? requestFfCalibrationGet,
     $1.RequestHspSetup? requestHspSetup,
     $1.RequestHspAdd? requestHspAdd,
     $1.RequestHspFlush? requestHspFlush,
@@ -1175,6 +1177,8 @@ class Request extends $pb.GeneratedMessage {
       result.requestSlideMaintResultGet = requestSlideMaintResultGet;
     if (requestSliderEndMove != null)
       result.requestSliderEndMove = requestSliderEndMove;
+    if (requestFfCalibrationGet != null)
+      result.requestFfCalibrationGet = requestFfCalibrationGet;
     if (requestHspSetup != null) result.requestHspSetup = requestHspSetup;
     if (requestHspAdd != null) result.requestHspAdd = requestHspAdd;
     if (requestHspFlush != null) result.requestHspFlush = requestHspFlush;
@@ -1298,6 +1302,7 @@ class Request extends $pb.GeneratedMessage {
     855: Request_Params.requestSlideProfileTuningGet,
     856: Request_Params.requestSlideMaintResultGet,
     857: Request_Params.requestSliderEndMove,
+    859: Request_Params.requestFfCalibrationGet,
     860: Request_Params.requestHspSetup,
     861: Request_Params.requestHspAdd,
     862: Request_Params.requestHspFlush,
@@ -1398,6 +1403,7 @@ class Request extends $pb.GeneratedMessage {
       855,
       856,
       857,
+      859,
       860,
       861,
       862,
@@ -1604,6 +1610,9 @@ class Request extends $pb.GeneratedMessage {
     ..aOM<$1.RequestSliderEndMove>(
         857, _omitFieldNames ? '' : 'requestSliderEndMove',
         subBuilder: $1.RequestSliderEndMove.create)
+    ..aOM<$1.RequestFfCalibrationGet>(
+        859, _omitFieldNames ? '' : 'requestFfCalibrationGet',
+        subBuilder: $1.RequestFfCalibrationGet.create)
     ..aOM<$1.RequestHspSetup>(860, _omitFieldNames ? '' : 'requestHspSetup',
         subBuilder: $1.RequestHspSetup.create)
     ..aOM<$1.RequestHspAdd>(861, _omitFieldNames ? '' : 'requestHspAdd',
@@ -1765,6 +1774,7 @@ class Request extends $pb.GeneratedMessage {
   @$pb.TagNumber(855)
   @$pb.TagNumber(856)
   @$pb.TagNumber(857)
+  @$pb.TagNumber(859)
   @$pb.TagNumber(860)
   @$pb.TagNumber(861)
   @$pb.TagNumber(862)
@@ -1859,6 +1869,7 @@ class Request extends $pb.GeneratedMessage {
   @$pb.TagNumber(855)
   @$pb.TagNumber(856)
   @$pb.TagNumber(857)
+  @$pb.TagNumber(859)
   @$pb.TagNumber(860)
   @$pb.TagNumber(861)
   @$pb.TagNumber(862)
@@ -2639,372 +2650,384 @@ class Request extends $pb.GeneratedMessage {
   @$pb.TagNumber(857)
   $1.RequestSliderEndMove ensureRequestSliderEndMove() => $_ensure(62);
 
+  @$pb.TagNumber(859)
+  $1.RequestFfCalibrationGet get requestFfCalibrationGet => $_getN(63);
+  @$pb.TagNumber(859)
+  set requestFfCalibrationGet($1.RequestFfCalibrationGet value) =>
+      $_setField(859, value);
+  @$pb.TagNumber(859)
+  $core.bool hasRequestFfCalibrationGet() => $_has(63);
+  @$pb.TagNumber(859)
+  void clearRequestFfCalibrationGet() => $_clearField(859);
+  @$pb.TagNumber(859)
+  $1.RequestFfCalibrationGet ensureRequestFfCalibrationGet() => $_ensure(63);
+
   /// HSP - 860
   @$pb.TagNumber(860)
-  $1.RequestHspSetup get requestHspSetup => $_getN(63);
+  $1.RequestHspSetup get requestHspSetup => $_getN(64);
   @$pb.TagNumber(860)
   set requestHspSetup($1.RequestHspSetup value) => $_setField(860, value);
   @$pb.TagNumber(860)
-  $core.bool hasRequestHspSetup() => $_has(63);
+  $core.bool hasRequestHspSetup() => $_has(64);
   @$pb.TagNumber(860)
   void clearRequestHspSetup() => $_clearField(860);
   @$pb.TagNumber(860)
-  $1.RequestHspSetup ensureRequestHspSetup() => $_ensure(63);
+  $1.RequestHspSetup ensureRequestHspSetup() => $_ensure(64);
 
   @$pb.TagNumber(861)
-  $1.RequestHspAdd get requestHspAdd => $_getN(64);
+  $1.RequestHspAdd get requestHspAdd => $_getN(65);
   @$pb.TagNumber(861)
   set requestHspAdd($1.RequestHspAdd value) => $_setField(861, value);
   @$pb.TagNumber(861)
-  $core.bool hasRequestHspAdd() => $_has(64);
+  $core.bool hasRequestHspAdd() => $_has(65);
   @$pb.TagNumber(861)
   void clearRequestHspAdd() => $_clearField(861);
   @$pb.TagNumber(861)
-  $1.RequestHspAdd ensureRequestHspAdd() => $_ensure(64);
+  $1.RequestHspAdd ensureRequestHspAdd() => $_ensure(65);
 
   @$pb.TagNumber(862)
-  $1.RequestHspFlush get requestHspFlush => $_getN(65);
+  $1.RequestHspFlush get requestHspFlush => $_getN(66);
   @$pb.TagNumber(862)
   set requestHspFlush($1.RequestHspFlush value) => $_setField(862, value);
   @$pb.TagNumber(862)
-  $core.bool hasRequestHspFlush() => $_has(65);
+  $core.bool hasRequestHspFlush() => $_has(66);
   @$pb.TagNumber(862)
   void clearRequestHspFlush() => $_clearField(862);
   @$pb.TagNumber(862)
-  $1.RequestHspFlush ensureRequestHspFlush() => $_ensure(65);
+  $1.RequestHspFlush ensureRequestHspFlush() => $_ensure(66);
 
   @$pb.TagNumber(863)
-  $1.RequestHspPlay get requestHspPlay => $_getN(66);
+  $1.RequestHspPlay get requestHspPlay => $_getN(67);
   @$pb.TagNumber(863)
   set requestHspPlay($1.RequestHspPlay value) => $_setField(863, value);
   @$pb.TagNumber(863)
-  $core.bool hasRequestHspPlay() => $_has(66);
+  $core.bool hasRequestHspPlay() => $_has(67);
   @$pb.TagNumber(863)
   void clearRequestHspPlay() => $_clearField(863);
   @$pb.TagNumber(863)
-  $1.RequestHspPlay ensureRequestHspPlay() => $_ensure(66);
+  $1.RequestHspPlay ensureRequestHspPlay() => $_ensure(67);
 
   @$pb.TagNumber(864)
-  $1.RequestHspStop get requestHspStop => $_getN(67);
+  $1.RequestHspStop get requestHspStop => $_getN(68);
   @$pb.TagNumber(864)
   set requestHspStop($1.RequestHspStop value) => $_setField(864, value);
   @$pb.TagNumber(864)
-  $core.bool hasRequestHspStop() => $_has(67);
+  $core.bool hasRequestHspStop() => $_has(68);
   @$pb.TagNumber(864)
   void clearRequestHspStop() => $_clearField(864);
   @$pb.TagNumber(864)
-  $1.RequestHspStop ensureRequestHspStop() => $_ensure(67);
+  $1.RequestHspStop ensureRequestHspStop() => $_ensure(68);
 
   @$pb.TagNumber(865)
-  $1.RequestHspPause get requestHspPause => $_getN(68);
+  $1.RequestHspPause get requestHspPause => $_getN(69);
   @$pb.TagNumber(865)
   set requestHspPause($1.RequestHspPause value) => $_setField(865, value);
   @$pb.TagNumber(865)
-  $core.bool hasRequestHspPause() => $_has(68);
+  $core.bool hasRequestHspPause() => $_has(69);
   @$pb.TagNumber(865)
   void clearRequestHspPause() => $_clearField(865);
   @$pb.TagNumber(865)
-  $1.RequestHspPause ensureRequestHspPause() => $_ensure(68);
+  $1.RequestHspPause ensureRequestHspPause() => $_ensure(69);
 
   @$pb.TagNumber(866)
-  $1.RequestHspResume get requestHspResume => $_getN(69);
+  $1.RequestHspResume get requestHspResume => $_getN(70);
   @$pb.TagNumber(866)
   set requestHspResume($1.RequestHspResume value) => $_setField(866, value);
   @$pb.TagNumber(866)
-  $core.bool hasRequestHspResume() => $_has(69);
+  $core.bool hasRequestHspResume() => $_has(70);
   @$pb.TagNumber(866)
   void clearRequestHspResume() => $_clearField(866);
   @$pb.TagNumber(866)
-  $1.RequestHspResume ensureRequestHspResume() => $_ensure(69);
+  $1.RequestHspResume ensureRequestHspResume() => $_ensure(70);
 
   @$pb.TagNumber(867)
-  $1.RequestHspStateGet get requestHspStateGet => $_getN(70);
+  $1.RequestHspStateGet get requestHspStateGet => $_getN(71);
   @$pb.TagNumber(867)
   set requestHspStateGet($1.RequestHspStateGet value) => $_setField(867, value);
   @$pb.TagNumber(867)
-  $core.bool hasRequestHspStateGet() => $_has(70);
+  $core.bool hasRequestHspStateGet() => $_has(71);
   @$pb.TagNumber(867)
   void clearRequestHspStateGet() => $_clearField(867);
   @$pb.TagNumber(867)
-  $1.RequestHspStateGet ensureRequestHspStateGet() => $_ensure(70);
+  $1.RequestHspStateGet ensureRequestHspStateGet() => $_ensure(71);
 
   @$pb.TagNumber(868)
-  $1.RequestHspCurrentTimeSet get requestHspCurrentTimeSet => $_getN(71);
+  $1.RequestHspCurrentTimeSet get requestHspCurrentTimeSet => $_getN(72);
   @$pb.TagNumber(868)
   set requestHspCurrentTimeSet($1.RequestHspCurrentTimeSet value) =>
       $_setField(868, value);
   @$pb.TagNumber(868)
-  $core.bool hasRequestHspCurrentTimeSet() => $_has(71);
+  $core.bool hasRequestHspCurrentTimeSet() => $_has(72);
   @$pb.TagNumber(868)
   void clearRequestHspCurrentTimeSet() => $_clearField(868);
   @$pb.TagNumber(868)
-  $1.RequestHspCurrentTimeSet ensureRequestHspCurrentTimeSet() => $_ensure(71);
+  $1.RequestHspCurrentTimeSet ensureRequestHspCurrentTimeSet() => $_ensure(72);
 
   @$pb.TagNumber(869)
-  $1.RequestHspThresholdSet get requestHspThresholdSet => $_getN(72);
+  $1.RequestHspThresholdSet get requestHspThresholdSet => $_getN(73);
   @$pb.TagNumber(869)
   set requestHspThresholdSet($1.RequestHspThresholdSet value) =>
       $_setField(869, value);
   @$pb.TagNumber(869)
-  $core.bool hasRequestHspThresholdSet() => $_has(72);
+  $core.bool hasRequestHspThresholdSet() => $_has(73);
   @$pb.TagNumber(869)
   void clearRequestHspThresholdSet() => $_clearField(869);
   @$pb.TagNumber(869)
-  $1.RequestHspThresholdSet ensureRequestHspThresholdSet() => $_ensure(72);
+  $1.RequestHspThresholdSet ensureRequestHspThresholdSet() => $_ensure(73);
 
   @$pb.TagNumber(870)
   $1.RequestHspPauseOnStarvingSet get requestHspPauseOnStarvingSet =>
-      $_getN(73);
+      $_getN(74);
   @$pb.TagNumber(870)
   set requestHspPauseOnStarvingSet($1.RequestHspPauseOnStarvingSet value) =>
       $_setField(870, value);
   @$pb.TagNumber(870)
-  $core.bool hasRequestHspPauseOnStarvingSet() => $_has(73);
+  $core.bool hasRequestHspPauseOnStarvingSet() => $_has(74);
   @$pb.TagNumber(870)
   void clearRequestHspPauseOnStarvingSet() => $_clearField(870);
   @$pb.TagNumber(870)
   $1.RequestHspPauseOnStarvingSet ensureRequestHspPauseOnStarvingSet() =>
-      $_ensure(73);
+      $_ensure(74);
 
   @$pb.TagNumber(871)
-  $1.RequestHspPlaybackRateSet get requestHspPlaybackRateSet => $_getN(74);
+  $1.RequestHspPlaybackRateSet get requestHspPlaybackRateSet => $_getN(75);
   @$pb.TagNumber(871)
   set requestHspPlaybackRateSet($1.RequestHspPlaybackRateSet value) =>
       $_setField(871, value);
   @$pb.TagNumber(871)
-  $core.bool hasRequestHspPlaybackRateSet() => $_has(74);
+  $core.bool hasRequestHspPlaybackRateSet() => $_has(75);
   @$pb.TagNumber(871)
   void clearRequestHspPlaybackRateSet() => $_clearField(871);
   @$pb.TagNumber(871)
   $1.RequestHspPlaybackRateSet ensureRequestHspPlaybackRateSet() =>
-      $_ensure(74);
+      $_ensure(75);
 
   @$pb.TagNumber(872)
-  $1.RequestHspLoopSet get requestHspLoopSet => $_getN(75);
+  $1.RequestHspLoopSet get requestHspLoopSet => $_getN(76);
   @$pb.TagNumber(872)
   set requestHspLoopSet($1.RequestHspLoopSet value) => $_setField(872, value);
   @$pb.TagNumber(872)
-  $core.bool hasRequestHspLoopSet() => $_has(75);
+  $core.bool hasRequestHspLoopSet() => $_has(76);
   @$pb.TagNumber(872)
   void clearRequestHspLoopSet() => $_clearField(872);
   @$pb.TagNumber(872)
-  $1.RequestHspLoopSet ensureRequestHspLoopSet() => $_ensure(75);
+  $1.RequestHspLoopSet ensureRequestHspLoopSet() => $_ensure(76);
 
   @$pb.TagNumber(873)
-  $1.RequestHspJitterFilterSet get requestHspJitterFilterSet => $_getN(76);
+  $1.RequestHspJitterFilterSet get requestHspJitterFilterSet => $_getN(77);
   @$pb.TagNumber(873)
   set requestHspJitterFilterSet($1.RequestHspJitterFilterSet value) =>
       $_setField(873, value);
   @$pb.TagNumber(873)
-  $core.bool hasRequestHspJitterFilterSet() => $_has(76);
+  $core.bool hasRequestHspJitterFilterSet() => $_has(77);
   @$pb.TagNumber(873)
   void clearRequestHspJitterFilterSet() => $_clearField(873);
   @$pb.TagNumber(873)
   $1.RequestHspJitterFilterSet ensureRequestHspJitterFilterSet() =>
-      $_ensure(76);
+      $_ensure(77);
 
   @$pb.TagNumber(874)
-  $1.RequestHspScriptSpeedSet get requestHspScriptSpeedSet => $_getN(77);
+  $1.RequestHspScriptSpeedSet get requestHspScriptSpeedSet => $_getN(78);
   @$pb.TagNumber(874)
   set requestHspScriptSpeedSet($1.RequestHspScriptSpeedSet value) =>
       $_setField(874, value);
   @$pb.TagNumber(874)
-  $core.bool hasRequestHspScriptSpeedSet() => $_has(77);
+  $core.bool hasRequestHspScriptSpeedSet() => $_has(78);
   @$pb.TagNumber(874)
   void clearRequestHspScriptSpeedSet() => $_clearField(874);
   @$pb.TagNumber(874)
-  $1.RequestHspScriptSpeedSet ensureRequestHspScriptSpeedSet() => $_ensure(77);
+  $1.RequestHspScriptSpeedSet ensureRequestHspScriptSpeedSet() => $_ensure(78);
 
   /// HMI (LED, screen and so on) - 880
   @$pb.TagNumber(880)
-  $1.RequestLedOverride get requestLedOverride => $_getN(78);
+  $1.RequestLedOverride get requestLedOverride => $_getN(79);
   @$pb.TagNumber(880)
   set requestLedOverride($1.RequestLedOverride value) => $_setField(880, value);
   @$pb.TagNumber(880)
-  $core.bool hasRequestLedOverride() => $_has(78);
+  $core.bool hasRequestLedOverride() => $_has(79);
   @$pb.TagNumber(880)
   void clearRequestLedOverride() => $_clearField(880);
   @$pb.TagNumber(880)
-  $1.RequestLedOverride ensureRequestLedOverride() => $_ensure(78);
+  $1.RequestLedOverride ensureRequestLedOverride() => $_ensure(79);
 
   /// HVP (vibration) - 900
   @$pb.TagNumber(900)
-  $1.RequestHvpSet get requestHvpSet => $_getN(79);
+  $1.RequestHvpSet get requestHvpSet => $_getN(80);
   @$pb.TagNumber(900)
   set requestHvpSet($1.RequestHvpSet value) => $_setField(900, value);
   @$pb.TagNumber(900)
-  $core.bool hasRequestHvpSet() => $_has(79);
+  $core.bool hasRequestHvpSet() => $_has(80);
   @$pb.TagNumber(900)
   void clearRequestHvpSet() => $_clearField(900);
   @$pb.TagNumber(900)
-  $1.RequestHvpSet ensureRequestHvpSet() => $_ensure(79);
+  $1.RequestHvpSet ensureRequestHvpSet() => $_ensure(80);
 
   @$pb.TagNumber(901)
-  $1.RequestHvpStop get requestHvpStop => $_getN(80);
+  $1.RequestHvpStop get requestHvpStop => $_getN(81);
   @$pb.TagNumber(901)
   set requestHvpStop($1.RequestHvpStop value) => $_setField(901, value);
   @$pb.TagNumber(901)
-  $core.bool hasRequestHvpStop() => $_has(80);
+  $core.bool hasRequestHvpStop() => $_has(81);
   @$pb.TagNumber(901)
   void clearRequestHvpStop() => $_clearField(901);
   @$pb.TagNumber(901)
-  $1.RequestHvpStop ensureRequestHvpStop() => $_ensure(80);
+  $1.RequestHvpStop ensureRequestHvpStop() => $_ensure(81);
 
   @$pb.TagNumber(902)
-  $1.RequestHvpStart get requestHvpStart => $_getN(81);
+  $1.RequestHvpStart get requestHvpStart => $_getN(82);
   @$pb.TagNumber(902)
   set requestHvpStart($1.RequestHvpStart value) => $_setField(902, value);
   @$pb.TagNumber(902)
-  $core.bool hasRequestHvpStart() => $_has(81);
+  $core.bool hasRequestHvpStart() => $_has(82);
   @$pb.TagNumber(902)
   void clearRequestHvpStart() => $_clearField(902);
   @$pb.TagNumber(902)
-  $1.RequestHvpStart ensureRequestHvpStart() => $_ensure(81);
+  $1.RequestHvpStart ensureRequestHvpStart() => $_ensure(82);
 
   @$pb.TagNumber(903)
-  $1.RequestHvpStateGet get requestHvpStateGet => $_getN(82);
+  $1.RequestHvpStateGet get requestHvpStateGet => $_getN(83);
   @$pb.TagNumber(903)
   set requestHvpStateGet($1.RequestHvpStateGet value) => $_setField(903, value);
   @$pb.TagNumber(903)
-  $core.bool hasRequestHvpStateGet() => $_has(82);
+  $core.bool hasRequestHvpStateGet() => $_has(83);
   @$pb.TagNumber(903)
   void clearRequestHvpStateGet() => $_clearField(903);
   @$pb.TagNumber(903)
-  $1.RequestHvpStateGet ensureRequestHvpStateGet() => $_ensure(82);
+  $1.RequestHvpStateGet ensureRequestHvpStateGet() => $_ensure(83);
 
   /// HRPP - 920
   @$pb.TagNumber(920)
-  $1.RequestHrppStart get requestHrppStart => $_getN(83);
+  $1.RequestHrppStart get requestHrppStart => $_getN(84);
   @$pb.TagNumber(920)
   set requestHrppStart($1.RequestHrppStart value) => $_setField(920, value);
   @$pb.TagNumber(920)
-  $core.bool hasRequestHrppStart() => $_has(83);
+  $core.bool hasRequestHrppStart() => $_has(84);
   @$pb.TagNumber(920)
   void clearRequestHrppStart() => $_clearField(920);
   @$pb.TagNumber(920)
-  $1.RequestHrppStart ensureRequestHrppStart() => $_ensure(83);
+  $1.RequestHrppStart ensureRequestHrppStart() => $_ensure(84);
 
   @$pb.TagNumber(921)
-  $1.RequestHrppStop get requestHrppStop => $_getN(84);
+  $1.RequestHrppStop get requestHrppStop => $_getN(85);
   @$pb.TagNumber(921)
   set requestHrppStop($1.RequestHrppStop value) => $_setField(921, value);
   @$pb.TagNumber(921)
-  $core.bool hasRequestHrppStop() => $_has(84);
+  $core.bool hasRequestHrppStop() => $_has(85);
   @$pb.TagNumber(921)
   void clearRequestHrppStop() => $_clearField(921);
   @$pb.TagNumber(921)
-  $1.RequestHrppStop ensureRequestHrppStop() => $_ensure(84);
+  $1.RequestHrppStop ensureRequestHrppStop() => $_ensure(85);
 
   @$pb.TagNumber(922)
-  $1.RequestHrppAmplitudeSet get requestHrppAmplitudeSet => $_getN(85);
+  $1.RequestHrppAmplitudeSet get requestHrppAmplitudeSet => $_getN(86);
   @$pb.TagNumber(922)
   set requestHrppAmplitudeSet($1.RequestHrppAmplitudeSet value) =>
       $_setField(922, value);
   @$pb.TagNumber(922)
-  $core.bool hasRequestHrppAmplitudeSet() => $_has(85);
+  $core.bool hasRequestHrppAmplitudeSet() => $_has(86);
   @$pb.TagNumber(922)
   void clearRequestHrppAmplitudeSet() => $_clearField(922);
   @$pb.TagNumber(922)
-  $1.RequestHrppAmplitudeSet ensureRequestHrppAmplitudeSet() => $_ensure(85);
+  $1.RequestHrppAmplitudeSet ensureRequestHrppAmplitudeSet() => $_ensure(86);
 
   /// RequestHrppPlaybackSpeedSet request_hrpp_playback_speed_set = 923; //DEPRECATED in FW4.2 use RequestHrppPlaybackRateSet instead
   @$pb.TagNumber(924)
-  $1.RequestHrppPatternSet get requestHrppPatternSet => $_getN(86);
+  $1.RequestHrppPatternSet get requestHrppPatternSet => $_getN(87);
   @$pb.TagNumber(924)
   set requestHrppPatternSet($1.RequestHrppPatternSet value) =>
       $_setField(924, value);
   @$pb.TagNumber(924)
-  $core.bool hasRequestHrppPatternSet() => $_has(86);
+  $core.bool hasRequestHrppPatternSet() => $_has(87);
   @$pb.TagNumber(924)
   void clearRequestHrppPatternSet() => $_clearField(924);
   @$pb.TagNumber(924)
-  $1.RequestHrppPatternSet ensureRequestHrppPatternSet() => $_ensure(86);
+  $1.RequestHrppPatternSet ensureRequestHrppPatternSet() => $_ensure(87);
 
   @$pb.TagNumber(925)
-  $1.RequestHrppStateGet get requestHrppStateGet => $_getN(87);
+  $1.RequestHrppStateGet get requestHrppStateGet => $_getN(88);
   @$pb.TagNumber(925)
   set requestHrppStateGet($1.RequestHrppStateGet value) =>
       $_setField(925, value);
   @$pb.TagNumber(925)
-  $core.bool hasRequestHrppStateGet() => $_has(87);
+  $core.bool hasRequestHrppStateGet() => $_has(88);
   @$pb.TagNumber(925)
   void clearRequestHrppStateGet() => $_clearField(925);
   @$pb.TagNumber(925)
-  $1.RequestHrppStateGet ensureRequestHrppStateGet() => $_ensure(87);
+  $1.RequestHrppStateGet ensureRequestHrppStateGet() => $_ensure(88);
 
   @$pb.TagNumber(926)
-  $1.RequestHrppPatternsGet get requestHrppPatternsGet => $_getN(88);
+  $1.RequestHrppPatternsGet get requestHrppPatternsGet => $_getN(89);
   @$pb.TagNumber(926)
   set requestHrppPatternsGet($1.RequestHrppPatternsGet value) =>
       $_setField(926, value);
   @$pb.TagNumber(926)
-  $core.bool hasRequestHrppPatternsGet() => $_has(88);
+  $core.bool hasRequestHrppPatternsGet() => $_has(89);
   @$pb.TagNumber(926)
   void clearRequestHrppPatternsGet() => $_clearField(926);
   @$pb.TagNumber(926)
-  $1.RequestHrppPatternsGet ensureRequestHrppPatternsGet() => $_ensure(88);
+  $1.RequestHrppPatternsGet ensureRequestHrppPatternsGet() => $_ensure(89);
 
   @$pb.TagNumber(927)
-  $1.RequestHrppPlaybackRateSet get requestHrppPlaybackRateSet => $_getN(89);
+  $1.RequestHrppPlaybackRateSet get requestHrppPlaybackRateSet => $_getN(90);
   @$pb.TagNumber(927)
   set requestHrppPlaybackRateSet($1.RequestHrppPlaybackRateSet value) =>
       $_setField(927, value);
   @$pb.TagNumber(927)
-  $core.bool hasRequestHrppPlaybackRateSet() => $_has(89);
+  $core.bool hasRequestHrppPlaybackRateSet() => $_has(90);
   @$pb.TagNumber(927)
   void clearRequestHrppPlaybackRateSet() => $_clearField(927);
   @$pb.TagNumber(927)
   $1.RequestHrppPlaybackRateSet ensureRequestHrppPlaybackRateSet() =>
-      $_ensure(89);
+      $_ensure(90);
 
   @$pb.TagNumber(928)
-  $1.RequestHrppPause get requestHrppPause => $_getN(90);
+  $1.RequestHrppPause get requestHrppPause => $_getN(91);
   @$pb.TagNumber(928)
   set requestHrppPause($1.RequestHrppPause value) => $_setField(928, value);
   @$pb.TagNumber(928)
-  $core.bool hasRequestHrppPause() => $_has(90);
+  $core.bool hasRequestHrppPause() => $_has(91);
   @$pb.TagNumber(928)
   void clearRequestHrppPause() => $_clearField(928);
   @$pb.TagNumber(928)
-  $1.RequestHrppPause ensureRequestHrppPause() => $_ensure(90);
+  $1.RequestHrppPause ensureRequestHrppPause() => $_ensure(91);
 
   /// Motor tuning (FW4.4): the read-only getters are public; the setters modify the motion profile and are private
   @$pb.TagNumber(2015)
-  $1.RequestSettingsRegulatorGet get requestSettingsRegulatorGet => $_getN(91);
+  $1.RequestSettingsRegulatorGet get requestSettingsRegulatorGet => $_getN(92);
   @$pb.TagNumber(2015)
   set requestSettingsRegulatorGet($1.RequestSettingsRegulatorGet value) =>
       $_setField(2015, value);
   @$pb.TagNumber(2015)
-  $core.bool hasRequestSettingsRegulatorGet() => $_has(91);
+  $core.bool hasRequestSettingsRegulatorGet() => $_has(92);
   @$pb.TagNumber(2015)
   void clearRequestSettingsRegulatorGet() => $_clearField(2015);
   @$pb.TagNumber(2015)
   $1.RequestSettingsRegulatorGet ensureRequestSettingsRegulatorGet() =>
-      $_ensure(91);
+      $_ensure(92);
 
   @$pb.TagNumber(2017)
-  $1.RequestSettingsHallGet get requestSettingsHallGet => $_getN(92);
+  $1.RequestSettingsHallGet get requestSettingsHallGet => $_getN(93);
   @$pb.TagNumber(2017)
   set requestSettingsHallGet($1.RequestSettingsHallGet value) =>
       $_setField(2017, value);
   @$pb.TagNumber(2017)
-  $core.bool hasRequestSettingsHallGet() => $_has(92);
+  $core.bool hasRequestSettingsHallGet() => $_has(93);
   @$pb.TagNumber(2017)
   void clearRequestSettingsHallGet() => $_clearField(2017);
   @$pb.TagNumber(2017)
-  $1.RequestSettingsHallGet ensureRequestSettingsHallGet() => $_ensure(92);
+  $1.RequestSettingsHallGet ensureRequestSettingsHallGet() => $_ensure(93);
 
   @$pb.TagNumber(2019)
-  $1.RequestSlideProfileGet get requestSlideProfileGet => $_getN(93);
+  $1.RequestSlideProfileGet get requestSlideProfileGet => $_getN(94);
   @$pb.TagNumber(2019)
   set requestSlideProfileGet($1.RequestSlideProfileGet value) =>
       $_setField(2019, value);
   @$pb.TagNumber(2019)
-  $core.bool hasRequestSlideProfileGet() => $_has(93);
+  $core.bool hasRequestSlideProfileGet() => $_has(94);
   @$pb.TagNumber(2019)
   void clearRequestSlideProfileGet() => $_clearField(2019);
   @$pb.TagNumber(2019)
-  $1.RequestSlideProfileGet ensureRequestSlideProfileGet() => $_ensure(93);
+  $1.RequestSlideProfileGet ensureRequestSlideProfileGet() => $_ensure(94);
 }
 
 /// Responses are sent back individually as they are handled
@@ -3103,6 +3126,7 @@ enum Response_Result {
   responseSlideSnapshotGet,
   responseSlideProfileTuningGet,
   responseSlideMaintResultGet,
+  responseFfCalibrationGet,
   responseHspSetup,
   responseHspAdd,
   responseHspFlush,
@@ -3187,6 +3211,7 @@ class Response extends $pb.GeneratedMessage {
     $1.ResponseSlideSnapshotGet? responseSlideSnapshotGet,
     $1.ResponseSlideProfileTuningGet? responseSlideProfileTuningGet,
     $1.ResponseSlideMaintResultGet? responseSlideMaintResultGet,
+    $1.ResponseFfCalibrationGet? responseFfCalibrationGet,
     $1.ResponseHspSetup? responseHspSetup,
     $1.ResponseHspAdd? responseHspAdd,
     $1.ResponseHspFlush? responseHspFlush,
@@ -3306,6 +3331,8 @@ class Response extends $pb.GeneratedMessage {
       result.responseSlideProfileTuningGet = responseSlideProfileTuningGet;
     if (responseSlideMaintResultGet != null)
       result.responseSlideMaintResultGet = responseSlideMaintResultGet;
+    if (responseFfCalibrationGet != null)
+      result.responseFfCalibrationGet = responseFfCalibrationGet;
     if (responseHspSetup != null) result.responseHspSetup = responseHspSetup;
     if (responseHspAdd != null) result.responseHspAdd = responseHspAdd;
     if (responseHspFlush != null) result.responseHspFlush = responseHspFlush;
@@ -3412,6 +3439,7 @@ class Response extends $pb.GeneratedMessage {
     853: Response_Result.responseSlideSnapshotGet,
     855: Response_Result.responseSlideProfileTuningGet,
     856: Response_Result.responseSlideMaintResultGet,
+    859: Response_Result.responseFfCalibrationGet,
     860: Response_Result.responseHspSetup,
     861: Response_Result.responseHspAdd,
     862: Response_Result.responseHspFlush,
@@ -3495,6 +3523,7 @@ class Response extends $pb.GeneratedMessage {
       853,
       855,
       856,
+      859,
       860,
       861,
       862,
@@ -3659,6 +3688,9 @@ class Response extends $pb.GeneratedMessage {
     ..aOM<$1.ResponseSlideMaintResultGet>(
         856, _omitFieldNames ? '' : 'responseSlideMaintResultGet',
         subBuilder: $1.ResponseSlideMaintResultGet.create)
+    ..aOM<$1.ResponseFfCalibrationGet>(
+        859, _omitFieldNames ? '' : 'responseFfCalibrationGet',
+        subBuilder: $1.ResponseFfCalibrationGet.create)
     ..aOM<$1.ResponseHspSetup>(860, _omitFieldNames ? '' : 'responseHspSetup',
         subBuilder: $1.ResponseHspSetup.create)
     ..aOM<$1.ResponseHspAdd>(861, _omitFieldNames ? '' : 'responseHspAdd',
@@ -3802,6 +3834,7 @@ class Response extends $pb.GeneratedMessage {
   @$pb.TagNumber(853)
   @$pb.TagNumber(855)
   @$pb.TagNumber(856)
+  @$pb.TagNumber(859)
   @$pb.TagNumber(860)
   @$pb.TagNumber(861)
   @$pb.TagNumber(862)
@@ -3879,6 +3912,7 @@ class Response extends $pb.GeneratedMessage {
   @$pb.TagNumber(853)
   @$pb.TagNumber(855)
   @$pb.TagNumber(856)
+  @$pb.TagNumber(859)
   @$pb.TagNumber(860)
   @$pb.TagNumber(861)
   @$pb.TagNumber(862)
@@ -4494,364 +4528,376 @@ class Response extends $pb.GeneratedMessage {
   $1.ResponseSlideMaintResultGet ensureResponseSlideMaintResultGet() =>
       $_ensure(47);
 
+  @$pb.TagNumber(859)
+  $1.ResponseFfCalibrationGet get responseFfCalibrationGet => $_getN(48);
+  @$pb.TagNumber(859)
+  set responseFfCalibrationGet($1.ResponseFfCalibrationGet value) =>
+      $_setField(859, value);
+  @$pb.TagNumber(859)
+  $core.bool hasResponseFfCalibrationGet() => $_has(48);
+  @$pb.TagNumber(859)
+  void clearResponseFfCalibrationGet() => $_clearField(859);
+  @$pb.TagNumber(859)
+  $1.ResponseFfCalibrationGet ensureResponseFfCalibrationGet() => $_ensure(48);
+
   /// HSP - 860
   @$pb.TagNumber(860)
-  $1.ResponseHspSetup get responseHspSetup => $_getN(48);
+  $1.ResponseHspSetup get responseHspSetup => $_getN(49);
   @$pb.TagNumber(860)
   set responseHspSetup($1.ResponseHspSetup value) => $_setField(860, value);
   @$pb.TagNumber(860)
-  $core.bool hasResponseHspSetup() => $_has(48);
+  $core.bool hasResponseHspSetup() => $_has(49);
   @$pb.TagNumber(860)
   void clearResponseHspSetup() => $_clearField(860);
   @$pb.TagNumber(860)
-  $1.ResponseHspSetup ensureResponseHspSetup() => $_ensure(48);
+  $1.ResponseHspSetup ensureResponseHspSetup() => $_ensure(49);
 
   @$pb.TagNumber(861)
-  $1.ResponseHspAdd get responseHspAdd => $_getN(49);
+  $1.ResponseHspAdd get responseHspAdd => $_getN(50);
   @$pb.TagNumber(861)
   set responseHspAdd($1.ResponseHspAdd value) => $_setField(861, value);
   @$pb.TagNumber(861)
-  $core.bool hasResponseHspAdd() => $_has(49);
+  $core.bool hasResponseHspAdd() => $_has(50);
   @$pb.TagNumber(861)
   void clearResponseHspAdd() => $_clearField(861);
   @$pb.TagNumber(861)
-  $1.ResponseHspAdd ensureResponseHspAdd() => $_ensure(49);
+  $1.ResponseHspAdd ensureResponseHspAdd() => $_ensure(50);
 
   @$pb.TagNumber(862)
-  $1.ResponseHspFlush get responseHspFlush => $_getN(50);
+  $1.ResponseHspFlush get responseHspFlush => $_getN(51);
   @$pb.TagNumber(862)
   set responseHspFlush($1.ResponseHspFlush value) => $_setField(862, value);
   @$pb.TagNumber(862)
-  $core.bool hasResponseHspFlush() => $_has(50);
+  $core.bool hasResponseHspFlush() => $_has(51);
   @$pb.TagNumber(862)
   void clearResponseHspFlush() => $_clearField(862);
   @$pb.TagNumber(862)
-  $1.ResponseHspFlush ensureResponseHspFlush() => $_ensure(50);
+  $1.ResponseHspFlush ensureResponseHspFlush() => $_ensure(51);
 
   @$pb.TagNumber(863)
-  $1.ResponseHspPlay get responseHspPlay => $_getN(51);
+  $1.ResponseHspPlay get responseHspPlay => $_getN(52);
   @$pb.TagNumber(863)
   set responseHspPlay($1.ResponseHspPlay value) => $_setField(863, value);
   @$pb.TagNumber(863)
-  $core.bool hasResponseHspPlay() => $_has(51);
+  $core.bool hasResponseHspPlay() => $_has(52);
   @$pb.TagNumber(863)
   void clearResponseHspPlay() => $_clearField(863);
   @$pb.TagNumber(863)
-  $1.ResponseHspPlay ensureResponseHspPlay() => $_ensure(51);
+  $1.ResponseHspPlay ensureResponseHspPlay() => $_ensure(52);
 
   @$pb.TagNumber(864)
-  $1.ResponseHspStop get responseHspStop => $_getN(52);
+  $1.ResponseHspStop get responseHspStop => $_getN(53);
   @$pb.TagNumber(864)
   set responseHspStop($1.ResponseHspStop value) => $_setField(864, value);
   @$pb.TagNumber(864)
-  $core.bool hasResponseHspStop() => $_has(52);
+  $core.bool hasResponseHspStop() => $_has(53);
   @$pb.TagNumber(864)
   void clearResponseHspStop() => $_clearField(864);
   @$pb.TagNumber(864)
-  $1.ResponseHspStop ensureResponseHspStop() => $_ensure(52);
+  $1.ResponseHspStop ensureResponseHspStop() => $_ensure(53);
 
   @$pb.TagNumber(865)
-  $1.ResponseHspPause get responseHspPause => $_getN(53);
+  $1.ResponseHspPause get responseHspPause => $_getN(54);
   @$pb.TagNumber(865)
   set responseHspPause($1.ResponseHspPause value) => $_setField(865, value);
   @$pb.TagNumber(865)
-  $core.bool hasResponseHspPause() => $_has(53);
+  $core.bool hasResponseHspPause() => $_has(54);
   @$pb.TagNumber(865)
   void clearResponseHspPause() => $_clearField(865);
   @$pb.TagNumber(865)
-  $1.ResponseHspPause ensureResponseHspPause() => $_ensure(53);
+  $1.ResponseHspPause ensureResponseHspPause() => $_ensure(54);
 
   @$pb.TagNumber(866)
-  $1.ResponseHspResume get responseHspResume => $_getN(54);
+  $1.ResponseHspResume get responseHspResume => $_getN(55);
   @$pb.TagNumber(866)
   set responseHspResume($1.ResponseHspResume value) => $_setField(866, value);
   @$pb.TagNumber(866)
-  $core.bool hasResponseHspResume() => $_has(54);
+  $core.bool hasResponseHspResume() => $_has(55);
   @$pb.TagNumber(866)
   void clearResponseHspResume() => $_clearField(866);
   @$pb.TagNumber(866)
-  $1.ResponseHspResume ensureResponseHspResume() => $_ensure(54);
+  $1.ResponseHspResume ensureResponseHspResume() => $_ensure(55);
 
   @$pb.TagNumber(867)
-  $1.ResponseHspStateGet get responseHspStateGet => $_getN(55);
+  $1.ResponseHspStateGet get responseHspStateGet => $_getN(56);
   @$pb.TagNumber(867)
   set responseHspStateGet($1.ResponseHspStateGet value) =>
       $_setField(867, value);
   @$pb.TagNumber(867)
-  $core.bool hasResponseHspStateGet() => $_has(55);
+  $core.bool hasResponseHspStateGet() => $_has(56);
   @$pb.TagNumber(867)
   void clearResponseHspStateGet() => $_clearField(867);
   @$pb.TagNumber(867)
-  $1.ResponseHspStateGet ensureResponseHspStateGet() => $_ensure(55);
+  $1.ResponseHspStateGet ensureResponseHspStateGet() => $_ensure(56);
 
   @$pb.TagNumber(868)
-  $1.ResponseHspCurrentTimeSet get responseHspCurrentTimeSet => $_getN(56);
+  $1.ResponseHspCurrentTimeSet get responseHspCurrentTimeSet => $_getN(57);
   @$pb.TagNumber(868)
   set responseHspCurrentTimeSet($1.ResponseHspCurrentTimeSet value) =>
       $_setField(868, value);
   @$pb.TagNumber(868)
-  $core.bool hasResponseHspCurrentTimeSet() => $_has(56);
+  $core.bool hasResponseHspCurrentTimeSet() => $_has(57);
   @$pb.TagNumber(868)
   void clearResponseHspCurrentTimeSet() => $_clearField(868);
   @$pb.TagNumber(868)
   $1.ResponseHspCurrentTimeSet ensureResponseHspCurrentTimeSet() =>
-      $_ensure(56);
+      $_ensure(57);
 
   @$pb.TagNumber(869)
-  $1.ResponseHspThresholdSet get responseHspThresholdSet => $_getN(57);
+  $1.ResponseHspThresholdSet get responseHspThresholdSet => $_getN(58);
   @$pb.TagNumber(869)
   set responseHspThresholdSet($1.ResponseHspThresholdSet value) =>
       $_setField(869, value);
   @$pb.TagNumber(869)
-  $core.bool hasResponseHspThresholdSet() => $_has(57);
+  $core.bool hasResponseHspThresholdSet() => $_has(58);
   @$pb.TagNumber(869)
   void clearResponseHspThresholdSet() => $_clearField(869);
   @$pb.TagNumber(869)
-  $1.ResponseHspThresholdSet ensureResponseHspThresholdSet() => $_ensure(57);
+  $1.ResponseHspThresholdSet ensureResponseHspThresholdSet() => $_ensure(58);
 
   @$pb.TagNumber(870)
   $1.ResponseHspPauseOnStarvingSet get responseHspPauseOnStarvingSet =>
-      $_getN(58);
+      $_getN(59);
   @$pb.TagNumber(870)
   set responseHspPauseOnStarvingSet($1.ResponseHspPauseOnStarvingSet value) =>
       $_setField(870, value);
   @$pb.TagNumber(870)
-  $core.bool hasResponseHspPauseOnStarvingSet() => $_has(58);
+  $core.bool hasResponseHspPauseOnStarvingSet() => $_has(59);
   @$pb.TagNumber(870)
   void clearResponseHspPauseOnStarvingSet() => $_clearField(870);
   @$pb.TagNumber(870)
   $1.ResponseHspPauseOnStarvingSet ensureResponseHspPauseOnStarvingSet() =>
-      $_ensure(58);
+      $_ensure(59);
 
   @$pb.TagNumber(871)
-  $1.ResponseHspPlaybackRateSet get responseHspPlaybackRateSet => $_getN(59);
+  $1.ResponseHspPlaybackRateSet get responseHspPlaybackRateSet => $_getN(60);
   @$pb.TagNumber(871)
   set responseHspPlaybackRateSet($1.ResponseHspPlaybackRateSet value) =>
       $_setField(871, value);
   @$pb.TagNumber(871)
-  $core.bool hasResponseHspPlaybackRateSet() => $_has(59);
+  $core.bool hasResponseHspPlaybackRateSet() => $_has(60);
   @$pb.TagNumber(871)
   void clearResponseHspPlaybackRateSet() => $_clearField(871);
   @$pb.TagNumber(871)
   $1.ResponseHspPlaybackRateSet ensureResponseHspPlaybackRateSet() =>
-      $_ensure(59);
+      $_ensure(60);
 
   @$pb.TagNumber(872)
-  $1.ResponseHspLoopSet get responseHspLoopSet => $_getN(60);
+  $1.ResponseHspLoopSet get responseHspLoopSet => $_getN(61);
   @$pb.TagNumber(872)
   set responseHspLoopSet($1.ResponseHspLoopSet value) => $_setField(872, value);
   @$pb.TagNumber(872)
-  $core.bool hasResponseHspLoopSet() => $_has(60);
+  $core.bool hasResponseHspLoopSet() => $_has(61);
   @$pb.TagNumber(872)
   void clearResponseHspLoopSet() => $_clearField(872);
   @$pb.TagNumber(872)
-  $1.ResponseHspLoopSet ensureResponseHspLoopSet() => $_ensure(60);
+  $1.ResponseHspLoopSet ensureResponseHspLoopSet() => $_ensure(61);
 
   @$pb.TagNumber(873)
-  $1.ResponseHspJitterFilterSet get responseHspJitterFilterSet => $_getN(61);
+  $1.ResponseHspJitterFilterSet get responseHspJitterFilterSet => $_getN(62);
   @$pb.TagNumber(873)
   set responseHspJitterFilterSet($1.ResponseHspJitterFilterSet value) =>
       $_setField(873, value);
   @$pb.TagNumber(873)
-  $core.bool hasResponseHspJitterFilterSet() => $_has(61);
+  $core.bool hasResponseHspJitterFilterSet() => $_has(62);
   @$pb.TagNumber(873)
   void clearResponseHspJitterFilterSet() => $_clearField(873);
   @$pb.TagNumber(873)
   $1.ResponseHspJitterFilterSet ensureResponseHspJitterFilterSet() =>
-      $_ensure(61);
+      $_ensure(62);
 
   @$pb.TagNumber(874)
-  $1.ResponseHspScriptSpeedSet get responseHspScriptSpeedSet => $_getN(62);
+  $1.ResponseHspScriptSpeedSet get responseHspScriptSpeedSet => $_getN(63);
   @$pb.TagNumber(874)
   set responseHspScriptSpeedSet($1.ResponseHspScriptSpeedSet value) =>
       $_setField(874, value);
   @$pb.TagNumber(874)
-  $core.bool hasResponseHspScriptSpeedSet() => $_has(62);
+  $core.bool hasResponseHspScriptSpeedSet() => $_has(63);
   @$pb.TagNumber(874)
   void clearResponseHspScriptSpeedSet() => $_clearField(874);
   @$pb.TagNumber(874)
   $1.ResponseHspScriptSpeedSet ensureResponseHspScriptSpeedSet() =>
-      $_ensure(62);
+      $_ensure(63);
 
   /// HVP - 900 (Vibration)
   @$pb.TagNumber(900)
-  $1.ResponseHvpSet get responseHvpSet => $_getN(63);
+  $1.ResponseHvpSet get responseHvpSet => $_getN(64);
   @$pb.TagNumber(900)
   set responseHvpSet($1.ResponseHvpSet value) => $_setField(900, value);
   @$pb.TagNumber(900)
-  $core.bool hasResponseHvpSet() => $_has(63);
+  $core.bool hasResponseHvpSet() => $_has(64);
   @$pb.TagNumber(900)
   void clearResponseHvpSet() => $_clearField(900);
   @$pb.TagNumber(900)
-  $1.ResponseHvpSet ensureResponseHvpSet() => $_ensure(63);
+  $1.ResponseHvpSet ensureResponseHvpSet() => $_ensure(64);
 
   @$pb.TagNumber(901)
-  $1.ResponseHvpStop get responseHvpStop => $_getN(64);
+  $1.ResponseHvpStop get responseHvpStop => $_getN(65);
   @$pb.TagNumber(901)
   set responseHvpStop($1.ResponseHvpStop value) => $_setField(901, value);
   @$pb.TagNumber(901)
-  $core.bool hasResponseHvpStop() => $_has(64);
+  $core.bool hasResponseHvpStop() => $_has(65);
   @$pb.TagNumber(901)
   void clearResponseHvpStop() => $_clearField(901);
   @$pb.TagNumber(901)
-  $1.ResponseHvpStop ensureResponseHvpStop() => $_ensure(64);
+  $1.ResponseHvpStop ensureResponseHvpStop() => $_ensure(65);
 
   @$pb.TagNumber(902)
-  $1.ResponseHvpStart get responseHvpStart => $_getN(65);
+  $1.ResponseHvpStart get responseHvpStart => $_getN(66);
   @$pb.TagNumber(902)
   set responseHvpStart($1.ResponseHvpStart value) => $_setField(902, value);
   @$pb.TagNumber(902)
-  $core.bool hasResponseHvpStart() => $_has(65);
+  $core.bool hasResponseHvpStart() => $_has(66);
   @$pb.TagNumber(902)
   void clearResponseHvpStart() => $_clearField(902);
   @$pb.TagNumber(902)
-  $1.ResponseHvpStart ensureResponseHvpStart() => $_ensure(65);
+  $1.ResponseHvpStart ensureResponseHvpStart() => $_ensure(66);
 
   @$pb.TagNumber(903)
-  $1.ResponseHvpStateGet get responseHvpStateGet => $_getN(66);
+  $1.ResponseHvpStateGet get responseHvpStateGet => $_getN(67);
   @$pb.TagNumber(903)
   set responseHvpStateGet($1.ResponseHvpStateGet value) =>
       $_setField(903, value);
   @$pb.TagNumber(903)
-  $core.bool hasResponseHvpStateGet() => $_has(66);
+  $core.bool hasResponseHvpStateGet() => $_has(67);
   @$pb.TagNumber(903)
   void clearResponseHvpStateGet() => $_clearField(903);
   @$pb.TagNumber(903)
-  $1.ResponseHvpStateGet ensureResponseHvpStateGet() => $_ensure(66);
+  $1.ResponseHvpStateGet ensureResponseHvpStateGet() => $_ensure(67);
 
   /// HRPP - 920-960
   @$pb.TagNumber(920)
-  $1.ResponseHrppStart get responseHrppStart => $_getN(67);
+  $1.ResponseHrppStart get responseHrppStart => $_getN(68);
   @$pb.TagNumber(920)
   set responseHrppStart($1.ResponseHrppStart value) => $_setField(920, value);
   @$pb.TagNumber(920)
-  $core.bool hasResponseHrppStart() => $_has(67);
+  $core.bool hasResponseHrppStart() => $_has(68);
   @$pb.TagNumber(920)
   void clearResponseHrppStart() => $_clearField(920);
   @$pb.TagNumber(920)
-  $1.ResponseHrppStart ensureResponseHrppStart() => $_ensure(67);
+  $1.ResponseHrppStart ensureResponseHrppStart() => $_ensure(68);
 
   @$pb.TagNumber(921)
-  $1.ResponseHrppStop get responseHrppStop => $_getN(68);
+  $1.ResponseHrppStop get responseHrppStop => $_getN(69);
   @$pb.TagNumber(921)
   set responseHrppStop($1.ResponseHrppStop value) => $_setField(921, value);
   @$pb.TagNumber(921)
-  $core.bool hasResponseHrppStop() => $_has(68);
+  $core.bool hasResponseHrppStop() => $_has(69);
   @$pb.TagNumber(921)
   void clearResponseHrppStop() => $_clearField(921);
   @$pb.TagNumber(921)
-  $1.ResponseHrppStop ensureResponseHrppStop() => $_ensure(68);
+  $1.ResponseHrppStop ensureResponseHrppStop() => $_ensure(69);
 
   @$pb.TagNumber(922)
-  $1.ResponseHrppAmplitudeSet get responseHrppAmplitudeSet => $_getN(69);
+  $1.ResponseHrppAmplitudeSet get responseHrppAmplitudeSet => $_getN(70);
   @$pb.TagNumber(922)
   set responseHrppAmplitudeSet($1.ResponseHrppAmplitudeSet value) =>
       $_setField(922, value);
   @$pb.TagNumber(922)
-  $core.bool hasResponseHrppAmplitudeSet() => $_has(69);
+  $core.bool hasResponseHrppAmplitudeSet() => $_has(70);
   @$pb.TagNumber(922)
   void clearResponseHrppAmplitudeSet() => $_clearField(922);
   @$pb.TagNumber(922)
-  $1.ResponseHrppAmplitudeSet ensureResponseHrppAmplitudeSet() => $_ensure(69);
+  $1.ResponseHrppAmplitudeSet ensureResponseHrppAmplitudeSet() => $_ensure(70);
 
   /// ResponseHrppPlaybackSpeedSet response_hrpp_playback_speed_set = 923; //DEPRECATED in FW4.2 use ResponseHrppPlaybackRateSet instead
   @$pb.TagNumber(924)
-  $1.ResponseHrppPatternSet get responseHrppPatternSet => $_getN(70);
+  $1.ResponseHrppPatternSet get responseHrppPatternSet => $_getN(71);
   @$pb.TagNumber(924)
   set responseHrppPatternSet($1.ResponseHrppPatternSet value) =>
       $_setField(924, value);
   @$pb.TagNumber(924)
-  $core.bool hasResponseHrppPatternSet() => $_has(70);
+  $core.bool hasResponseHrppPatternSet() => $_has(71);
   @$pb.TagNumber(924)
   void clearResponseHrppPatternSet() => $_clearField(924);
   @$pb.TagNumber(924)
-  $1.ResponseHrppPatternSet ensureResponseHrppPatternSet() => $_ensure(70);
+  $1.ResponseHrppPatternSet ensureResponseHrppPatternSet() => $_ensure(71);
 
   @$pb.TagNumber(925)
-  $1.ResponseHrppStateGet get responseHrppStateGet => $_getN(71);
+  $1.ResponseHrppStateGet get responseHrppStateGet => $_getN(72);
   @$pb.TagNumber(925)
   set responseHrppStateGet($1.ResponseHrppStateGet value) =>
       $_setField(925, value);
   @$pb.TagNumber(925)
-  $core.bool hasResponseHrppStateGet() => $_has(71);
+  $core.bool hasResponseHrppStateGet() => $_has(72);
   @$pb.TagNumber(925)
   void clearResponseHrppStateGet() => $_clearField(925);
   @$pb.TagNumber(925)
-  $1.ResponseHrppStateGet ensureResponseHrppStateGet() => $_ensure(71);
+  $1.ResponseHrppStateGet ensureResponseHrppStateGet() => $_ensure(72);
 
   @$pb.TagNumber(926)
-  $1.ResponseHrppPatternsGet get responseHrppPatternsGet => $_getN(72);
+  $1.ResponseHrppPatternsGet get responseHrppPatternsGet => $_getN(73);
   @$pb.TagNumber(926)
   set responseHrppPatternsGet($1.ResponseHrppPatternsGet value) =>
       $_setField(926, value);
   @$pb.TagNumber(926)
-  $core.bool hasResponseHrppPatternsGet() => $_has(72);
+  $core.bool hasResponseHrppPatternsGet() => $_has(73);
   @$pb.TagNumber(926)
   void clearResponseHrppPatternsGet() => $_clearField(926);
   @$pb.TagNumber(926)
-  $1.ResponseHrppPatternsGet ensureResponseHrppPatternsGet() => $_ensure(72);
+  $1.ResponseHrppPatternsGet ensureResponseHrppPatternsGet() => $_ensure(73);
 
   @$pb.TagNumber(927)
-  $1.ResponseHrppPlaybackRateSet get responseHrppPlaybackRateSet => $_getN(73);
+  $1.ResponseHrppPlaybackRateSet get responseHrppPlaybackRateSet => $_getN(74);
   @$pb.TagNumber(927)
   set responseHrppPlaybackRateSet($1.ResponseHrppPlaybackRateSet value) =>
       $_setField(927, value);
   @$pb.TagNumber(927)
-  $core.bool hasResponseHrppPlaybackRateSet() => $_has(73);
+  $core.bool hasResponseHrppPlaybackRateSet() => $_has(74);
   @$pb.TagNumber(927)
   void clearResponseHrppPlaybackRateSet() => $_clearField(927);
   @$pb.TagNumber(927)
   $1.ResponseHrppPlaybackRateSet ensureResponseHrppPlaybackRateSet() =>
-      $_ensure(73);
+      $_ensure(74);
 
   @$pb.TagNumber(928)
-  $1.ResponseHrppPause get responseHrppPause => $_getN(74);
+  $1.ResponseHrppPause get responseHrppPause => $_getN(75);
   @$pb.TagNumber(928)
   set responseHrppPause($1.ResponseHrppPause value) => $_setField(928, value);
   @$pb.TagNumber(928)
-  $core.bool hasResponseHrppPause() => $_has(74);
+  $core.bool hasResponseHrppPause() => $_has(75);
   @$pb.TagNumber(928)
   void clearResponseHrppPause() => $_clearField(928);
   @$pb.TagNumber(928)
-  $1.ResponseHrppPause ensureResponseHrppPause() => $_ensure(74);
+  $1.ResponseHrppPause ensureResponseHrppPause() => $_ensure(75);
 
   @$pb.TagNumber(2015)
   $1.ResponseSettingsRegulatorGet get responseSettingsRegulatorGet =>
-      $_getN(75);
+      $_getN(76);
   @$pb.TagNumber(2015)
   set responseSettingsRegulatorGet($1.ResponseSettingsRegulatorGet value) =>
       $_setField(2015, value);
   @$pb.TagNumber(2015)
-  $core.bool hasResponseSettingsRegulatorGet() => $_has(75);
+  $core.bool hasResponseSettingsRegulatorGet() => $_has(76);
   @$pb.TagNumber(2015)
   void clearResponseSettingsRegulatorGet() => $_clearField(2015);
   @$pb.TagNumber(2015)
   $1.ResponseSettingsRegulatorGet ensureResponseSettingsRegulatorGet() =>
-      $_ensure(75);
+      $_ensure(76);
 
   @$pb.TagNumber(2017)
-  $1.ResponseSettingsHallGet get responseSettingsHallGet => $_getN(76);
+  $1.ResponseSettingsHallGet get responseSettingsHallGet => $_getN(77);
   @$pb.TagNumber(2017)
   set responseSettingsHallGet($1.ResponseSettingsHallGet value) =>
       $_setField(2017, value);
   @$pb.TagNumber(2017)
-  $core.bool hasResponseSettingsHallGet() => $_has(76);
+  $core.bool hasResponseSettingsHallGet() => $_has(77);
   @$pb.TagNumber(2017)
   void clearResponseSettingsHallGet() => $_clearField(2017);
   @$pb.TagNumber(2017)
-  $1.ResponseSettingsHallGet ensureResponseSettingsHallGet() => $_ensure(76);
+  $1.ResponseSettingsHallGet ensureResponseSettingsHallGet() => $_ensure(77);
 
   @$pb.TagNumber(2019)
-  $1.ResponseSlideProfileGet get responseSlideProfileGet => $_getN(77);
+  $1.ResponseSlideProfileGet get responseSlideProfileGet => $_getN(78);
   @$pb.TagNumber(2019)
   set responseSlideProfileGet($1.ResponseSlideProfileGet value) =>
       $_setField(2019, value);
   @$pb.TagNumber(2019)
-  $core.bool hasResponseSlideProfileGet() => $_has(77);
+  $core.bool hasResponseSlideProfileGet() => $_has(78);
   @$pb.TagNumber(2019)
   void clearResponseSlideProfileGet() => $_clearField(2019);
   @$pb.TagNumber(2019)
-  $1.ResponseSlideProfileGet ensureResponseSlideProfileGet() => $_ensure(77);
+  $1.ResponseSlideProfileGet ensureResponseSlideProfileGet() => $_ensure(78);
 }
 
 class Error extends $pb.GeneratedMessage {

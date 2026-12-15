@@ -1,4 +1,4 @@
-// Auto-generated on 2026-10-10 12:08:16
+// Auto-generated on 2026-11-11 09:17:34
 syntax = "proto3";
 package hdy_rpc;
 //NB! The codes are not in order, but in groups
@@ -176,7 +176,7 @@ message HvpState{
     bool enabled = 1; //If the vibration is started/active
     float amplitude = 2; //0-1 (0-100%) For LRA, ERM and Sliders with vibration adapter (percent of valid output range)
     uint32 frequency = 3; //0-10000 (Hz) For LRA only
-    float position = 4; // (mm) Where on the slider should the vibration be. For slider with vibration adapter only.
+    float position = 4; //0-1 (0-100%) Where on the slider the vibration sits: 0 = lowest, 1 = highest (25 mm from each end). For Sliders with vibration adapter only, LRA/ERM report 0. NB was documented as mm; firmware has always read 0-1
 }
 message Point{
     uint32 t = 1;
@@ -227,7 +227,9 @@ enum ButtonEvent{
 }
 ///////////////////////// WIFI and connectivity constants /////////////////////////
 /*
-    Excact copy of ESP_IDF wifi_auth_mode_t 
+    Exact copy of ESP-IDF 6.0 wifi_auth_mode_t (the firmware sends the IDF value as is).
+    NB! Before FW4.4 the proto stopped at AUTH_MAX = 10, but IDF 5+ already sent 10 = WPA3-Enterprise 192-bit;
+    AUTH_MAX is 17 now and never sent (it is IDF's end marker).
 */
 enum AuthModes{
     AUTH_OPEN = 0;
@@ -235,12 +237,19 @@ enum AuthModes{
     AUTH_WPA_PSK = 2;
     AUTH_WPA2_PSK = 3;
     AUTH_WPA_WPA2_PSK = 4;
-    AUTH_WPA2_ENTERPRISE = 5;
+    AUTH_WPA2_ENTERPRISE = 5; //IDF 6: WIFI_AUTH_ENTERPRISE (WPA2_ENTERPRISE is its alias)
     AUTH_WPA3_PSK = 6;
     AUTH_WPA2_WPA3_PSK = 7;
     AUTH_WAPI_PSK = 8;
     AUTH_OWE = 9;
-    AUTH_MAX = 10;
+    AUTH_WPA3_ENT_192 = 10; //WPA3-Enterprise 192-bit (Suite B) - Added to the proto in FW4.4
+    AUTH_DUMMY_1 = 11; //IDF placeholder (was WPA3_EXT_PSK) - never sent - Added to the proto in FW4.4
+    AUTH_DUMMY_2 = 12; //IDF placeholder (was WPA3_EXT_PSK_MIXED_MODE) - never sent - Added to the proto in FW4.4
+    AUTH_DPP = 13; //Device Provisioning Protocol - Added to the proto in FW4.4
+    AUTH_WPA3_ENTERPRISE = 14; //WPA3-Enterprise only - Added to the proto in FW4.4
+    AUTH_WPA2_WPA3_ENTERPRISE = 15; //WPA3-Enterprise transition mode - Added to the proto in FW4.4
+    AUTH_WPA_ENTERPRISE = 16; //WPA-Enterprise - Added to the proto in FW4.4
+    AUTH_MAX = 17; //end marker, never sent (was 10 before FW4.4)
 }
 //Matches hdyWifiConnectionStatus_t (does not matches the legacy protobuf enum from espresif)
 enum WifiState{
@@ -252,17 +261,18 @@ enum WifiState{
     WIFI_STATE_DISCONNECTING = 5;
 }
 /*
-    Excact copy of ESP_IDF wifi_err_reason_t (except for the first one)
+    Exact copy of ESP-IDF 6.0 wifi_err_reason_t (except for the first one). The firmware sends the IDF value as is.
+    Renamed in FW4.4 to the IDF 6 names (same values): 4 was ASSOC_EXPIRE, 6 NOT_AUTHED, 7 NOT_ASSOCED.
 */
 enum WifiFailedReason{
     WIFI_REASON_DO_NOT_USE                          = 0; //legacy compatibility - DO NOT USE
     WIFI_REASON_UNSPECIFIED                        = 1;
     WIFI_REASON_AUTH_EXPIRE                        = 2;
     WIFI_REASON_AUTH_LEAVE                         = 3;
-    WIFI_REASON_ASSOC_EXPIRE                       = 4;
+    WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY         = 4;
     WIFI_REASON_ASSOC_TOOMANY                      = 5;
-    WIFI_REASON_NOT_AUTHED                         = 6;
-    WIFI_REASON_NOT_ASSOCED                        = 7;
+    WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA      = 6;
+    WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA     = 7;
     WIFI_REASON_ASSOC_LEAVE                        = 8;
     WIFI_REASON_ASSOC_NOT_AUTHED                   = 9;
     WIFI_REASON_DISASSOC_PWRCAP_BAD                = 10;
@@ -313,6 +323,9 @@ enum WifiFailedReason{
     WIFI_REASON_ROAMING                            = 207;
     WIFI_REASON_ASSOC_COMEBACK_TIME_TOO_LONG       = 208;
     WIFI_REASON_SA_QUERY_TIMEOUT                   = 209;
+    WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY  = 210; //network found, but its security is not one the device supports - Added to the proto in FW4.4
+    WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD  = 211; //network found, but weaker than the required security (a password forces WPA2 or better) - Added to the proto in FW4.4
+    WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD      = 212; //network found, but the signal is below the threshold - Added to the proto in FW4.4
 }
 /*
     Can be extended with more info from wifi_ap_record_t if need:
@@ -504,7 +517,7 @@ enum SlideProfile{
     SLIDE_PROFILE_SPORT = 2;
     SLIDE_PROFILE_ACCURACY = 3; //DEPRECATED since FW4.4 (2026-09-03): merged into SPORT. Set with it applies SPORT (never returned by Get)
     SLIDE_PROFILE_CUSTOM = 4; //DEPRECATED since FW4.4 - never returned or accepted; SlideProfileGet reports the SELECTED profile plus a `modified` flag instead
-    SLIDE_PROFILE_FLUID = 5; //FW3-like organic motion: soft slow loop and coasting turns (the output slew that ramped it was removed 2026-09-15)
+    SLIDE_PROFILE_FLUID = 5; //FW 3.2.3's motion, measured (since FW4.4): integral-only speed loop relearned every stroke, no overspeed brake, no coast into turns, instant launch at FW3's power, reverse brake only above 200 mm/s
     //User banks (FW4.4): store the live tuning with SlideProfileStore (854);
     //selecting a slot loads its saved values (an EMPTY slot behaves as
     //BALANCED). The curated profiles above are locked - slots are where user
