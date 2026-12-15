@@ -13,6 +13,7 @@ import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/player/bluetooth_connector.dart';
+import 'package:syncopathy/player/handy_firmware.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
 import 'package:syncopathy/player/hsp_clock_sync.dart';
 import 'package:syncopathy/player/handy_telemetry.dart';
@@ -147,6 +148,11 @@ class ProtobufWorker {
   }
 }
 
+class HandyReplyTimeout extends TimeoutException {
+  HandyReplyTimeout(Request_Params method, Duration timeout)
+    : super('No Handy reply to ${method.name}', timeout);
+}
+
 class HandyBle with EffectDispose implements IHspCommands {
   final BtDevice _device;
   final _pending = <int, Completer<Response?>>{};
@@ -217,6 +223,21 @@ class HandyBle with EffectDispose implements IHspCommands {
     if (_disposed) return;
     await _worker.spawn();
     if (_disposed) return;
+    final reply = await _sendRequestFuture(
+      Request(requestPublicInfoGet: RequestPublicInfoGet()),
+    );
+    if (_disposed) return;
+    if (reply?.error.code == HandyErrorCodes.ERROR_UNKNOWN_REQUEST_TYPE.value) {
+      // Firmware 4.3 does not implement the public version query.
+      throw const HandyFirmwareException.unsupported();
+    }
+    if (reply == null ||
+        reply.hasError() ||
+        !reply.hasResponsePublicInfoGet()) {
+      throw const HandyFirmwareException.unverified();
+    }
+    final info = reply.responsePublicInfoGet;
+    requireHandyFirmware(info.fwVersion);
     final range = await sliderStrokeGet();
     if (_disposed) return;
     if (range != null) {
@@ -284,7 +305,7 @@ class HandyBle with EffectDispose implements IHspCommands {
       final clockOffset = serverTime() - offset!.time;
       await setClockOffset(clockOffset, rtd: averageRtd);
     }
-    if (!_disposed && caps != null) telemetry.start(caps);
+    if (!_disposed) telemetry.start(caps, info);
   }
 
   static Future<HandyBle?> startScanning(
@@ -335,6 +356,9 @@ class HandyBle with EffectDispose implements IHspCommands {
   }
 
   void _notificationHandler(RpcMessage message) {
+    if (traceHandyBle) {
+      Logger.debug('BLE ${message.notification.whichNotification().name}');
+    }
     switch (message.notification.whichNotification()) {
       // HSP NOTIFICATIONS
       case Notification_Notification.notificationHspThresholdReached:
@@ -371,9 +395,6 @@ class HandyBle with EffectDispose implements IHspCommands {
 
       // UNHANDLED NOTIFICATION
       default:
-        if (traceHandyBle) {
-          Logger.debug('BLE ${message.notification.whichNotification().name}');
-        }
         break;
     }
   }
@@ -390,7 +411,16 @@ class HandyBle with EffectDispose implements IHspCommands {
     final timer = traceHandyBle ? (Stopwatch()..start()) : null;
     try {
       _worker.sendToSerialize(message);
-      final reply = await completer.future.timeout(const Duration(seconds: 5));
+      const deadline = Duration(seconds: 5);
+      final reply = await completer.future.timeout(
+        deadline,
+        onTimeout: () {
+          if (traceHandyBle) {
+            Logger.debug('BLE ${request.whichParams().name} timeout');
+          }
+          throw HandyReplyTimeout(request.whichParams(), deadline);
+        },
+      );
       if (timer != null) {
         final result = reply == null
             ? 'closed'
@@ -402,11 +432,6 @@ class HandyBle with EffectDispose implements IHspCommands {
         );
       }
       return reply;
-    } on TimeoutException {
-      if (traceHandyBle) {
-        Logger.debug('BLE ${request.whichParams().name} timeout');
-      }
-      rethrow;
     } finally {
       _pending.remove(request.id);
     }
@@ -423,7 +448,13 @@ class HandyBle with EffectDispose implements IHspCommands {
     _worker.sendToSerialize(message);
   }
 
-  Future<void> dispose() => _disposal ??= _dispose();
+  Future<void> dispose() {
+    // A failed write can initiate cleanup before Windows reports a drop.
+    // Publish the shared future before notifying observers that may dispose too.
+    final closing = _disposal ??= _dispose();
+    _connected.value = false;
+    return closing;
+  }
 
   Future<void> _dispose() async {
     _disposed = true;
@@ -452,7 +483,9 @@ class HandyBle with EffectDispose implements IHspCommands {
     try {
       await Future.delayed(const Duration(milliseconds: 300));
       await _device.device.disconnect();
-      if (traceHandyBle) Logger.debug('BLE disconnected');
+      // On Windows the plugin releases WinRT resources in the background.
+      // This only confirms local teardown, not the physical link status.
+      if (traceHandyBle) Logger.debug('BLE disconnect returned');
     } catch (e) {
       debugPrint("Error during BLE dispose: $e");
     }
@@ -489,6 +522,33 @@ class HandyBle with EffectDispose implements IHspCommands {
     return null;
   }
 
+  /// Samples physical position and speed independently of the HSP script clock.
+  Future<ResponseSliderStateGet?> sliderStateGet() async {
+    final response = await _sendRequestFuture(
+      Request(requestSliderStateGet: RequestSliderStateGet()),
+    );
+    if (response == null ||
+        response.hasError() ||
+        !response.hasResponseSliderStateGet()) {
+      return null;
+    }
+    return response.responseSliderStateGet;
+  }
+
+  /// Samples one regulator tick. Check valid and timeUs before comparing
+  /// position with the script, since an idle motor can repeat an old tick.
+  Future<ResponseSlideSnapshotGet?> slideSnapshotGet() async {
+    final response = await _sendRequestFuture(
+      Request(requestSlideSnapshotGet: RequestSlideSnapshotGet()),
+    );
+    if (response == null ||
+        response.hasError() ||
+        !response.hasResponseSlideSnapshotGet()) {
+      return null;
+    }
+    return response.responseSlideSnapshotGet;
+  }
+
   Future<HspState?> hspStateGet() async {
     final request = RequestHspStateGet();
     final response = await _sendRequestFuture(
@@ -499,6 +559,36 @@ class HandyBle with EffectDispose implements IHspCommands {
       return hspState;
     }
     return null;
+  }
+
+  /// Session-only setting for controlled playback comparisons. Every HSP
+  /// setup resets it. Verify the device echo before starting the script.
+  Future<bool> hspScriptSpeedSet(bool enabled) async {
+    final stream = _hspState.value;
+    if (stream == null || stream.playState != HspPlayState.HSP_STATE_STOPPED) {
+      return false;
+    }
+    final reply = await _sendRequestFuture(
+      Request(
+        requestHspScriptSpeedSet: RequestHspScriptSpeedSet(
+          scriptSpeed: enabled,
+        ),
+      ),
+    );
+    if (reply == null ||
+        reply.hasError() ||
+        !reply.responseHspScriptSpeedSet.hasState() ||
+        !identical(stream, _hspState.value)) {
+      return false;
+    }
+    final state = reply.responseHspScriptSpeedSet.state;
+    if (state.streamId != stream.streamId ||
+        state.playState != HspPlayState.HSP_STATE_STOPPED ||
+        state.scriptSpeed != enabled) {
+      return false;
+    }
+    _hspState.value = state;
+    return true;
   }
 
   @override
@@ -512,6 +602,13 @@ class HandyBle with EffectDispose implements IHspCommands {
   }
 
   void _resultHandler(Response response) {
+    if (traceHandyBle && response.id == noCompletionId) {
+      Logger.debug(
+        response.hasError()
+            ? 'BLE command error ${response.error.code}'
+            : 'BLE ${response.whichResult().name}',
+      );
+    }
     switch (response.whichResult()) {
       case Response_Result.responseHspStateGet:
         _hspState.value = response.responseHspStateGet.state;
@@ -607,6 +704,9 @@ class HandyBle with EffectDispose implements IHspCommands {
 
   @override
   void hspCurrentTimeSet({required int currentTime, required double filter}) {
+    if (traceHandyBle) {
+      Logger.debug('BLE sync target $currentTime ms filter $filter');
+    }
     final request = RequestHspCurrentTimeSet(
       currentTime: currentTime,
       serverTime: Int64(serverTime()),

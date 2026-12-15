@@ -15,6 +15,20 @@ rpc.Response battery(int level) => rpc.Response(
 );
 
 void main() {
+  test('4.4 capability flags alone do not imply a sensor reading', () {
+    final caps = ResponseCapabilitiesGet(
+      battery: true,
+      batteryTemperatureMeasure: true,
+      usbVoltageMeasure: true,
+    );
+    final state = BatteryState(level: 55, batteryVoltage: 15);
+    final status = powerStatus(caps, state)!;
+    expect(status.details, 'Battery 55%\nBattery voltage 15.00 V');
+    // Explicit zero temperature is distinct from an absent field.
+    state.batteryTemperature = 0;
+    expect(powerStatus(caps, state)!.details, contains('0.0 °C'));
+  });
+
   test('a truncated BLE frame does not kill the decoder', () async {
     final worker = ProtobufWorker();
     addTearDown(worker.dispose);
@@ -78,33 +92,13 @@ void main() {
   );
 
   test(
-    'unknown public-info RPC leaves power polling usable and skips later probes',
+    'verified public info remains visible without optional capabilities',
     () {
-      fakeAsync((clock) {
-        final calls = <rpc.Request_Params>[];
-        final telemetry = HandyTelemetry((req) async {
-          calls.add(req.whichParams());
-          if (req.hasRequestBatteryGet()) return battery(58);
-          return rpc.Response(
-            error: rpc.Error(
-              code: HandyErrorCodes.ERROR_UNKNOWN_REQUEST_TYPE.value,
-            ),
-          );
-        });
-        telemetry.start(ResponseCapabilitiesGet(battery: true, slider: 1));
-        clock.elapse(const Duration(seconds: 7));
-        expect(telemetry.power.value?.level, 58);
-        expect(telemetry.details.value, isEmpty);
-        expect(calls, [
-          rpc.Request_Params.requestBatteryGet,
-          rpc.Request_Params.requestPublicInfoGet,
-          rpc.Request_Params.requestBatteryGet,
-          rpc.Request_Params.requestBatteryGet,
-        ]);
-        telemetry.dispose();
-        clock.elapse(const Duration(seconds: 30));
-        expect(calls, hasLength(4));
-      });
+      final telemetry = HandyTelemetry((_) => fail('No further RPC expected'));
+      telemetry.start(null, ResponsePublicInfoGet(fwVersion: '4.4.0'));
+      expect(telemetry.details.value, 'Firmware 4.4.0');
+      expect(telemetry.power.value, isNull);
+      telemetry.dispose();
     },
   );
   test(
@@ -118,7 +112,10 @@ void main() {
           reads.add(result);
           return result.future;
         });
-        telemetry.start(ResponseCapabilitiesGet(battery: true));
+        telemetry.start(
+          ResponseCapabilitiesGet(battery: true),
+          ResponsePublicInfoGet(fwVersion: '4.4.0'),
+        );
         clock.elapse(const Duration(seconds: 7));
         expect(reads, hasLength(1));
         reads.single.completeError(TimeoutException('dropped'));
@@ -153,13 +150,6 @@ void main() {
         fakeAsync((clock) {
           final telemetry = HandyTelemetry((req) async {
             final reply = switch (req.whichParams()) {
-              rpc.Request_Params.requestPublicInfoGet => rpc.Response(
-                responsePublicInfoGet: ResponsePublicInfoGet(
-                  fwVersion: '4.4.0',
-                  hwModelNumber: 2,
-                  hwModelVariantNumber: 1,
-                ),
-              ),
               rpc.Request_Params.requestSlideProfileGet => rpc.Response(
                 responseSlideProfileGet: ResponseSlideProfileGet(
                   profile: SlideProfile.SLIDE_PROFILE_FLUID,
@@ -175,7 +165,14 @@ void main() {
             };
             return rpc.Response.fromBuffer(reply.writeToBuffer());
           });
-          telemetry.start(ResponseCapabilitiesGet(slider: 1));
+          telemetry.start(
+            ResponseCapabilitiesGet(slider: 1),
+            ResponsePublicInfoGet(
+              fwVersion: '4.4.0',
+              hwModelNumber: 2,
+              hwModelVariantNumber: 1,
+            ),
+          );
           clock.flushMicrotasks();
           expect(telemetry.details.value, contains('Firmware 4.4.0'));
           expect(telemetry.details.value, contains('fluid (modified)'));

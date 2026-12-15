@@ -76,7 +76,7 @@ class _Rig {
       nowMs += 10;
       async.elapse(const Duration(milliseconds: 10));
       if (!session.paused.value && nowMs % 30 == 0) {
-        session.rawPosition.value += 0.03;
+        session.rawPosition.value += 0.03 * session.playbackSpeed.value;
       }
       device.advanceTo(nowMs);
     }
@@ -125,6 +125,74 @@ String? _unhealthy(_Rig rig, List<FunscriptAction> expected, int positionMs) {
 void main() {
   final scriptA = _actions(step: 500, lo: 0, hi: 100);
   final scriptB = _actions(step: 400, lo: 20, hi: 80);
+
+  test('dispose cancels pending loop, buffer and clock writes', () {
+    fakeAsync((async) {
+      final rig = _Rig(11);
+      rig.session.rawPosition.value = 3;
+      rig.open('a', scriptA);
+      rig.run(async, 1000);
+      rig.session.paused.value = false;
+      rig.run(async, 2400);
+      expect(rig.device.playState, HspStateAdapterPlayState.hspStatePlaying);
+      rig.session.loopFile.value = true;
+      rig.backend.dispose();
+      final before = rig.device.log.length;
+      async.elapse(const Duration(seconds: 12));
+      expect(rig.device.log.skip(before), isEmpty);
+    });
+  });
+
+  test('a lost link cancels scheduled writes before backend disposal', () {
+    fakeAsync((async) {
+      final rig = _Rig(11);
+      rig.session.rawPosition.value = 3;
+      rig.open('a', scriptA);
+      rig.run(async, 1000);
+      rig.session.paused.value = false;
+      rig.run(async, 2400);
+      rig.session.loopFile.value = true;
+      rig.backend.connected.value = false;
+      final before = rig.device.log.length;
+      rig.session.loopFile.value = false;
+      rig.session.seeking.value = true;
+      rig.session.seeking.value = false;
+      async.elapse(const Duration(seconds: 12));
+      expect(rig.device.log.skip(before), isEmpty);
+      rig.backend.dispose();
+    });
+  });
+
+  test('pause, seek and resume at a new rate stay in the buffered script', () {
+    fakeAsync((async) {
+      final rig = _Rig(7);
+      rig.session.rawPosition.value = 3;
+      rig.open('a', scriptA);
+      rig.run(async, 1000);
+      rig.session.paused.value = false;
+      rig.run(async, 3400);
+      rig.session.paused.value = true;
+      rig.run(async, 1200);
+      expect(rig.device.playState, HspStateAdapterPlayState.hspStatePaused);
+      rig.session.seeking.value = true;
+      rig.session.rawPosition.value = 9;
+      rig.session.seeking.value = false;
+      rig.session.playbackSpeed.value = 0.75;
+      rig.session.paused.value = false;
+      rig.run(async, 3500);
+      final state = rig.device.snapshot();
+      expect(state.playState, HspStateAdapterPlayState.hspStatePlaying);
+      expect(state.playbackRate, 0.75);
+      expect(state.currentTime, closeTo(rig.timesource.currentRawMs, 350));
+      expect(state.firstPointTime, lessThan(state.currentTime));
+      expect(state.lastPointTime, greaterThan(state.currentTime));
+      expect(state.tailPointStreamIndex, state.points);
+      rig.session.loopFile.value = true;
+      rig.run(async, 1000);
+      expect(rig.device.snapshot().loop, isTrue);
+      rig.backend.dispose();
+    });
+  });
 
   // Replays a switch traced on a real Handy, timings included. The Handy stayed
   // still until Home Mode was toggled by hand.

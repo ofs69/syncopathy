@@ -17,6 +17,7 @@ class HandyNativeHspWebBackend extends HandyWebBackendBase
   @override
   Future<void> tryConnect() async {
     await super.tryConnect();
+    if (!connected.value) return;
     hspThresholdReachedHandler = handleThresholdReached;
     hspLoopedHandler = handleLoop;
     hspSetup();

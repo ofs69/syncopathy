@@ -4,6 +4,8 @@ An offline Bluetooth script player for the Handy, built with Flutter. Reads `.fu
 
 Web version: https://ofs69.github.io/syncopathy-web/
 
+Syncopathy requires **Handy firmware 4.4 or later** for direct Bluetooth and Handy Web API connections on desktop and in the browser. Offline video playback and Buttplug are unaffected.
+
 ## Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart ≥ 3.8.1)

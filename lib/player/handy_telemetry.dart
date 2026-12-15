@@ -19,10 +19,12 @@ class HandyTelemetry {
   bool _disposed = false;
   int _misses = 0;
 
-  void start(ResponseCapabilitiesGet caps) {
+  void start(ResponseCapabilitiesGet? caps, ResponsePublicInfoGet info) {
     _caps = caps;
-    if (caps.battery || caps.usbVoltageMeasure) unawaited(_poll());
-    unawaited(_readDetails(caps));
+    if (caps != null && (caps.battery || caps.usbVoltageMeasure)) {
+      unawaited(_poll());
+    }
+    unawaited(_readDetails(caps, info));
   }
 
   void dispose() {
@@ -61,21 +63,17 @@ class HandyTelemetry {
     _timer = Timer(Duration(seconds: _misses >= 3 ? 15 : 3), _poll);
   }
 
-  Future<void> _readDetails(ResponseCapabilitiesGet caps) async {
-    // Older firmware answers PublicInfoGet with ERROR_UNKNOWN_REQUEST_TYPE.
-    // Avoid probing further 4.4 features or falling back to private identifiers.
-    final reply = await _read(
-      Request(requestPublicInfoGet: RequestPublicInfoGet()),
-    );
-    if (reply == null || !reply.hasResponsePublicInfoGet()) return;
-    final info = reply.responsePublicInfoGet;
+  Future<void> _readDetails(
+    ResponseCapabilitiesGet? caps,
+    ResponsePublicInfoGet info,
+  ) async {
     final lines = [
       if (info.fwVersion.isNotEmpty) 'Firmware ${info.fwVersion}',
       if (info.hwModelNumber != 0)
         'Model ${info.hwModelNumber}.${info.hwModelVariantNumber}',
     ];
     details.value = lines.join(' · ');
-    if (caps.slider == 0) return;
+    if (caps == null || caps.slider == 0) return;
     final profileReply = await _read(
       Request(requestSlideProfileGet: RequestSlideProfileGet()),
     );

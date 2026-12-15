@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handy Web Bluetooth notification check</title>
+<style>
+  body { max-width: 42rem; margin: 8vh auto; padding: 1rem; font: 1rem/1.5 system-ui; color: #203348 }
+  h1 { font-size: 1.5rem }
+  button { padding: .7rem 1rem; font: inherit }
+  pre { background: #edf3f7; padding: 1rem; white-space: pre-wrap }
+</style>
+<h1>Handy Web Bluetooth notification check</h1>
+<p>Choose the Handy to read its stroke range once. This page sends no movement
+commands, changes no settings and never retries. Windows may briefly reconnect
+after the page disconnects. Wait for steady advertising before another test.</p>
+<button id="connect">Connect once</button>
+<pre id="events" aria-live="polite">Ready</pre>
+<script>
+'use strict';
+const service = '77834d26-40f7-11ee-be56-0242ac120002';
+const tx = '77835032-40f7-11ee-be56-0242ac120002';
+const rx = '77835410-40f7-11ee-be56-0242ac120002';
+// RpcMessage.Request, id 1, empty SliderStrokeGet (field 840).
+const readRange = new Uint8Array([8, 1, 18, 5, 16, 1, 194, 52, 0]);
+const button = document.querySelector('#connect');
+const events = document.querySelector('#events');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+if (!navigator.bluetooth) {
+  button.disabled = true;
+  events.textContent = 'Open on localhost or HTTPS in a Web Bluetooth browser.';
+}
+
+button.onclick = async () => {
+  button.disabled = true;
+  events.textContent = '';
+  const start = performance.now();
+  function log(message) {
+    events.textContent += Math.round(performance.now() - start) + ' ms  ' + message + '\n';
+  }
+
+  let device, input, subscribed = false, received = 0;
+  function onValue(event) {
+    received++;
+    log('RX event · ' + event.target.value.byteLength + ' bytes');
+  }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{services: [service]}], optionalServices: [service]
+    });
+    const server = await device.gatt.connect();
+    log('GATT connected');
+    await wait(1000);
+    const svc = await server.getPrimaryService(service);
+    const output = await svc.getCharacteristic(tx);
+    input = await svc.getCharacteristic(rx);
+    if (!input.properties.notify || !output.properties.writeWithoutResponse) {
+      log('Expected characteristic properties unavailable');
+      return;
+    }
+    input.addEventListener('characteristicvaluechanged', onValue);
+    await input.startNotifications();
+    subscribed = true;
+    log('Notifications enabled');
+    const before = received;
+    await output.writeValueWithoutResponse(readRange);
+    log('Stroke range request submitted');
+    await wait(5000);
+    // An unsolicited notification is possible. Count events without assuming
+    // they contain an RPC reply or recording any identifying payload.
+    log('RX events during request window · ' + (received - before));
+  } catch (error) {
+    log('Browser error · ' + error.name);
+  } finally {
+    if (input) input.removeEventListener('characteristicvaluechanged', onValue);
+    try {
+      if (subscribed && device.gatt.connected) await input.stopNotifications();
+    } catch (error) {
+      log('Notification cleanup · ' + error.name);
+    } finally {
+      if (device?.gatt.connected) device.gatt.disconnect();
+      log('Check finished');
+    }
+  }
+};
+</script>
+</html>
