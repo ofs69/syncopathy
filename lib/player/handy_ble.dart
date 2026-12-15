@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:math';
 
-import 'package:collection/collection.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:signals/signals_flutter.dart';
@@ -16,10 +15,28 @@ import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/player/bluetooth_connector.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
 import 'package:syncopathy/player/hsp_clock_sync.dart';
+import 'package:syncopathy/player/handy_telemetry.dart';
 import 'package:universal_ble/universal_ble.dart';
 
-// Takes care of serializationg and deserialization on two separate isolates
 class ProtobufWorker {
+  // A BLE notification can be truncated at the negotiated MTU. Drop that
+  // frame without terminating the decoder or failing subsequent requests.
+  static RpcMessage? _decode(Uint8List bytes) {
+    try {
+      return RpcMessage.fromBuffer(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _decoded(RpcMessage? message) {
+    if (message == null) {
+      Logger.warning('Dropped malformed Handy BLE frame');
+    } else {
+      _resultDeserializeController.add(message);
+    }
+  }
+
   Isolate? _isolateSerialize;
   Isolate? _isolateDeserialize;
   ReceivePort? _receiveSerializePort;
@@ -70,8 +87,8 @@ class ProtobufWorker {
       receiveDeserializePort.listen((message) {
         if (message is SendPort) {
           deserializeCompleter.complete(message);
-        } else if (message is RpcMessage) {
-          _resultDeserializeController.add(message);
+        } else {
+          _decoded(message as RpcMessage?);
         }
       });
       _sendDeserializePort = await deserializeCompleter.future;
@@ -104,8 +121,7 @@ class ProtobufWorker {
     if (!kIsWeb) {
       _sendDeserializePort?.send(message);
     } else {
-      final msg = RpcMessage.fromBuffer(message);
-      _resultDeserializeController.add(msg);
+      _decoded(_decode(message));
     }
   }
 
@@ -126,24 +142,14 @@ class ProtobufWorker {
     mainSendPort.send(childReceivePort.sendPort);
 
     childReceivePort.listen((message) {
-      final msg = RpcMessage.fromBuffer(message);
-      mainSendPort.send(msg);
+      mainSendPort.send(_decode(message));
     });
   }
 }
 
-/// An in-flight request awaiting its response, tracked so late/timed-out
-/// completers can be reaped.
-class _PendingRequest {
-  final int id;
-  final DateTime sentAt;
-  final Completer<Response?> completer;
-  _PendingRequest(this.id, this.sentAt, this.completer);
-}
-
 class HandyBle with EffectDispose implements IHspCommands {
   final BtDevice _device;
-  final List<_PendingRequest> _messageCompleters = [];
+  final _pending = <int, Completer<Response?>>{};
 
   // Handy BLE GATT identifiers, passed to the generic BluetoothConnector.
   static const serviceUuid = "77834d26-40f7-11ee-be56-0242ac120002";
@@ -161,9 +167,7 @@ class HandyBle with EffectDispose implements IHspCommands {
   ReadonlySignal<HspState?> get hspState => _hspState;
   final Signal<HspState?> _hspState = signal(null);
 
-  ReadonlySignal<BatteryState?> get batteryState => _batteryState;
-  final Signal<BatteryState?> _batteryState = signal(null);
-  Timer? _batteryPolling;
+  late final telemetry = HandyTelemetry(_sendRequestFuture);
 
   final _connected = signal(true);
   ReadonlySignal<bool> get isConnected => _connected;
@@ -202,16 +206,6 @@ class HandyBle with EffectDispose implements IHspCommands {
       _rpcMessageReceived,
     );
     _serializeSubscription = _worker.serializedStream.listen(_sendBuffer);
-
-    effectAdd([
-      effect(() {
-        final min = _strokeRangeMin.value;
-        final max = _strokeRangeMax.value;
-        _applyStrokeRangeDebouncer.run(() {
-          sliderStrokeSet(min, max);
-        });
-      }),
-    ]);
   }
 
   // We are the server + estimated BT latency
@@ -226,30 +220,43 @@ class HandyBle with EffectDispose implements IHspCommands {
     final range = await sliderStrokeGet();
     if (_disposed) return;
     if (range != null) {
-      _strokeRangeMin.value = range.$1;
-      _strokeRangeMax.value = range.$2;
+      batch(() {
+        _strokeRangeMin.value = range.$1;
+        _strokeRangeMax.value = range.$2;
+      });
     }
-
-    // Capabilities
+    // Only user changes should write the range. Starting the debounce in
+    // the constructor can overwrite the device before a slow read completes.
+    var initial = true;
+    effectAdd([
+      effect(() {
+        final min = _strokeRangeMin.value;
+        final max = _strokeRangeMax.value;
+        if (!initial) {
+          _applyStrokeRangeDebouncer.run(() {
+            sliderStrokeSet(min, max);
+          });
+        }
+        initial = false;
+      }),
+    ]);
     final caps = await getCapabilities();
     if (_disposed) return;
-    if (caps != null) {
-      if (caps.battery) {
-        final battery = await getBatteryState();
-        if (_disposed) return;
-        _batteryState.value = battery;
-        _batteryPolling = Timer.periodic(Duration(seconds: 3), (_) async {
-          try {
-            final battery = await getBatteryState();
-            _batteryState.value = battery;
-          } catch (_) {
-            _batteryPolling?.cancel();
-          }
-        });
-      } else {
-        _batteryPolling?.cancel();
-        _batteryState.value = null;
+    if (traceHandyBle &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.windows) {
+      // On Windows this only queries the MTU negotiated by the OS.
+      try {
+        final mtu = await UniversalBle.requestMtu(
+          _device.device.deviceId,
+          512,
+          timeout: const Duration(seconds: 2),
+        );
+        Logger.debug('BLE MTU negotiated $mtu, device maximum ${caps?.bleMtu}');
+      } catch (error) {
+        Logger.debug('BLE MTU unavailable (${error.runtimeType})');
       }
+      if (_disposed) return;
     }
 
     // Sync time
@@ -277,6 +284,7 @@ class HandyBle with EffectDispose implements IHspCommands {
       final clockOffset = serverTime() - offset!.time;
       await setClockOffset(clockOffset, rtd: averageRtd);
     }
+    if (!_disposed && caps != null) telemetry.start(caps);
   }
 
   static Future<HandyBle?> startScanning(
@@ -298,6 +306,7 @@ class HandyBle with EffectDispose implements IHspCommands {
   }
 
   void _bufferReceived(Uint8List buffer) {
+    if (traceHandyBle) Logger.debug('BLE RX ${buffer.length} B');
     _worker.sendToDeserialize(buffer);
   }
 
@@ -305,7 +314,8 @@ class HandyBle with EffectDispose implements IHspCommands {
     try {
       assert(bufferMsg.length <= 512);
       await _device.tx.write(bufferMsg, withResponse: false);
-    } catch (_) {
+    } catch (error) {
+      if (traceHandyBle) Logger.debug('BLE write failed ${error.runtimeType}');
       await dispose();
     }
   }
@@ -314,17 +324,9 @@ class HandyBle with EffectDispose implements IHspCommands {
     if (message.type == MessageType.MESSAGE_TYPE_RESPONSE) {
       Response response = message.response;
       if (response.id != noCompletionId) {
-        final pending = _messageCompleters.firstWhereOrNull(
-          (c) => c.id == response.id,
-        );
-        if (pending != null) {
-          _messageCompleters.remove(pending);
-          pending.completer.complete(response);
-        }
-        // remove potentially timed out completers
-        _messageCompleters.removeWhere(
-          (c) => (DateTime.now().difference(c.sentAt).inSeconds > 10),
-        );
+        final pending = _pending.remove(response.id);
+        if (pending == null) return;
+        pending.complete(response);
       }
       _resultHandler(response);
     } else if (message.type == MessageType.MESSAGE_TYPE_NOTIFICATION) {
@@ -363,13 +365,15 @@ class HandyBle with EffectDispose implements IHspCommands {
         break;
 
       case Notification_Notification.notificationBatteryChanged:
-        _batteryState.value =
-            message.notification.notificationBatteryChanged.state;
+        final update = message.notification.notificationBatteryChanged;
+        if (update.hasState()) telemetry.batteryChanged(update.state);
         break;
 
       // UNHANDLED NOTIFICATION
       default:
-        if (kDebugMode) debugPrint(message.notification.toDebugString());
+        if (traceHandyBle) {
+          Logger.debug('BLE ${message.notification.whichNotification().name}');
+        }
         break;
     }
   }
@@ -382,16 +386,35 @@ class HandyBle with EffectDispose implements IHspCommands {
       request: request,
     );
     final completer = Completer<Response?>();
-    _messageCompleters.add(
-      _PendingRequest(request.id, DateTime.now(), completer),
-    );
-    _worker.sendToSerialize(message);
-    return completer.future.timeout(Duration(seconds: 5));
+    _pending[request.id] = completer;
+    final timer = traceHandyBle ? (Stopwatch()..start()) : null;
+    try {
+      _worker.sendToSerialize(message);
+      final reply = await completer.future.timeout(const Duration(seconds: 5));
+      if (timer != null) {
+        final result = reply == null
+            ? 'closed'
+            : reply.hasError()
+            ? 'error ${reply.error.code}'
+            : reply.whichResult().name;
+        Logger.debug(
+          'BLE ${request.whichParams().name} $result ${timer.elapsedMilliseconds} ms',
+        );
+      }
+      return reply;
+    } on TimeoutException {
+      if (traceHandyBle) {
+        Logger.debug('BLE ${request.whichParams().name} timeout');
+      }
+      rethrow;
+    } finally {
+      _pending.remove(request.id);
+    }
   }
 
   void _sendRequest(Request request) {
     if (_disposed) return;
-    if (kDebugMode) debugPrint(request.whichParams().toString());
+    if (traceHandyBle) Logger.debug('BLE TX ${request.whichParams().name}');
     request.id = noCompletionId;
     final message = RpcMessage(
       type: MessageType.MESSAGE_TYPE_REQUEST,
@@ -405,12 +428,12 @@ class HandyBle with EffectDispose implements IHspCommands {
   Future<void> _dispose() async {
     _disposed = true;
     effectDispose();
-    _batteryPolling?.cancel();
+    telemetry.dispose();
     _applyStrokeRangeDebouncer.dispose();
-    for (final request in _messageCompleters) {
-      if (!request.completer.isCompleted) request.completer.complete(null);
+    for (final pending in _pending.values) {
+      pending.complete(null);
     }
-    _messageCompleters.clear();
+    _pending.clear();
     try {
       try {
         await Future.wait([
@@ -423,13 +446,13 @@ class HandyBle with EffectDispose implements IHspCommands {
         await _worker.dispose();
       }
       await _device.rx.notifications.unsubscribe();
-      await _device.rx.unsubscribe();
     } catch (e) {
       debugPrint('Error during BLE cleanup: $e');
     }
     try {
       await Future.delayed(const Duration(milliseconds: 300));
       await _device.device.disconnect();
+      if (traceHandyBle) Logger.debug('BLE disconnected');
     } catch (e) {
       debugPrint("Error during BLE dispose: $e");
     }
@@ -636,18 +659,6 @@ class HandyBle with EffectDispose implements IHspCommands {
     if (response != null && response.hasResponseCapabilitiesGet()) {
       final caps = response.responseCapabilitiesGet;
       return caps;
-    }
-    return null;
-  }
-
-  Future<BatteryState?> getBatteryState() async {
-    final request = RequestBatteryGet();
-    final response = await _sendRequestFuture(
-      Request(requestBatteryGet: request),
-    );
-    if (response != null && response.hasResponseBatteryGet()) {
-      final state = response.responseBatteryGet.state;
-      return state;
     }
     return null;
   }

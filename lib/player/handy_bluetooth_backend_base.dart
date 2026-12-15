@@ -84,12 +84,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     });
     effectAdd([
       effect(() {
-        final battery = _handyBle.value?.batteryState.value;
-        batteryModel.hasBattery.value = battery != null;
-        if (battery != null) {
-          batteryModel.chargerConnected.value = battery.chargerConnected;
-          batteryModel.batteryLevel.value = battery.level;
-        }
+        batteryModel.power.value = _handyBle.value?.telemetry.power.value;
       }),
       effect(() {
         final ble = _handyBle.value;
@@ -160,6 +155,16 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   @override
   Widget settingsWidget(BuildContext context) {
     if (!bluetoothSupported) return const Text(bluetoothUnavailable);
+    if (connected.value) {
+      final details = _handyBle.value?.telemetry.details.value ?? '';
+      return Text(
+        [
+          'Handy connected via Bluetooth',
+          if (details.isNotEmpty) details,
+          if (batteryModel.power.value case final power?) power.details,
+        ].join('\n'),
+      );
+    }
     return const Text(
       kIsWeb
           ? 'Requires Handy firmware 4.1.1 or later. Choose your device in the browser prompt. If disconnected, tap Connect again.'
@@ -201,7 +206,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
       }
       _handyBle.value = ble;
       if (ble == null) {
-        // scanForDevice already timed out (30s) or found nothing.
+        // scanForDevice already timed out or found nothing.
         _reportConnectFailure(
           "No Handy found. Make sure it's powered on, nearby, and Bluetooth "
           "is enabled.",
@@ -266,7 +271,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     await _handyBle.value?.dispose();
     _handyBle.value = null;
     _ready.value = false;
-    batteryModel.hasBattery.value = false;
+    batteryModel.power.value = null;
     await _connectionAttempt;
     await _closingLink;
   }

@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:async_locks/async_locks.dart';
+import 'package:flutter/foundation.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:universal_ble/universal_ble.dart';
+
+const traceHandyBle = bool.fromEnvironment('TRACE_HANDY_BLE');
 
 class BtDevice {
   final BleDevice device;
@@ -15,7 +18,11 @@ class BtDevice {
 class BluetoothConnector {
   static final BluetoothConnector _instance = BluetoothConnector._internal();
   factory BluetoothConnector() => _instance;
-  BluetoothConnector._internal() : _adapter = BluetoothAdapter();
+  BluetoothConnector._internal() : _adapter = BluetoothAdapter() {
+    // BLE 3's automatic queue permits parallel writes on Windows and macOS.
+    // Keep HSP setup, buffer updates and playback commands in submission order.
+    UniversalBle.queueType = QueueType.perDevice;
+  }
   BluetoothConnector.withAdapter(this._adapter);
 
   final BluetoothAdapter _adapter;
@@ -27,8 +34,17 @@ class BluetoothConnector {
     String txId,
     String rxId, {
     required Future<void> cancelled,
-    Duration scanTimeout = const Duration(seconds: 30),
+    Duration? scanTimeout,
   }) async {
+    // On Windows a recently disconnected Handy can take over 25 seconds to
+    // reappear. The deadline also covers GATT connection and discovery.
+    final timeout =
+        scanTimeout ??
+        Duration(
+          seconds: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+              ? 45
+              : 30,
+        );
     final result = Completer<BtDevice?>();
     void stopAcceptingResults() {
       if (!result.isCompleted) result.complete(null);
@@ -36,6 +52,13 @@ class BluetoothConnector {
 
     unawaited(cancelled.then((_) => stopAcceptingResults()));
     await _scanLock.acquire();
+    final timer = traceHandyBle ? (Stopwatch()..start()) : null;
+    void trace(String event) {
+      if (timer != null) {
+        Logger.debug('BLE scan $event ${timer.elapsedMilliseconds} ms');
+      }
+    }
+
     final connectLock = Lock();
     StreamSubscription<BleDevice>? subscription;
     try {
@@ -46,11 +69,12 @@ class BluetoothConnector {
           try {
             if (result.isCompleted) return;
             for (var i = 0; i < 3 && !result.isCompleted; i++) {
-              Logger.info('Attempting ${i + 1} to connect to ${device.name}');
+              trace('candidate, attempt ${i + 1}');
               try {
                 // Cancelling waits for this attempt to finish, so keep it short
                 // rather than the plugin's 60 s default.
                 await _adapter.connect(device, const Duration(seconds: 10));
+                trace('connected');
                 if (!result.isCompleted) {
                   await Future<void>.delayed(const Duration(seconds: 1));
                 }
@@ -62,13 +86,20 @@ class BluetoothConnector {
                     rxId,
                   );
                   if (!result.isCompleted) {
+                    trace('GATT ready');
                     result.complete(link);
                     return;
                   }
                 }
               } catch (error) {
                 if (!result.isCompleted) {
-                  Logger.warning('Bluetooth connection attempt failed: $error');
+                  final reason = error is UniversalBleException
+                      ? error.code.name
+                      : error.runtimeType.toString();
+                  trace('attempt failed ($reason)');
+                  Logger.warning(
+                    'Bluetooth connection attempt failed: $reason',
+                  );
                 }
               }
               try {
@@ -88,10 +119,12 @@ class BluetoothConnector {
         },
       );
 
+      trace('start');
       await _adapter.startScan(serviceId);
       return await result.future.timeout(
-        scanTimeout,
+        timeout,
         onTimeout: () {
+          trace('timeout');
           stopAcceptingResults();
           return null;
         },
