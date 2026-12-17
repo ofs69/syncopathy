@@ -32,8 +32,12 @@ jobs:
         run: cp "launchSimpleMode.bat" "build/windows/x64/runner/Release/launchSimpleMode.bat"
 
       - name: Download FFmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-git-essentials.7z" -OutFile "ffmpeg.7z"
+          # gyan.dev answers GitHub runners with 503; Gyan mirrors the same builds as GitHub releases.
+          gh release download --repo GyanD/codexffmpeg --pattern "*-essentials_build.7z" --output ffmpeg.7z
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           7z x ffmpeg.7z -o"ffmpeg_extracted"
           Get-ChildItem -Path "ffmpeg_extracted" -Recurse -Filter "ffmpeg.exe" | Copy-Item -Destination "build/windows/x64/runner/Release/"
           Get-ChildItem -Path "ffmpeg_extracted" -Recurse -Filter "ffprobe.exe" | Copy-Item -Destination "build/windows/x64/runner/Release/"
