@@ -19,7 +19,12 @@ apply_standard_settings(${BINARY_NAME})
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
-# Add dependency libraries. Add any application-specific dependencies here.
+# Some Flutter engines export only part of the _Unwind_* API. If Flutter
+# loads first, mpv's LuaJIT mixes those functions with libgcc_s's GetCFA
+# and can segfault on a caught Lua error. Keep libgcc_s first even when
+# the runner itself has no direct references to it.
+target_link_libraries(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" gcc_s "-Wl,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

@@ -88,6 +88,9 @@ jobs:
       - name: Build Linux release
         run: flutter build linux --release --dart-define-from-file=config.json
 
+      - name: Check Linux unwinder link order
+        run: bash tool/test_linux_unwinder.sh
+
       - name: Zip Release
         run: zip -r syncopathy-linux-${{ github.ref_name }}.zip build/linux/x64/release/bundle/
 

@@ -52,9 +52,8 @@ static void my_application_activate(GApplication* application) {
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
-  // Flutter 3.47 made Impeller the Linux default. Under Impeller, media_kit
-  // finds no current EGL context, falls back to S/W rendering and crashes
-  // (SIGSEGV) once the first video frame resizes the texture.
+  // Keep the 1.7.3 renderer setting. The mpv/LuaJIT crash occurs with
+  // either renderer and is addressed by the runner's link order.
   fl_dart_project_set_enable_impeller(project, FALSE);
 
   FlView* view = fl_view_new(project);
