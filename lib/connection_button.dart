@@ -63,7 +63,9 @@ class ConnectionButton extends StatelessWidget {
         );
 
         Widget button(Widget icon, String label, VoidCallback onPressed) {
-          if (compact) return IconButton(icon: icon, onPressed: onPressed);
+          if (compact) {
+            return IconButton(icon: icon, tooltip: label, onPressed: onPressed);
+          }
           return TextButton.icon(
             icon: icon,
             label: Text(label),

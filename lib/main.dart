@@ -82,9 +82,7 @@ Future<Widget> _initializeAppAndRun(LaunchOptions options) async {
       if (!simple)
         ...media_library.providers(settings, activeSession, videoPlayer),
     ],
-    // HACK: I added this ExcludeSemantics because it spams some accessibility error 🤷‍♂️
-    // [ERROR:flutter/shell/platform/common/accessibility_bridge.cc(114)] Failed to update ui::AXTree, error: Nodes left pending by the update: 76
-    child: const ExcludeSemantics(child: GlobalShortcuts(child: Syncopathy())),
+    child: const GlobalShortcuts(child: Syncopathy()),
   );
 }
 

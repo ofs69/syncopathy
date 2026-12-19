@@ -435,10 +435,17 @@ class _VideoControlsState extends State<VideoControls> {
                     enabledThumbRadius: 8.0,
                   ),
                 ),
-                child: Slider(
-                  value: player.volume.value,
-                  max: _maxVolume,
-                  onChanged: player.setVolume,
+                // Slider takes no label of its own; merging puts the name on
+                // the slider node a screen reader lands on.
+                child: MergeSemantics(
+                  child: Semantics(
+                    label: 'Volume',
+                    child: Slider(
+                      value: player.volume.value,
+                      max: _maxVolume,
+                      onChanged: player.setVolume,
+                    ),
+                  ),
                 ),
               ),
             ),

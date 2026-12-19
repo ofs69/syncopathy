@@ -136,6 +136,7 @@ class AlertPanel extends StatelessWidget {
                     ),
                   IconButton(
                     icon: const Icon(Icons.close),
+                    tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -235,6 +236,7 @@ class _AlertItemState extends State<AlertItem> {
             subtitle: Text(_formatTimestamp(widget.alert.timestamp)),
             trailing: IconButton(
               icon: const Icon(Icons.delete_outline, size: 20),
+              tooltip: 'Dismiss',
               onPressed: () => manager.removeAlert(widget.alert.id),
             ),
             onTap: () {

@@ -56,7 +56,13 @@ class CustomAppBarState extends State<CustomAppBar> {
       titleTextStyle: compact ? Theme.of(context).textTheme.titleMedium : null,
       backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       flexibleSpace: !kIsWeb
-          ? DragToMoveArea(child: Container(color: Colors.transparent))
+          // Only a mouse drags the window; to a screen reader it is an empty,
+          // unnamed element.
+          ? ExcludeSemantics(
+              child: DragToMoveArea(
+                child: Container(color: Colors.transparent),
+              ),
+            )
           : null,
       title: _buildTitle(
         syncopathySimpleMode
@@ -196,20 +202,35 @@ class CustomAppBarState extends State<CustomAppBar> {
     if (kIsWeb) return const [];
     final brightness = Theme.of(context).brightness;
     return [
-      WindowCaptionButton.minimize(
-        brightness: brightness,
-        onPressed: () => windowManager.minimize(),
+      _captionButton(
+        'Minimize',
+        WindowCaptionButton.minimize(
+          brightness: brightness,
+          onPressed: () => windowManager.minimize(),
+        ),
       ),
-      WindowCaptionButton.maximize(
-        brightness: brightness,
-        onPressed: () async => await windowManager.isMaximized()
-            ? windowManager.restore()
-            : windowManager.maximize(),
+      _captionButton(
+        'Maximize',
+        WindowCaptionButton.maximize(
+          brightness: brightness,
+          onPressed: () async => await windowManager.isMaximized()
+              ? windowManager.restore()
+              : windowManager.maximize(),
+        ),
       ),
-      WindowCaptionButton.close(
-        brightness: brightness,
-        onPressed: () => windowManager.close(),
+      _captionButton(
+        'Close',
+        WindowCaptionButton.close(
+          brightness: brightness,
+          onPressed: () => windowManager.close(),
+        ),
       ),
     ];
   }
+
+  /// The caption buttons are bare gesture detectors: tappable, but nameless
+  /// and not marked as buttons.
+  Widget _captionButton(String label, Widget button) => MergeSemantics(
+    child: Semantics(button: true, label: label, child: button),
+  );
 }

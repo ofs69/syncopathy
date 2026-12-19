@@ -290,6 +290,7 @@ class _MediaItemState extends State<MediaItem> {
             _buildActionButton(
               constraints: constraints,
               icon: Icons.more_vert,
+              tooltip: 'Details',
               color: onSurface,
               onTap: () {
                 Navigator.push(
@@ -305,6 +306,7 @@ class _MediaItemState extends State<MediaItem> {
               _buildActionButton(
                 constraints: constraints,
                 icon: isFavorite ? Icons.star : Icons.star_border,
+                tooltip: isFavorite ? 'Remove from favorites' : 'Favorite',
                 color: isFavorite ? favoriteColor : onSurface,
                 onTap: widget.toggleFavorite,
               ),
@@ -313,6 +315,7 @@ class _MediaItemState extends State<MediaItem> {
               _buildActionButton(
                 constraints: constraints,
                 icon: isDislike ? Icons.thumb_down : Icons.thumb_down_outlined,
+                tooltip: isDislike ? 'Remove dislike' : 'Dislike',
                 color: isDislike ? dislikeColor : onSurface,
                 onTap: widget.toggleDislike,
               ),
@@ -364,6 +367,7 @@ class _MediaItemState extends State<MediaItem> {
 
   Widget _buildActionButton({
     required IconData icon,
+    required String tooltip,
     required Color color,
     required VoidCallback onTap,
     required BoxConstraints constraints,
@@ -375,6 +379,7 @@ class _MediaItemState extends State<MediaItem> {
     return IconButton(
       onPressed: onTap,
       icon: Icon(icon),
+      tooltip: tooltip,
       iconSize: iconSize.clamp(14.0, 24.0),
       color: color,
       constraints: const BoxConstraints(

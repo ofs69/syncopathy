@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
@@ -248,11 +249,14 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                 )
               : const SizedBox.shrink(),
         ),
+        // Hidden only from sight and the mouse: a screen reader still finds and
+        // operates them.
         AnimatedOpacity(
           opacity: showControls ? 1.0 : 0.0,
           duration: const Duration(milliseconds: 200),
-          child: IgnorePointer(
-            ignoring: !showControls,
+          alwaysIncludeSemantics: true,
+          child: _PointerTransparent(
+            transparent: !showControls,
             child: VideoControls(
               showFunscriptGraph: widget.showFunscriptGraph,
               showSettings: widget.showSettings,
@@ -334,4 +338,35 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
       ],
     );
   }
+}
+
+/// Lets pointer events pass through its child while [transparent], without
+/// touching semantics. [IgnorePointer] would also block the child's semantic
+/// actions, leaving a screen reader with buttons it cannot press.
+class _PointerTransparent extends SingleChildRenderObjectWidget {
+  const _PointerTransparent({required this.transparent, super.child});
+
+  final bool transparent;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPointerTransparent(transparent);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPointerTransparent renderObject,
+  ) {
+    renderObject.transparent = transparent;
+  }
+}
+
+class _RenderPointerTransparent extends RenderProxyBox {
+  _RenderPointerTransparent(this.transparent);
+
+  bool transparent;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      !transparent && super.hitTest(result, position: position);
 }

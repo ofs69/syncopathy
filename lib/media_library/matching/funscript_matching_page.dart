@@ -618,6 +618,7 @@ class _ReviewListState extends State<_ReviewList> {
                       ? null
                       : IconButton(
                           icon: const Icon(Icons.close, size: 16),
+                          tooltip: 'Clear',
                           padding: EdgeInsets.zero,
                           constraints: denseFieldIconBox,
                           // The constraints alone are not enough: an

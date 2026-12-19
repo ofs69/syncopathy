@@ -339,6 +339,7 @@ class _MediaLibraryState extends State<MediaLibrary> with EffectDispose {
     final isCustomized = mediaFilter.isCustomized.value;
     return IconButton(
       icon: const Icon(Icons.tune),
+      tooltip: 'Filters',
       isSelected: showFilterSettings,
       style: IconButton.styleFrom(
         backgroundColor: showFilterSettings

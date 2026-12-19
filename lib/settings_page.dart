@@ -366,31 +366,34 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: DropdownMenu<HwdecMode>(
-                initialSelection: mode,
-                enabled: !overridden,
-                expandedInsets: EdgeInsets.zero,
-                requestFocusOnTap: false,
-                enableSearch: false,
-                helperText:
-                    'Switch back if video turns black or fails to play.',
-                inputDecorationTheme: const InputDecorationTheme(
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 8.0,
-                    vertical: 8.0,
+              child: _labelled(
+                'Hardware decoding',
+                DropdownMenu<HwdecMode>(
+                  initialSelection: mode,
+                  enabled: !overridden,
+                  expandedInsets: EdgeInsets.zero,
+                  requestFocusOnTap: false,
+                  enableSearch: false,
+                  helperText:
+                      'Switch back if video turns black or fails to play.',
+                  inputDecorationTheme: const InputDecorationTheme(
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 8.0,
+                      vertical: 8.0,
+                    ),
                   ),
+                  dropdownMenuEntries: HwdecMode.values
+                      .map(
+                        (e) => DropdownMenuEntry<HwdecMode>(
+                          value: e,
+                          label: e.toDisplayString(),
+                        ),
+                      )
+                      .toList(),
+                  onSelected: (selected) {
+                    if (selected != null) settings.hwdecMode.value = selected;
+                  },
                 ),
-                dropdownMenuEntries: HwdecMode.values
-                    .map(
-                      (e) => DropdownMenuEntry<HwdecMode>(
-                        value: e,
-                        label: e.toDisplayString(),
-                      ),
-                    )
-                    .toList(),
-                onSelected: (selected) {
-                  if (selected != null) settings.hwdecMode.value = selected;
-                },
               ),
             ),
           ],
@@ -478,6 +481,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  /// Names a [DropdownMenu] for screen readers without the floating label it
+  /// would otherwise need: the setting's title already sits above it.
+  Widget _labelled(String label, Widget dropdown) => MergeSemantics(
+    child: Semantics(label: label, child: dropdown),
+  );
+
   String _backendLabel(PlayerBackendType type) {
     if (!kIsWeb) return type.toDisplayString();
     return switch (type) {
@@ -503,25 +512,28 @@ class _SettingsPageState extends State<SettingsPage> {
             if (!isLoaded)
               const Center(child: CircularProgressIndicator())
             else
-              DropdownMenu<PlayerBackendType>(
-                initialSelection: backendType,
-                expandedInsets: EdgeInsets.zero,
-                requestFocusOnTap: false,
-                enableSearch: false,
-                inputDecorationTheme: const InputDecorationTheme(
-                  contentPadding: EdgeInsets.symmetric(vertical: 8.0),
+              _labelled(
+                'Player backend',
+                DropdownMenu<PlayerBackendType>(
+                  initialSelection: backendType,
+                  expandedInsets: EdgeInsets.zero,
+                  requestFocusOnTap: false,
+                  enableSearch: false,
+                  inputDecorationTheme: const InputDecorationTheme(
+                    contentPadding: EdgeInsets.symmetric(vertical: 8.0),
+                  ),
+                  dropdownMenuEntries: PlayerBackendType.values.map((e) {
+                    return DropdownMenuEntry<PlayerBackendType>(
+                      value: e,
+                      label: _backendLabel(e),
+                    );
+                  }).toList(),
+                  onSelected: (selectedEnum) {
+                    if (selectedEnum != null) {
+                      settings.playerBackendType.value = selectedEnum;
+                    }
+                  },
                 ),
-                dropdownMenuEntries: PlayerBackendType.values.map((e) {
-                  return DropdownMenuEntry<PlayerBackendType>(
-                    value: e,
-                    label: _backendLabel(e),
-                  );
-                }).toList(),
-                onSelected: (selectedEnum) {
-                  if (selectedEnum != null) {
-                    settings.playerBackendType.value = selectedEnum;
-                  }
-                },
               ),
             if (backend != null && isLoaded)
               ListTile(title: backend.settingsWidget(context)),

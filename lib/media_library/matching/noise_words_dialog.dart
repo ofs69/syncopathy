@@ -200,6 +200,7 @@ class _NoiseWordsDialogState extends State<NoiseWordsDialog> {
                 ? null
                 : IconButton(
                     icon: const Icon(Icons.close, size: 16),
+                    tooltip: 'Clear',
                     padding: EdgeInsets.zero,
                     constraints: denseFieldIconBox,
                     style: IconButton.styleFrom(

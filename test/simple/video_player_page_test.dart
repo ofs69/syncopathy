@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -321,5 +322,56 @@ void main() {
     expect(find.text('Open your media'), findsOneWidget);
     expect(menu, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('hidden controls stay usable by screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    syncopathySimpleMode = true;
+    addTearDown(() => syncopathySimpleMode = false);
+    final player = _Player();
+    player.currentMedia.value = buildSimpleModeMediaFile('clip.webm', 'clip');
+    player.duration.value = 12;
+    player.capabilities.value = {PlaybackCapability.playPause};
+    getIt.registerSingleton<VideoPlayer>(player);
+    addTearDown(() => getIt.unregister<VideoPlayer>());
+    final active = ActivePlaybackSession(player);
+    final settings = SettingsModel()..embeddedVideoPlayer.value = true;
+    final model = PlayerModel(
+      settings,
+      TimesourceModel.fromSession(active.session),
+      active.session,
+      BatteryModel(),
+    );
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<VideoPlayer>.value(value: player),
+          Provider.value(value: active),
+          Provider.value(value: settings),
+          Provider.value(value: model),
+        ],
+        child: const MaterialApp(home: Scaffold(body: VideoPlayerPage())),
+      ),
+    );
+    final play = find.byTooltip('Play');
+    Future<void> waitOutHideDelay() async {
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+
+    await waitOutHideDelay();
+    // Out of sight and out of the mouse's way...
+    expect(play.hitTestable(), findsNothing);
+    // ...but a screen reader still reaches the controls and can press them.
+    final node = tester.getSemantics(play);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(tester.getSemantics(find.bySemanticsLabel('Volume')), isNotNull);
+    expect(player.paused.value, isTrue);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pump();
+    expect(player.paused.value, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    handle.dispose();
   });
 }

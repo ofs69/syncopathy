@@ -545,6 +545,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> with EffectDispose {
                         IconButton.filledTonal(
                           onPressed: _addAlias,
                           icon: const Icon(Icons.add),
+                          tooltip: 'Add alias',
                         ),
                       ],
                     ),
@@ -845,6 +846,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> with EffectDispose {
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Remove',
                       onPressed: () {
                         widget.media.funscripts.remove(fs);
                         _funscriptsSignal.remove(fs);
