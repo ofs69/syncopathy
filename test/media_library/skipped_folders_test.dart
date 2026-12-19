@@ -21,7 +21,7 @@ void main() {
       final root = await Directory('build').createTemp('scan-fixture-');
       addTearDown(() => root.delete(recursive: true));
       oBox = await ObjectBox.create(root.absolute.path);
-      addTearDown(oBox.store.close);
+      addTearDown(oBox.close);
       final online = await Directory(
         p.join(root.absolute.path, 'online'),
       ).create();

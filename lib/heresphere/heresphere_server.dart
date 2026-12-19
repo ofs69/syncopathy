@@ -120,6 +120,10 @@ class HereSphereServer {
 
   HttpServer? _server;
 
+  /// Requests still being answered. [stop] waits for them so the media files
+  /// they stream are closed by the time it returns.
+  final Set<Future<void>> _inFlight = {};
+
   /// Issues and checks the tokens that stand in for credentials on the routes
   /// a video player fetches with a plain GET.
   final SessionTokenStore sessions;
@@ -294,6 +298,12 @@ class HereSphereServer {
       } catch (e) {
         Logger.warning('HereSphere server close failed: $e');
       }
+      // The forced close aborts every response, but a file stream only
+      // releases its handle once its close completes. Bounded, so a stuck
+      // request can never hold stop() up.
+      await Future.wait([
+        for (final dispatch in _inFlight) dispatch.catchError((Object _) {}),
+      ]).timeout(const Duration(seconds: 5), onTimeout: () => const []);
       Logger.info('HereSphere server stopped');
     }
     _state.value = HereSphereServerState.stopped;
@@ -317,7 +327,9 @@ class HereSphereServer {
         // Deliberately not awaited: a media response can run for minutes, and
         // the library scan HereSphere issues alongside it must not queue behind
         // it.
-        unawaited(_dispatch(request));
+        final dispatch = _dispatch(request);
+        _inFlight.add(dispatch);
+        unawaited(dispatch.whenComplete(() => _inFlight.remove(dispatch)));
       }
     } catch (e, st) {
       // Closing the server ends the loop through here too; only report it if

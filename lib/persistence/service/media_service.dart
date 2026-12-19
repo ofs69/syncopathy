@@ -1,16 +1,20 @@
+import 'dart:async';
+
 import 'package:rxdart/rxdart.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/objectbox.g.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 
 class MediaService {
+  final Store _store;
   final Box<MediaFile> _box;
+  late final StreamSubscription<Query<MediaFile>> _watch;
 
   ReadonlySignal<List<MediaFile>> get allMediaFiles => _allMediaFiles;
   late final Signal<List<MediaFile>> _allMediaFiles = signal([]);
 
-  MediaService(Store store) : _box = store.box<MediaFile>() {
-    _box
+  MediaService(Store store) : _store = store, _box = store.box<MediaFile>() {
+    _watch = _box
         .query()
         .watch(triggerImmediately: true)
         .throttleTime(
@@ -19,9 +23,15 @@ class MediaService {
           trailing: true,
         )
         .listen((query) async {
+          // The throttle's trailing timer can still fire after the store has
+          // closed; querying then throws.
+          if (_store.isClosed()) return;
           _allMediaFiles.value = await query.findAsync();
         });
   }
+
+  /// Stops watching the box. Call before closing the store.
+  Future<void> dispose() => _watch.cancel();
 
   int save(MediaFile media) {
     return _box.put(media);

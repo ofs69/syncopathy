@@ -35,6 +35,12 @@ class ObjectBox {
     funscriptService.removeDuplicates(store);
   }
 
+  /// Stops the services' watchers, then closes the store.
+  Future<void> close() async {
+    await mediaService.dispose();
+    store.close();
+  }
+
   static Future<ObjectBox> create(String path) async {
     final store = await openStore(directory: p.join(path, "objectbox"));
     return ObjectBox._create(store);
