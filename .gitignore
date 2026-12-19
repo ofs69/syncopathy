@@ -53,8 +53,9 @@ objectbox.bat
 TODO
 config.json
 *.7z
-CLAUDE.md
 GEMINI.md
 /.codex/
 CREATE_RELEASE.md
 funscripts
+1.funscript
+2.funscript
