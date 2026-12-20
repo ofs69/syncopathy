@@ -81,6 +81,25 @@ void main() {
   Future<BtDevice?> scan(Completer<void> cancel) =>
       connector.scanForDevice('service', 'tx', 'rx', cancelled: cancel.future);
 
+  test('LAN setup never retries a failed GATT connection', () async {
+    adapter.connectFailures = 1;
+    final link = connector.scanForDevice(
+      'service',
+      'tx',
+      'rx',
+      cancelled: Completer<void>().future,
+      singleAttempt: true,
+    );
+    await adapter.started.future;
+    adapter.events
+      ..add(_Device())
+      ..add(_Device());
+    expect(await link, isNull);
+    expect(adapter.timeouts, hasLength(1));
+    expect(adapter.disconnects, 1);
+    expect(adapter.stops, 1);
+  });
+
   test('a scan stream error cleans up and releases the next scan', () async {
     final cancel = Completer<void>();
     final first = scan(cancel);

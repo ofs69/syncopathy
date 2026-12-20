@@ -18,6 +18,7 @@ jobs:
       - name: Test Simple Mode in Chrome
         run: >-
           flutter test --platform chrome
+          test/player/handy_telemetry_test.dart
           test/simple/preferences_test.dart
           test/simple/simple_file_loader_test.dart
           test/simple/simple_settings_test.dart

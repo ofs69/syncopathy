@@ -7,6 +7,7 @@ import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/platform/bluetooth_support.dart';
+import 'package:syncopathy/player/player_backend_type.dart';
 
 class ConnectionButton extends StatelessWidget {
   const ConnectionButton({super.key, this.compact = false});
@@ -17,22 +18,38 @@ class ConnectionButton extends StatelessWidget {
     BuildContext context,
     PlayerModel playerModel,
   ) async {
+    final backend = playerModel.playerBackend.value;
+    final lan =
+        backend?.backendType == PlayerBackendType.handyStrokerStreamingLan;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Disconnect device?'),
-        content: const Text(
-          'Reconnecting requires scanning for the device again.',
+        title: Text(lan ? 'Disconnect Handy' : 'Disconnect device?'),
+        scrollable: lan,
+        insetPadding: lan
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+            : null,
+        content: SizedBox(
+          width: lan ? 380 : null,
+          child: Text(
+            backend?.disconnectMessage ?? 'Playback on the device will stop.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Disconnect'),
-          ),
+          if (lan)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Disconnect'),
+            )
+          else
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Disconnect'),
+            ),
         ],
       ),
     );
@@ -50,6 +67,7 @@ class ConnectionButton extends StatelessWidget {
         final backend = playerModel.playerBackend.value;
         final isConnecting = backend?.isConnecting.value ?? false;
         final isBluetooth = backend?.isBluetooth ?? true;
+        final setup = backend?.setupAction(context);
         final colorScheme = Theme.of(context).colorScheme;
 
         // Shared border so all three states keep the same footprint and swapping
@@ -62,7 +80,7 @@ class ConnectionButton extends StatelessWidget {
           ),
         );
 
-        Widget button(Widget icon, String label, VoidCallback onPressed) {
+        Widget button(Widget icon, String label, VoidCallback? onPressed) {
           if (compact) {
             return IconButton(icon: icon, tooltip: label, onPressed: onPressed);
           }
@@ -94,16 +112,27 @@ class ConnectionButton extends StatelessWidget {
           // backend down, aborting it.
           child = Tooltip(
             key: const ValueKey('connecting'),
-            message: 'Tap to cancel',
+            message: backend!.canCancelConnection
+                ? 'Tap to cancel'
+                : 'Please wait',
             child: button(
               const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
-              isBluetooth ? "Scanning…" : "Connecting…",
-              () => playerModel.disconnectBackend(),
+              backend.connectionProgress ??
+                  (isBluetooth ? "Scanning…" : "Connecting…"),
+              backend.canCancelConnection
+                  ? playerModel.disconnectBackend
+                  : null,
             ),
+          );
+        } else if (setup != null) {
+          child = button(
+            const Icon(Icons.add_link),
+            backend!.setupLabel,
+            setup,
           );
         } else {
           final connected = backend?.connected.value ?? false;

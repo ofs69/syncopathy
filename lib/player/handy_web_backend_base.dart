@@ -6,6 +6,7 @@ import 'package:syncopathy/helper/debouncer.dart';
 import 'package:syncopathy/model/json/handy_native_web_backend_settings.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
+import 'package:syncopathy/player/handy_firmware.dart';
 import 'package:syncopathy/player/handy_web.dart';
 import 'package:syncopathy/player/player_backend.dart';
 
@@ -71,6 +72,8 @@ abstract class HandyWebBackendBase extends PlayerBackend
       },
       child: Column(
         children: [
+          const Text(handyFirmwareRequirement),
+          const SizedBox(height: 8),
           if (kIsWeb) ...[
             const Text(
               'Handy HSP Web sends your connection key and script movement data to the Handy API. Your media stays on this device.',
@@ -114,10 +117,11 @@ abstract class HandyWebBackendBase extends PlayerBackend
     try {
       _isConnecting.value = true;
       await handy.disconnect();
-      await handy.connect(
+      final ready = await handy.connect(
         webSettings.connectionKey,
         webSettings.applicationKeyOverride ?? applicationKey,
       );
+      if (!ready) return;
       // TODO: this is jank
       handy.hspThresholdReached = (starving) =>
           hspThresholdReachedHandler?.call(starving);
@@ -128,7 +132,7 @@ abstract class HandyWebBackendBase extends PlayerBackend
   }
 
   @override
-  IHspCommands? get hspCommandTarget => handy;
+  IHspCommands? get hspCommandTarget => connected.value ? handy : null;
 }
 
 class _ConnectionKeyField extends StatefulWidget {

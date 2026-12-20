@@ -66,6 +66,15 @@ abstract class PlayerBackend with EffectDispose {
 
   bool get isBluetooth;
 
+  /// Optional guided setup and progress text for the toolbar.
+  VoidCallback? setupAction(BuildContext context) => null;
+  String get setupLabel => 'Set up LAN';
+  String? get connectionProgress => null;
+  bool get canCancelConnection => true;
+  String get disconnectMessage => isBluetooth
+      ? 'Reconnecting requires scanning for the device again.'
+      : 'Playback on the device will stop. You can reconnect at any time.';
+
   final PlayerBackendType backendType;
 
   // HACK: this should be readonly

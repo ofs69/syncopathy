@@ -5,10 +5,10 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   media_kit_libs_linux
-  media_kit_video
   objectbox_flutter_libs
   screen_retriever_linux
   url_launcher_linux
+  media_kit_video
   window_manager
 )
 

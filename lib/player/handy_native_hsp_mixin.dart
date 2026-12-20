@@ -372,6 +372,19 @@ mixin HandyNativeHspMixin
 
   final _loopChangeDebouncer = Debouncer(milliseconds: 200);
 
+  @override
+  Future<void> dispose() {
+    _cancelPendingCommands();
+    return super.dispose();
+  }
+
+  void _cancelPendingCommands() {
+    _cancelSyncTimer();
+    _internalHandyPlayStateDebouncer.cancel();
+    _loopChangeDebouncer.cancel();
+    _eagerBufferThrottle.cancel();
+  }
+
   List<Function()> addEffects() {
     return [
       effect(() {
@@ -380,7 +393,10 @@ mixin HandyNativeHspMixin
         // Tracked so switching the target while Home Mode is on re-parks the
         // device instead of leaving it at the previous end.
         final homeTarget = settingsModel.homeTarget.value;
-        if (!isConnected) return;
+        if (!isConnected) {
+          _cancelPendingCommands();
+          return;
+        }
         untracked(() {
           if (homeMode) {
             hspStop(); // stop
@@ -417,14 +433,14 @@ mixin HandyNativeHspMixin
       effect(() {
         final loop = timesource.loopFile.value;
         final homeMode = settingsModel.homeDeviceEnabled.value;
-        if (!homeMode) {
+        if (connected.value && !homeMode) {
           untracked(() => _loopChanged(loop));
         }
       }),
       effect(() {
         final isSeeking = timesource.seeking.value;
         final homeMode = settingsModel.homeDeviceEnabled.value;
-        if (!homeMode) {
+        if (connected.value && !homeMode) {
           untracked(() => _seeking(isSeeking));
         }
       }),
@@ -818,13 +834,10 @@ mixin HandyNativeHspMixin
 
   void _resetInternalState(bool flush) {
     _internalActionBuffer.reset();
-    // A buffering call still waiting on the throttle was meant for the buffer
-    // being thrown away.
-    _eagerBufferThrottle.cancel();
+    // Delayed commands belong to the stream being thrown away.
+    _cancelPendingCommands();
     if (!flush) _internalHandyPlaying = false;
     _bufferedActionsReference = null;
-    _syncTimer?.cancel();
-    _syncTimer = null;
     _syncCounter = 0;
     debugPlaybackDelta.value = 0;
   }

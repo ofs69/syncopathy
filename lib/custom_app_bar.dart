@@ -46,8 +46,7 @@ class CustomAppBarState extends State<CustomAppBar> {
     final batteryModel = context.read<BatteryModel>();
     final playerModel = context.read<PlayerModel>();
 
-    final hasBattery = batteryModel.hasBattery.value;
-    final chargerConnected = batteryModel.chargerConnected.value;
+    final power = batteryModel.power.value;
     final currentPlaylist = player.currentPlaylist.value;
     final currentlyOpen = playerModel.currentlyOpen.value;
 
@@ -101,19 +100,9 @@ class CustomAppBarState extends State<CustomAppBar> {
           const PlaylistControls(),
           const SizedBox(width: 4),
         ],
-        if (hasBattery && compact)
-          Tooltip(
-            message: '${batteryModel.batteryLevel.value}%',
-            child: Icon(
-              chargerConnected
-                  ? Icons.battery_charging_full
-                  : Icons.battery_full,
-            ),
-          )
-        else if (hasBattery)
-          _buildBatteryIndicator(context, batteryModel, chargerConnected),
+        if (power != null) _buildPowerIndicator(context, power, compact),
         if (!syncopathySimpleMode) media_library.hereSphereStatus(),
-        if (!syncopathySimpleMode || hasBattery) const SizedBox(width: 4),
+        if (!syncopathySimpleMode || power != null) const SizedBox(width: 4),
         ConnectionButton(compact: compact),
         if (!compact) const SizedBox(width: 4),
 
@@ -148,34 +137,47 @@ class CustomAppBarState extends State<CustomAppBar> {
     );
   }
 
-  Widget _buildBatteryIndicator(
+  Widget _buildPowerIndicator(
     BuildContext context,
-    BatteryModel batteryModel,
-    bool chargerConnected,
+    PowerStatus power,
+    bool compact,
   ) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          child: Text(
-            '${batteryModel.batteryLevel.value.toString().padLeft(3, ' ')}%',
-            textAlign: TextAlign.end, // Aligns text against the icon
-            style: const TextStyle(
-              fontFamily: AppFonts.mono,
-              fontFeatures: [FontFeature.tabularFigures()],
+    final level = power.level;
+    final error = Theme.of(context).colorScheme.error;
+    return Tooltip(
+      message: power.details,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (level != null && !compact) ...[
+            Text(
+              "${level.toString().padLeft(3, ' ')}%",
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontFamily: AppFonts.mono,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
+            const SizedBox(width: 4),
+          ],
+          Icon(
+            power.warning
+                ? Icons.warning_amber_rounded
+                : level == null
+                ? Icons.power
+                : power.charging
+                ? Icons.battery_charging_full
+                : Icons.battery_full,
+            color: power.warning
+                ? error
+                : power.charging
+                ? successColor
+                : level != null && level < lowBatteryThreshold
+                ? error
+                : null,
           ),
-        ),
-        const SizedBox(width: 4), // Small gap between text and icon
-        Icon(
-          chargerConnected ? Icons.battery_charging_full : Icons.battery_full,
-          color: chargerConnected
-              ? successColor
-              : (batteryModel.batteryLevel.value < lowBatteryThreshold
-                    ? Theme.of(context).colorScheme.error
-                    : null),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

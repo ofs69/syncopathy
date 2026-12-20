@@ -1,4 +1,4 @@
-// Auto-generated on 2026-10-10 12:08:16
+// Auto-generated on 2026-11-11 09:17:34
 syntax = "proto3";
 package hdy_rpc;
 import "constants.proto";

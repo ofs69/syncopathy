@@ -1,4 +1,4 @@
-// Auto-generated on 2026-10-10 12:08:16
+// Auto-generated on 2026-11-11 09:17:34
 syntax = "proto3";
 package hdy_rpc;
 import "notifications.proto";
@@ -60,6 +60,23 @@ message Notification{
         NotificationSettingsChanged notification_settings_changed = 2000; //Added in FW4.1.0
     }
     uint32 id = 2; //Added in FW 4.0.14
+}
+// Onboarding extensions documented by Handy Local (Archon-Dev).
+// The public RPC schema omits these. GET returns only fields 1-6.
+message RequestSettingsServerGet {}
+message ServerSettings {
+    int32 environment = 1;
+    string custom_server_host = 2;
+    uint32 custom_server_port = 3;
+    string custom_server_path = 4;
+    string custom_server_query = 5;
+    int32 custom_server_certificate_type = 6;
+    bool has_environment = 7;
+    bool has_custom_server_host = 8;
+    bool has_custom_server_port = 9;
+    bool has_custom_server_path = 10;
+    bool has_custom_server_query = 11;
+    bool has_custom_server_certificate_type = 12;
 }
 message Request {
     oneof params {
@@ -132,6 +149,7 @@ message Request {
         RequestSlideProfileTuningGet request_slide_profile_tuning_get = 855; //Added in FW4.4
         RequestSlideMaintResultGet request_slide_maint_result_get = 856; //Added in FW4.4 - last maintenance test results (582/583)
         RequestSliderEndMove request_slider_end_move = 857; //Added in FW4.4 - park the carriage at a physical end in any mode (stops what runs, keeps the mode)
+        RequestFfCalibrationGet request_ff_calibration_get = 859; //Added in FW4.4 - ff calibration state + last run
         //HSP - 860
         RequestHspSetup request_hsp_setup = 860;
         RequestHspAdd request_hsp_add = 861;
@@ -169,6 +187,8 @@ message Request {
         RequestSettingsRegulatorGet request_settings_regulator_get = 2015; //Added in FW4.4
         RequestSettingsHallGet request_settings_hall_get = 2017; //Added in FW4.4
         RequestSlideProfileGet request_slide_profile_get = 2019; //Added in FW4.4
+        RequestSettingsServerGet request_settings_server_get = 2011;
+        ServerSettings request_settings_server_set = 2012;
     }
     uint32 id = 2;
 }
@@ -234,6 +254,7 @@ message Response {
         ResponseSlideSnapshotGet response_slide_snapshot_get = 853; //Added in FW4.4
         ResponseSlideProfileTuningGet response_slide_profile_tuning_get = 855; //Added in FW4.4
         ResponseSlideMaintResultGet response_slide_maint_result_get = 856; //Added in FW4.4
+        ResponseFfCalibrationGet response_ff_calibration_get = 859; //Added in FW4.4
         //HSP - 860
         ResponseHspSetup response_hsp_setup = 860;
         ResponseHspAdd response_hsp_add = 861;
@@ -268,6 +289,7 @@ message Response {
         ResponseSettingsRegulatorGet response_settings_regulator_get = 2015; //Added in FW4.4
         ResponseSettingsHallGet response_settings_hall_get = 2017; //Added in FW4.4
         ResponseSlideProfileGet response_slide_profile_get = 2019; //Added in FW4.4
+        ServerSettings response_settings_server_get = 2011;
     }
     Error error = 2;
 }

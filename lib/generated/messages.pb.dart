@@ -7793,7 +7793,7 @@ class ResponseSlideSnapshotGet extends $pb.GeneratedMessage {
   void clearExpectedPos() => $_clearField(14);
 
   /// Controller decomposition (FW4.4): on a run record ff + p_term + d_term + kick + trim = the
-  /// output BEFORE the clamps (min/max, soft start, slew, overspeed brake), so output minus that
+  /// output BEFORE the clamps (min/max output clamp, overspeed brake), so output minus that
   /// sum is what the clamps took this tick. All 0 on turn-phase records.
   @$pb.TagNumber(15)
   $core.double get ff => $_getN(14);
@@ -7841,9 +7841,10 @@ class ResponseSlideSnapshotGet extends $pb.GeneratedMessage {
   void clearDtUs() => $_clearField(19);
 
   /// Per-tick state bits: 1 deadband (P/I/D saw 0), 2 trim frozen at max (anti-windup), 4 trim frozen
-  /// at min, 8 soft-start capped the output, 16 slew limiter capped the output, 32 overspeed brake
-  /// active (pulled trim AND output), 64 speed from the estimator (timeout tick, no fresh Hall edge),
-  /// 128 ff+P+D+kick+trim hit the xMin/xMaxSpeedTheoretical clamp.
+  /// at min, 8 underspeed boost added output, 16 end guard cut the drive (set on the phase 7 record),
+  /// 32 overspeed brake active (pulled trim AND output), 64 speed from the estimator (timeout tick,
+  /// no fresh Hall edge), 128 ff+P+D+kick+trim hit the xMin/xMaxSpeedTheoretical clamp.
+  /// NB! Bits 8 and 16 meant soft start / slew limiter before FW4.4 (both removed).
   @$pb.TagNumber(20)
   $core.int get flags => $_getIZ(19);
   @$pb.TagNumber(20)
@@ -11075,6 +11076,13 @@ class ResponseSettingsRegulatorGet extends $pb.GeneratedMessage {
     $core.double? underspeedMargin,
     $core.double? underspeedGain,
     $core.double? turnFadeMs,
+    $core.int? signedError,
+    $core.int? turnInstantFlip,
+    $core.double? speedWindowMs,
+    $core.double? controlPeriodMs,
+    $core.double? maxPower,
+    $core.int? hampStopOnTarget,
+    $core.double? hspCatchupFactor,
   }) {
     final result = create();
     if (profileId != null) result.profileId = profileId;
@@ -11119,6 +11127,13 @@ class ResponseSettingsRegulatorGet extends $pb.GeneratedMessage {
     if (underspeedMargin != null) result.underspeedMargin = underspeedMargin;
     if (underspeedGain != null) result.underspeedGain = underspeedGain;
     if (turnFadeMs != null) result.turnFadeMs = turnFadeMs;
+    if (signedError != null) result.signedError = signedError;
+    if (turnInstantFlip != null) result.turnInstantFlip = turnInstantFlip;
+    if (speedWindowMs != null) result.speedWindowMs = speedWindowMs;
+    if (controlPeriodMs != null) result.controlPeriodMs = controlPeriodMs;
+    if (maxPower != null) result.maxPower = maxPower;
+    if (hampStopOnTarget != null) result.hampStopOnTarget = hampStopOnTarget;
+    if (hspCatchupFactor != null) result.hspCatchupFactor = hspCatchupFactor;
     return result;
   }
 
@@ -11196,6 +11211,19 @@ class ResponseSettingsRegulatorGet extends $pb.GeneratedMessage {
     ..aD(45, _omitFieldNames ? '' : 'underspeedGain',
         fieldType: $pb.PbFieldType.OF)
     ..aD(46, _omitFieldNames ? '' : 'turnFadeMs', fieldType: $pb.PbFieldType.OF)
+    ..aI(47, _omitFieldNames ? '' : 'signedError',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(48, _omitFieldNames ? '' : 'turnInstantFlip',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aD(49, _omitFieldNames ? '' : 'speedWindowMs',
+        fieldType: $pb.PbFieldType.OF)
+    ..aD(50, _omitFieldNames ? '' : 'controlPeriodMs',
+        fieldType: $pb.PbFieldType.OF)
+    ..aD(51, _omitFieldNames ? '' : 'maxPower', fieldType: $pb.PbFieldType.OF)
+    ..aI(52, _omitFieldNames ? '' : 'hampStopOnTarget',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aD(53, _omitFieldNames ? '' : 'hspCatchupFactor',
+        fieldType: $pb.PbFieldType.OF)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -11220,6 +11248,12 @@ class ResponseSettingsRegulatorGet extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<ResponseSettingsRegulatorGet>(create);
   static ResponseSettingsRegulatorGet? _defaultInstance;
 
+  /// DEPRECATED - TO BE REMOVED after FW4.4 (2026-11-11): the 17 fields tagged DEPRECATED below (kd, error_deadband,
+  /// derivative_alpha, the six turn_reverse_* / turn_post_reverse_brake_ms fields, turn_power_scale_back,
+  /// underspeed_margin, underspeed_gain, turn_fade_ms, signed_error, turn_instant_flip, speed_window_ms,
+  /// control_period_ms). They still work and read back as before: the firmware keeps them for local testing in this
+  /// release. Clients HIDE their controls (do not delete them). Planned removal: Get answers 0, Set accepts and
+  /// ignores them, the field numbers get reserved. Until then keep turn_power_scale_back equal to turn_power_scale.
   @$pb.TagNumber(1)
   $core.int get profileId => $_getIZ(0);
   @$pb.TagNumber(1)
@@ -11586,6 +11620,71 @@ class ResponseSettingsRegulatorGet extends $pb.GeneratedMessage {
   $core.bool hasTurnFadeMs() => $_has(34);
   @$pb.TagNumber(46)
   void clearTurnFadeMs() => $_clearField(46);
+
+  /// FW3 MECHANICS AS SETTINGS (Added in FW4.4, 2026-10-23): each field is one mechanism of FW 3.2.3's slide loop,
+  /// settable on its own. Every DEFAULT is the FW4.4 loop unchanged; FW3's value in [brackets]. Combine them freely.
+  @$pb.TagNumber(47)
+  $core.int get signedError => $_getIZ(35);
+  @$pb.TagNumber(47)
+  set signedError($core.int value) => $_setUnsignedInt32(35, value);
+  @$pb.TagNumber(47)
+  $core.bool hasSignedError() => $_has(35);
+  @$pb.TagNumber(47)
+  void clearSignedError() => $_clearField(47);
+
+  @$pb.TagNumber(48)
+  $core.int get turnInstantFlip => $_getIZ(36);
+  @$pb.TagNumber(48)
+  set turnInstantFlip($core.int value) => $_setUnsignedInt32(36, value);
+  @$pb.TagNumber(48)
+  $core.bool hasTurnInstantFlip() => $_has(36);
+  @$pb.TagNumber(48)
+  void clearTurnInstantFlip() => $_clearField(48);
+
+  @$pb.TagNumber(49)
+  $core.double get speedWindowMs => $_getN(37);
+  @$pb.TagNumber(49)
+  set speedWindowMs($core.double value) => $_setFloat(37, value);
+  @$pb.TagNumber(49)
+  $core.bool hasSpeedWindowMs() => $_has(37);
+  @$pb.TagNumber(49)
+  void clearSpeedWindowMs() => $_clearField(49);
+
+  @$pb.TagNumber(50)
+  $core.double get controlPeriodMs => $_getN(38);
+  @$pb.TagNumber(50)
+  set controlPeriodMs($core.double value) => $_setFloat(38, value);
+  @$pb.TagNumber(50)
+  $core.bool hasControlPeriodMs() => $_has(38);
+  @$pb.TagNumber(50)
+  void clearControlPeriodMs() => $_clearField(50);
+
+  @$pb.TagNumber(51)
+  $core.double get maxPower => $_getN(39);
+  @$pb.TagNumber(51)
+  set maxPower($core.double value) => $_setFloat(39, value);
+  @$pb.TagNumber(51)
+  $core.bool hasMaxPower() => $_has(39);
+  @$pb.TagNumber(51)
+  void clearMaxPower() => $_clearField(51);
+
+  @$pb.TagNumber(52)
+  $core.int get hampStopOnTarget => $_getIZ(40);
+  @$pb.TagNumber(52)
+  set hampStopOnTarget($core.int value) => $_setUnsignedInt32(40, value);
+  @$pb.TagNumber(52)
+  $core.bool hasHampStopOnTarget() => $_has(40);
+  @$pb.TagNumber(52)
+  void clearHampStopOnTarget() => $_clearField(52);
+
+  @$pb.TagNumber(53)
+  $core.double get hspCatchupFactor => $_getN(41);
+  @$pb.TagNumber(53)
+  set hspCatchupFactor($core.double value) => $_setFloat(41, value);
+  @$pb.TagNumber(53)
+  $core.bool hasHspCatchupFactor() => $_has(41);
+  @$pb.TagNumber(53)
+  void clearHspCatchupFactor() => $_clearField(53);
 }
 
 class RegulatorEffective extends $pb.GeneratedMessage {
@@ -13053,11 +13152,13 @@ class ResponseSlideMaintResultGet extends $pb.GeneratedMessage {
     SlideMaintUniformityResult? uniformity,
     SlideMaintMaxSpeedResult? maxSpeed,
     $core.bool? running,
+    SlideMaintFfCalResult? ffCalibration,
   }) {
     final result = create();
     if (uniformity != null) result.uniformity = uniformity;
     if (maxSpeed != null) result.maxSpeed = maxSpeed;
     if (running != null) result.running = running;
+    if (ffCalibration != null) result.ffCalibration = ffCalibration;
     return result;
   }
 
@@ -13079,6 +13180,8 @@ class ResponseSlideMaintResultGet extends $pb.GeneratedMessage {
     ..aOM<SlideMaintMaxSpeedResult>(2, _omitFieldNames ? '' : 'maxSpeed',
         subBuilder: SlideMaintMaxSpeedResult.create)
     ..aOB(3, _omitFieldNames ? '' : 'running')
+    ..aOM<SlideMaintFfCalResult>(4, _omitFieldNames ? '' : 'ffCalibration',
+        subBuilder: SlideMaintFfCalResult.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -13133,6 +13236,792 @@ class ResponseSlideMaintResultGet extends $pb.GeneratedMessage {
   $core.bool hasRunning() => $_has(2);
   @$pb.TagNumber(3)
   void clearRunning() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  SlideMaintFfCalResult get ffCalibration => $_getN(3);
+  @$pb.TagNumber(4)
+  set ffCalibration(SlideMaintFfCalResult value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFfCalibration() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFfCalibration() => $_clearField(4);
+  @$pb.TagNumber(4)
+  SlideMaintFfCalResult ensureFfCalibration() => $_ensure(3);
+}
+
+/// One level of the ff calibration (584) in one direction. Added in FW4.4
+class SlideMaintFfPoint extends $pb.GeneratedMessage {
+  factory SlideMaintFfPoint({
+    $core.double? output,
+    $core.double? speed,
+    $core.bool? steady,
+  }) {
+    final result = create();
+    if (output != null) result.output = output;
+    if (speed != null) result.speed = speed;
+    if (steady != null) result.steady = steady;
+    return result;
+  }
+
+  SlideMaintFfPoint._();
+
+  factory SlideMaintFfPoint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SlideMaintFfPoint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SlideMaintFfPoint',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..aD(1, _omitFieldNames ? '' : 'output', fieldType: $pb.PbFieldType.OF)
+    ..aD(2, _omitFieldNames ? '' : 'speed', fieldType: $pb.PbFieldType.OF)
+    ..aOB(3, _omitFieldNames ? '' : 'steady')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfPoint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfPoint copyWith(void Function(SlideMaintFfPoint) updates) =>
+      super.copyWith((message) => updates(message as SlideMaintFfPoint))
+          as SlideMaintFfPoint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfPoint create() => SlideMaintFfPoint._();
+  @$core.override
+  SlideMaintFfPoint createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfPoint getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SlideMaintFfPoint>(create);
+  static SlideMaintFfPoint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.double get output => $_getN(0);
+  @$pb.TagNumber(1)
+  set output($core.double value) => $_setFloat(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOutput() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOutput() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get speed => $_getN(1);
+  @$pb.TagNumber(2)
+  set speed($core.double value) => $_setFloat(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSpeed() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSpeed() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get steady => $_getBF(2);
+  @$pb.TagNumber(3)
+  set steady($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSteady() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSteady() => $_clearField(3);
+}
+
+/// output = gain x speed + offset, fitted over the steady points of one direction. Added in FW4.4
+class SlideMaintFfLine extends $pb.GeneratedMessage {
+  factory SlideMaintFfLine({
+    $core.double? gain,
+    $core.double? offset,
+    $core.double? rms,
+    $core.int? points,
+  }) {
+    final result = create();
+    if (gain != null) result.gain = gain;
+    if (offset != null) result.offset = offset;
+    if (rms != null) result.rms = rms;
+    if (points != null) result.points = points;
+    return result;
+  }
+
+  SlideMaintFfLine._();
+
+  factory SlideMaintFfLine.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SlideMaintFfLine.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SlideMaintFfLine',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..aD(1, _omitFieldNames ? '' : 'gain', fieldType: $pb.PbFieldType.OF)
+    ..aD(2, _omitFieldNames ? '' : 'offset', fieldType: $pb.PbFieldType.OF)
+    ..aD(3, _omitFieldNames ? '' : 'rms', fieldType: $pb.PbFieldType.OF)
+    ..aI(4, _omitFieldNames ? '' : 'points', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfLine clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfLine copyWith(void Function(SlideMaintFfLine) updates) =>
+      super.copyWith((message) => updates(message as SlideMaintFfLine))
+          as SlideMaintFfLine;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfLine create() => SlideMaintFfLine._();
+  @$core.override
+  SlideMaintFfLine createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfLine getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SlideMaintFfLine>(create);
+  static SlideMaintFfLine? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.double get gain => $_getN(0);
+  @$pb.TagNumber(1)
+  set gain($core.double value) => $_setFloat(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGain() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGain() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get offset => $_getN(1);
+  @$pb.TagNumber(2)
+  set offset($core.double value) => $_setFloat(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOffset() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOffset() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.double get rms => $_getN(2);
+  @$pb.TagNumber(3)
+  set rms($core.double value) => $_setFloat(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRms() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRms() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get points => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set points($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPoints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPoints() => $_clearField(4);
+}
+
+/// Added in FW4.4 (2026-10-15)
+class SlideMaintFfCalResult extends $pb.GeneratedMessage {
+  factory SlideMaintFfCalResult({
+    $core.int? result,
+    $core.double? lo,
+    $core.double? hi,
+    $core.double? vMin,
+    $core.double? vMax,
+    $core.double? brakeK,
+    $core.int? levels,
+    $core.Iterable<SlideMaintFfPoint>? forward,
+    $core.Iterable<SlideMaintFfPoint>? backward,
+    SlideMaintFfLine? lineForward,
+    SlideMaintFfLine? lineBackward,
+    $core.double? gain,
+    $core.double? offset,
+    $core.double? gainDelta,
+    $core.double? offsetDelta,
+    $core.double? liveGain,
+    $core.double? liveOffset,
+    $core.double? liveGainDelta,
+    $core.double? liveOffsetDelta,
+    SlideMaintVerdict? verdict,
+    $core.double? tempC,
+    $core.int? timestampMs,
+  }) {
+    final result$ = create();
+    if (result != null) result$.result = result;
+    if (lo != null) result$.lo = lo;
+    if (hi != null) result$.hi = hi;
+    if (vMin != null) result$.vMin = vMin;
+    if (vMax != null) result$.vMax = vMax;
+    if (brakeK != null) result$.brakeK = brakeK;
+    if (levels != null) result$.levels = levels;
+    if (forward != null) result$.forward.addAll(forward);
+    if (backward != null) result$.backward.addAll(backward);
+    if (lineForward != null) result$.lineForward = lineForward;
+    if (lineBackward != null) result$.lineBackward = lineBackward;
+    if (gain != null) result$.gain = gain;
+    if (offset != null) result$.offset = offset;
+    if (gainDelta != null) result$.gainDelta = gainDelta;
+    if (offsetDelta != null) result$.offsetDelta = offsetDelta;
+    if (liveGain != null) result$.liveGain = liveGain;
+    if (liveOffset != null) result$.liveOffset = liveOffset;
+    if (liveGainDelta != null) result$.liveGainDelta = liveGainDelta;
+    if (liveOffsetDelta != null) result$.liveOffsetDelta = liveOffsetDelta;
+    if (verdict != null) result$.verdict = verdict;
+    if (tempC != null) result$.tempC = tempC;
+    if (timestampMs != null) result$.timestampMs = timestampMs;
+    return result$;
+  }
+
+  SlideMaintFfCalResult._();
+
+  factory SlideMaintFfCalResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SlideMaintFfCalResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SlideMaintFfCalResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..aI(1, _omitFieldNames ? '' : 'result')
+    ..aD(2, _omitFieldNames ? '' : 'lo', fieldType: $pb.PbFieldType.OF)
+    ..aD(3, _omitFieldNames ? '' : 'hi', fieldType: $pb.PbFieldType.OF)
+    ..aD(4, _omitFieldNames ? '' : 'vMin', fieldType: $pb.PbFieldType.OF)
+    ..aD(5, _omitFieldNames ? '' : 'vMax', fieldType: $pb.PbFieldType.OF)
+    ..aD(6, _omitFieldNames ? '' : 'brakeK', fieldType: $pb.PbFieldType.OF)
+    ..aI(7, _omitFieldNames ? '' : 'levels', fieldType: $pb.PbFieldType.OU3)
+    ..pPM<SlideMaintFfPoint>(8, _omitFieldNames ? '' : 'forward',
+        subBuilder: SlideMaintFfPoint.create)
+    ..pPM<SlideMaintFfPoint>(9, _omitFieldNames ? '' : 'backward',
+        subBuilder: SlideMaintFfPoint.create)
+    ..aOM<SlideMaintFfLine>(10, _omitFieldNames ? '' : 'lineForward',
+        subBuilder: SlideMaintFfLine.create)
+    ..aOM<SlideMaintFfLine>(11, _omitFieldNames ? '' : 'lineBackward',
+        subBuilder: SlideMaintFfLine.create)
+    ..aD(12, _omitFieldNames ? '' : 'gain', fieldType: $pb.PbFieldType.OF)
+    ..aD(13, _omitFieldNames ? '' : 'offset', fieldType: $pb.PbFieldType.OF)
+    ..aD(14, _omitFieldNames ? '' : 'gainDelta', fieldType: $pb.PbFieldType.OF)
+    ..aD(15, _omitFieldNames ? '' : 'offsetDelta',
+        fieldType: $pb.PbFieldType.OF)
+    ..aD(16, _omitFieldNames ? '' : 'liveGain', fieldType: $pb.PbFieldType.OF)
+    ..aD(17, _omitFieldNames ? '' : 'liveOffset', fieldType: $pb.PbFieldType.OF)
+    ..aD(18, _omitFieldNames ? '' : 'liveGainDelta',
+        fieldType: $pb.PbFieldType.OF)
+    ..aD(19, _omitFieldNames ? '' : 'liveOffsetDelta',
+        fieldType: $pb.PbFieldType.OF)
+    ..aE<SlideMaintVerdict>(20, _omitFieldNames ? '' : 'verdict',
+        enumValues: SlideMaintVerdict.values)
+    ..aD(21, _omitFieldNames ? '' : 'tempC', fieldType: $pb.PbFieldType.OF)
+    ..aI(22, _omitFieldNames ? '' : 'timestampMs',
+        fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfCalResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SlideMaintFfCalResult copyWith(
+          void Function(SlideMaintFfCalResult) updates) =>
+      super.copyWith((message) => updates(message as SlideMaintFfCalResult))
+          as SlideMaintFfCalResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfCalResult create() => SlideMaintFfCalResult._();
+  @$core.override
+  SlideMaintFfCalResult createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static SlideMaintFfCalResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SlideMaintFfCalResult>(create);
+  static SlideMaintFfCalResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get result => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set result($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResult() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResult() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get lo => $_getN(1);
+  @$pb.TagNumber(2)
+  set lo($core.double value) => $_setFloat(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLo() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLo() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.double get hi => $_getN(2);
+  @$pb.TagNumber(3)
+  set hi($core.double value) => $_setFloat(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHi() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHi() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.double get vMin => $_getN(3);
+  @$pb.TagNumber(4)
+  set vMin($core.double value) => $_setFloat(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVMin() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVMin() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.double get vMax => $_getN(4);
+  @$pb.TagNumber(5)
+  set vMax($core.double value) => $_setFloat(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasVMax() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearVMax() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.double get brakeK => $_getN(5);
+  @$pb.TagNumber(6)
+  set brakeK($core.double value) => $_setFloat(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBrakeK() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBrakeK() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get levels => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set levels($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLevels() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLevels() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<SlideMaintFfPoint> get forward => $_getList(7);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<SlideMaintFfPoint> get backward => $_getList(8);
+
+  @$pb.TagNumber(10)
+  SlideMaintFfLine get lineForward => $_getN(9);
+  @$pb.TagNumber(10)
+  set lineForward(SlideMaintFfLine value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasLineForward() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearLineForward() => $_clearField(10);
+  @$pb.TagNumber(10)
+  SlideMaintFfLine ensureLineForward() => $_ensure(9);
+
+  @$pb.TagNumber(11)
+  SlideMaintFfLine get lineBackward => $_getN(10);
+  @$pb.TagNumber(11)
+  set lineBackward(SlideMaintFfLine value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLineBackward() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLineBackward() => $_clearField(11);
+  @$pb.TagNumber(11)
+  SlideMaintFfLine ensureLineBackward() => $_ensure(10);
+
+  /// The fit in the regulator's form - what RequestFfCalibrationApply writes:
+  /// feedforward_gain/offset = the mean of the two lines, feedforward_gain/offset_delta = half
+  /// their difference (forward gets +delta, backward -delta)
+  @$pb.TagNumber(12)
+  $core.double get gain => $_getN(11);
+  @$pb.TagNumber(12)
+  set gain($core.double value) => $_setFloat(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasGain() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearGain() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.double get offset => $_getN(12);
+  @$pb.TagNumber(13)
+  set offset($core.double value) => $_setFloat(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasOffset() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearOffset() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.double get gainDelta => $_getN(13);
+  @$pb.TagNumber(14)
+  set gainDelta($core.double value) => $_setFloat(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasGainDelta() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearGainDelta() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.double get offsetDelta => $_getN(14);
+  @$pb.TagNumber(15)
+  set offsetDelta($core.double value) => $_setFloat(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasOffsetDelta() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearOffsetDelta() => $_clearField(15);
+
+  /// The live line when the run started (to show "before -> after")
+  @$pb.TagNumber(16)
+  $core.double get liveGain => $_getN(15);
+  @$pb.TagNumber(16)
+  set liveGain($core.double value) => $_setFloat(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasLiveGain() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearLiveGain() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.double get liveOffset => $_getN(16);
+  @$pb.TagNumber(17)
+  set liveOffset($core.double value) => $_setFloat(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasLiveOffset() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearLiveOffset() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $core.double get liveGainDelta => $_getN(17);
+  @$pb.TagNumber(18)
+  set liveGainDelta($core.double value) => $_setFloat(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasLiveGainDelta() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearLiveGainDelta() => $_clearField(18);
+
+  @$pb.TagNumber(19)
+  $core.double get liveOffsetDelta => $_getN(18);
+  @$pb.TagNumber(19)
+  set liveOffsetDelta($core.double value) => $_setFloat(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasLiveOffsetDelta() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearLiveOffsetDelta() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  SlideMaintVerdict get verdict => $_getN(19);
+  @$pb.TagNumber(20)
+  set verdict(SlideMaintVerdict value) => $_setField(20, value);
+  @$pb.TagNumber(20)
+  $core.bool hasVerdict() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearVerdict() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.double get tempC => $_getN(20);
+  @$pb.TagNumber(21)
+  set tempC($core.double value) => $_setFloat(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasTempC() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearTempC() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.int get timestampMs => $_getIZ(21);
+  @$pb.TagNumber(22)
+  set timestampMs($core.int value) => $_setUnsignedInt32(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasTimestampMs() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearTimestampMs() => $_clearField(22);
+}
+
+/// 859 - Feedforward calibration state (read). Added in FW4.4 (2026-10-15)
+class RequestFfCalibrationGet extends $pb.GeneratedMessage {
+  factory RequestFfCalibrationGet() => create();
+
+  RequestFfCalibrationGet._();
+
+  factory RequestFfCalibrationGet.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory RequestFfCalibrationGet.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RequestFfCalibrationGet',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestFfCalibrationGet clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestFfCalibrationGet copyWith(
+          void Function(RequestFfCalibrationGet) updates) =>
+      super.copyWith((message) => updates(message as RequestFfCalibrationGet))
+          as RequestFfCalibrationGet;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static RequestFfCalibrationGet create() => RequestFfCalibrationGet._();
+  @$core.override
+  RequestFfCalibrationGet createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static RequestFfCalibrationGet getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RequestFfCalibrationGet>(create);
+  static RequestFfCalibrationGet? _defaultInstance;
+}
+
+class ResponseFfCalibrationGet extends $pb.GeneratedMessage {
+  factory ResponseFfCalibrationGet({
+    FfCalibrationState? state,
+  }) {
+    final result = create();
+    if (state != null) result.state = state;
+    return result;
+  }
+
+  ResponseFfCalibrationGet._();
+
+  factory ResponseFfCalibrationGet.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory ResponseFfCalibrationGet.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResponseFfCalibrationGet',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..aOM<FfCalibrationState>(1, _omitFieldNames ? '' : 'state',
+        subBuilder: FfCalibrationState.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResponseFfCalibrationGet clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResponseFfCalibrationGet copyWith(
+          void Function(ResponseFfCalibrationGet) updates) =>
+      super.copyWith((message) => updates(message as ResponseFfCalibrationGet))
+          as ResponseFfCalibrationGet;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static ResponseFfCalibrationGet create() => ResponseFfCalibrationGet._();
+  @$core.override
+  ResponseFfCalibrationGet createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static ResponseFfCalibrationGet getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResponseFfCalibrationGet>(create);
+  static ResponseFfCalibrationGet? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  FfCalibrationState get state => $_getN(0);
+  @$pb.TagNumber(1)
+  set state(FfCalibrationState value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasState() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearState() => $_clearField(1);
+  @$pb.TagNumber(1)
+  FfCalibrationState ensureState() => $_ensure(0);
+}
+
+/// Added in FW4.4 (2026-10-15)
+class FfCalibrationState extends $pb.GeneratedMessage {
+  factory FfCalibrationState({
+    $core.bool? applied,
+    $core.double? gain,
+    $core.double? offset,
+    $core.double? gainDelta,
+    $core.double? offsetDelta,
+    $core.int? profileMask,
+    $core.double? rms,
+    SlideMaintVerdict? verdict,
+    $core.double? compiledGain,
+    $core.double? compiledOffset,
+    SlideMaintFfCalResult? lastRun,
+    $core.bool? running,
+  }) {
+    final result = create();
+    if (applied != null) result.applied = applied;
+    if (gain != null) result.gain = gain;
+    if (offset != null) result.offset = offset;
+    if (gainDelta != null) result.gainDelta = gainDelta;
+    if (offsetDelta != null) result.offsetDelta = offsetDelta;
+    if (profileMask != null) result.profileMask = profileMask;
+    if (rms != null) result.rms = rms;
+    if (verdict != null) result.verdict = verdict;
+    if (compiledGain != null) result.compiledGain = compiledGain;
+    if (compiledOffset != null) result.compiledOffset = compiledOffset;
+    if (lastRun != null) result.lastRun = lastRun;
+    if (running != null) result.running = running;
+    return result;
+  }
+
+  FfCalibrationState._();
+
+  factory FfCalibrationState.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory FfCalibrationState.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'FfCalibrationState',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hdy_rpc'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'applied')
+    ..aD(2, _omitFieldNames ? '' : 'gain', fieldType: $pb.PbFieldType.OF)
+    ..aD(3, _omitFieldNames ? '' : 'offset', fieldType: $pb.PbFieldType.OF)
+    ..aD(4, _omitFieldNames ? '' : 'gainDelta', fieldType: $pb.PbFieldType.OF)
+    ..aD(5, _omitFieldNames ? '' : 'offsetDelta', fieldType: $pb.PbFieldType.OF)
+    ..aI(6, _omitFieldNames ? '' : 'profileMask',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aD(7, _omitFieldNames ? '' : 'rms', fieldType: $pb.PbFieldType.OF)
+    ..aE<SlideMaintVerdict>(8, _omitFieldNames ? '' : 'verdict',
+        enumValues: SlideMaintVerdict.values)
+    ..aD(9, _omitFieldNames ? '' : 'compiledGain',
+        fieldType: $pb.PbFieldType.OF)
+    ..aD(10, _omitFieldNames ? '' : 'compiledOffset',
+        fieldType: $pb.PbFieldType.OF)
+    ..aOM<SlideMaintFfCalResult>(11, _omitFieldNames ? '' : 'lastRun',
+        subBuilder: SlideMaintFfCalResult.create)
+    ..aOB(12, _omitFieldNames ? '' : 'running')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FfCalibrationState clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  FfCalibrationState copyWith(void Function(FfCalibrationState) updates) =>
+      super.copyWith((message) => updates(message as FfCalibrationState))
+          as FfCalibrationState;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static FfCalibrationState create() => FfCalibrationState._();
+  @$core.override
+  FfCalibrationState createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static FfCalibrationState getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<FfCalibrationState>(create);
+  static FfCalibrationState? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get applied => $_getBF(0);
+  @$pb.TagNumber(1)
+  set applied($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasApplied() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearApplied() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get gain => $_getN(1);
+  @$pb.TagNumber(2)
+  set gain($core.double value) => $_setFloat(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGain() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGain() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.double get offset => $_getN(2);
+  @$pb.TagNumber(3)
+  set offset($core.double value) => $_setFloat(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOffset() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOffset() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.double get gainDelta => $_getN(3);
+  @$pb.TagNumber(4)
+  set gainDelta($core.double value) => $_setFloat(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGainDelta() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGainDelta() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.double get offsetDelta => $_getN(4);
+  @$pb.TagNumber(5)
+  set offsetDelta($core.double value) => $_setFloat(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOffsetDelta() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOffsetDelta() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get profileMask => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set profileMask($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasProfileMask() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearProfileMask() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.double get rms => $_getN(6);
+  @$pb.TagNumber(7)
+  set rms($core.double value) => $_setFloat(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRms() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRms() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  SlideMaintVerdict get verdict => $_getN(7);
+  @$pb.TagNumber(8)
+  set verdict(SlideMaintVerdict value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasVerdict() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearVerdict() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.double get compiledGain => $_getN(8);
+  @$pb.TagNumber(9)
+  set compiledGain($core.double value) => $_setFloat(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCompiledGain() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCompiledGain() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.double get compiledOffset => $_getN(9);
+  @$pb.TagNumber(10)
+  set compiledOffset($core.double value) => $_setFloat(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCompiledOffset() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCompiledOffset() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  SlideMaintFfCalResult get lastRun => $_getN(10);
+  @$pb.TagNumber(11)
+  set lastRun(SlideMaintFfCalResult value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLastRun() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLastRun() => $_clearField(11);
+  @$pb.TagNumber(11)
+  SlideMaintFfCalResult ensureLastRun() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  $core.bool get running => $_getBF(11);
+  @$pb.TagNumber(12)
+  set running($core.bool value) => $_setBool(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasRunning() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearRunning() => $_clearField(12);
 }
 
 /// 857 - Park the carriage at a PHYSICAL end (absolute bottom/top), e.g. so the

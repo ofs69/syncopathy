@@ -35,6 +35,12 @@ class FakeHspDevice implements IHspCommands {
       HspStateAdapterPlayState.hspStateNotInitialized;
   final List<FunscriptAction> points = [];
   int currentTime = 0;
+  double _fractionalMs = 0;
+  double playbackRate = 1;
+  bool loop = false;
+  bool pauseOnStarving = false;
+  int _tail = 0;
+  int _threshold = 0;
   final int maxPoints = 4000;
 
   final List<String> log = [];
@@ -64,7 +70,21 @@ class FakeHspDevice implements IHspCommands {
     final elapsed = nowMs - _nowMs;
     _nowMs = nowMs;
     if (playState == HspStateAdapterPlayState.hspStatePlaying) {
-      currentTime += elapsed;
+      final delta = elapsed * playbackRate + _fractionalMs;
+      currentTime += delta.truncate();
+      _fractionalMs = delta - delta.truncate();
+      if (points.isNotEmpty && currentTime >= points.last.at) {
+        final end = points.last.at;
+        if (loop && end > 0) {
+          currentTime %= end;
+          _report('<~ looping');
+        } else if (pauseOnStarving) {
+          currentTime = end;
+          playState = HspStateAdapterPlayState.hspStateStarving;
+          _report('<~ starving');
+          onThresholdReached?.call(true);
+        }
+      }
     }
     while (_inFlight.isNotEmpty && _inFlight.first.dueMs <= nowMs) {
       final cmd = _inFlight.removeAt(0);
@@ -104,13 +124,13 @@ class FakeHspDevice implements IHspCommands {
     currentTime: currentTime,
     points: points.length,
     currentPoint: 0,
-    pauseOnStarving: false,
+    pauseOnStarving: pauseOnStarving,
     maxPoints: maxPoints,
-    loop: false,
-    playbackRate: 1.0,
+    loop: loop,
+    playbackRate: playbackRate,
     streamId: streamId,
-    tailPointStreamIndex: 0,
-    tailPointStreamIndexThreshold: 0,
+    tailPointStreamIndex: _tail,
+    tailPointStreamIndexThreshold: _threshold,
   );
 
   @override
@@ -118,13 +138,22 @@ class FakeHspDevice implements IHspCommands {
     setupsSent.add(streamId!);
     _send('setup($streamId)', () {
       this.streamId = streamId;
+      currentTime = 0;
+      _fractionalMs = 0;
+      playbackRate = 1;
+      loop = false;
+      pauseOnStarving = false;
+      _tail = _threshold = 0;
       points.clear();
       playState = HspStateAdapterPlayState.hspStateStopped;
     });
   }
 
   @override
-  void hspFlush() => _send('flush', points.clear);
+  void hspFlush() => _send('flush', () {
+    points.clear();
+    _tail = _threshold = 0;
+  });
 
   @override
   void hspAdd(
@@ -139,6 +168,12 @@ class FakeHspDevice implements IHspCommands {
       () {
         if (flush) this.points.clear();
         this.points.addAll(copy);
+        _tail = tailPointStreamIndex ?? this.points.length - 1;
+        _threshold = tailPointThreshold ?? 0;
+        if (playState == HspStateAdapterPlayState.hspStateStarving &&
+            this.points.last.at > currentTime) {
+          playState = HspStateAdapterPlayState.hspStatePlaying;
+        }
       },
     );
   }
@@ -153,6 +188,10 @@ class FakeHspDevice implements IHspCommands {
     if (playState == HspStateAdapterPlayState.hspStateNotInitialized) return;
     playState = HspStateAdapterPlayState.hspStatePlaying;
     currentTime = startTime;
+    _fractionalMs = 0;
+    this.playbackRate = playbackRate;
+    this.loop = loop;
+    this.pauseOnStarving = pauseOnStarving;
   });
 
   @override
@@ -169,7 +208,11 @@ class FakeHspDevice implements IHspCommands {
 
   @override
   void hspCurrentTimeSet({required int currentTime, required double filter}) =>
-      _send('timeSet($currentTime)', () => this.currentTime = currentTime);
+      _send('timeSet($currentTime)', () {
+        // Firmware 4.4 treats zero as the default half correction.
+        final weight = filter == 0 ? 0.5 : filter;
+        this.currentTime += ((currentTime - this.currentTime) * weight).round();
+      });
 
   @override
   void hspStop() => _send('stop', () {
@@ -179,7 +222,7 @@ class FakeHspDevice implements IHspCommands {
   });
 
   @override
-  void hspLoop(bool loop) => _send('loop($loop)', () {});
+  void hspLoop(bool loop) => _send('loop($loop)', () => this.loop = loop);
 
   /// An HDSP command, as Home Mode sends to park the device. It takes the Handy
   /// out of HSP: the stream drops to 0 and the buffer goes, as the trace of a

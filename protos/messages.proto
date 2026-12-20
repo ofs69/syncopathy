@@ -1,4 +1,4 @@
-// Auto-generated on 2026-10-10 12:08:16
+// Auto-generated on 2026-11-11 09:17:34
 syntax = "proto3";
 package hdy_rpc;
 import "constants.proto";
@@ -88,7 +88,7 @@ message ResponseWifiStatusGet{
 message RequestWifiSet{
     string ssid = 1;
     string password = 2;
-    bool save = 3; //store in NVS (currently not used -> Alwaysed stored)
+    bool save = 3; //true = store in NVS. false = RAM only: the next connect (e.g. going online) reloads the stored network, so the new one is lost. Set true for normal use
 }
 //port for _hdy_pc_prov_config_config_apply is not needed since we can set the WiFi by OnlineModeSet
 //623 Port for _hdy_pc_prov_scan_start+result - Start wifi scan. Rembember to stop the scan when done! Returns OK if scan has started ok. Returns a scan complete notification when the scan is done.
@@ -192,7 +192,7 @@ message ResponseCapabilitiesGet{
     uint32 ble_mtu = 15; //Maximum MTU size for BLE communication. Added in FW4.2 - Default this to 512. 512 seems to be a hard cap in BLE.
     uint32 ws_buffer_size = 16; //Buffer size for Websocket communication in bytes. Added in FW4.2 - Default this to 2048. 6kb on PSRAM units after 4.2
     uint32 sensors = 17; //[uint8]Nr of position sensors in the sensor strip (0 = no sensor): IR beam-break sensors (S02) or MEMS force cells (S01; counted since 2026-10-06, a MEMS build reported 0 before) - Added in FW4.3
-    bool usb_voltage_measure = 18; //If the device measures its USB supply voltage (VBUS) and reports it via BatteryGet.usb_voltage. True on Oh, Handy 2, Handy 2.1 and eco; false on Handy 1 / 1.1. On battery-less devices (eco) the battery fields stay zero and not_supported_charger comes from the boot supply check. NB! FW4.3 reported true on eco ONLY - from FW4.4 it is true on every device with a VBUS reading. - Added in FW4.3
+    bool usb_voltage_measure = 18; //If the device measures its USB supply voltage (VBUS) and reports it via BatteryGet.usb_voltage. True on Oh, Handy 2, Handy 2.1 and Handy 2 Lite; false on Handy 1 / 1.1. On the battery-less Handy 2 Lite the battery fields stay zero and not_supported_charger is computed live from the VBUS reading (below the minimum supply). NB! FW4.3 reported true on the Handy 2 Lite ONLY - from FW4.4 it is true on every device with a VBUS reading. - Added in FW4.3
     bool battery_temperature_measure = 19; //If the device has a battery temperature sensor. False on boards with no pack NTC (Handy 2.1) - there BatteryGet.battery_temperature and .battery_temperature_adc_value are always 0 and SettingsBattery.battery_temp_offset does nothing, so hide them rather than showing a made-up number. Do NOT infer this from battery_driver. - Added in FW4.4
     bool sensor_force = 20; //If the sensor strip measures FORCE per cell (the S01 MEMS ribcage): SensorState.force is available (subscribe with RequestSensorNotificationSet.force), the mems_* fields of SettingsSensor apply and 810-818 answer. Show the force map only when true; on IR strips (S02) it is false and only bits/positions exist. Added in FW4.4 - WORK IN PROGRESS, not finalized
     uint32 sensor_sides = 21; //[uint8]Strip sides that measure the same axis: 2 = the folded IR strip (S02: side A rises from position 0 to the fold, side B falls back down, SensorState's master combines them per the master rule), 1 = ONE line (S01 MEMS ribcage: the strip is the master; position_abs/position_rel.side_a and contact_side_a mirror it for older clients, side_b and contact_side_b are always 0/false) - hide the side fields when 1. 0 = no sensor strip. Added in FW4.4
@@ -734,24 +734,25 @@ message ResponseSlideSnapshotGet{
     float trim = 6; //bounded integral trim, output units (RENAMED from integral in FW4.4 pre-release; same number)
     float output = 7; //output units
     float motor = 8; //[0-1] duty
-    uint32 phase = 9; //0 run 1 turn_brake 2 turn_reverse_brake 3 turn_fade 4 turn_done 5 overspeed_stop 6 turn_backlash
+    uint32 phase = 9; //0 run 1 turn_brake 2 turn_reverse_brake 3 turn_fade 4 turn_done 5 overspeed_stop 6 turn_backlash 7 end_guard_stop (the end guard cut the drive) 8 end_stall (pushed against an end the frame did not know; drive stopped, frame re-homed)
     uint32 dir = 10;
     uint32 target_dir = 11;
     float target_pos = 12; //[mm] NAN until the first position command
     uint32 current_time_ms = 13; //script playback clock; 0 = no live script
     float expected_pos = 14; //[mm] intended trajectory; NAN until the first position command
     //Controller decomposition (FW4.4): on a run record ff + p_term + d_term + kick + trim = the
-    //output BEFORE the clamps (min/max, soft start, slew, overspeed brake), so output minus that
+    //output BEFORE the clamps (min/max output clamp, overspeed brake), so output minus that
     //sum is what the clamps took this tick. All 0 on turn-phase records.
     float ff = 15; //feedforward line for the target, per direction
     float p_term = 16; //effective speed error x kp (0 inside the deadband)
     float d_term = 17; //filtered derivative x kd, after its clamp
-    float kick = 18; //decaying target kick
+    float kick = 18; //underspeed boost added this tick (since FW4.4; the target kick this field was named for was removed)
     uint32 dt_us = 19; //actual tick period [us] - ticks run on Hall edges or the 30 ms timeout
     //Per-tick state bits: 1 deadband (P/I/D saw 0), 2 trim frozen at max (anti-windup), 4 trim frozen
-    //at min, 8 soft-start capped the output, 16 slew limiter capped the output, 32 overspeed brake
-    //active (pulled trim AND output), 64 speed from the estimator (timeout tick, no fresh Hall edge),
-    //128 ff+P+D+kick+trim hit the xMin/xMaxSpeedTheoretical clamp.
+    //at min, 8 underspeed boost added output, 16 end guard cut the drive (set on the phase 7 record),
+    //32 overspeed brake active (pulled trim AND output), 64 speed from the estimator (timeout tick,
+    //no fresh Hall edge), 128 ff+P+D+kick+trim hit the xMin/xMaxSpeedTheoretical clamp.
+    //NB! Bits 8 and 16 meant soft start / slew limiter before FW4.4 (both removed).
     uint32 flags = 20;
 }
 ///////////////////////// HSP /////////////////////////
@@ -823,7 +824,7 @@ message ResponseHspStateGet{
 message RequestHspCurrentTimeSet{
     int32 current_time = 1;
     uint64 server_time = 2; //Estimated server time on sending. Optional. If not set, there is no network latency adjustment.
-    float filter = 3; //[DEFAULT 0.5] [0-1] 1 will force current time. Lower values will drift into the actuall currentTime
+    float filter = 3; //[DEFAULT 0.5] [0-1] fraction of the clock error corrected per update: 1 jumps to current_time, lower values drift into it. 0 / not set = 0.5 (from FW4.4; before that 0 applied no correction)
 }
 message ResponseHspCurrentTimeSet{
     HspState state = 1;
@@ -909,7 +910,7 @@ message RequestLedOverride{
 message RequestHvpSet{
     float amplitude = 1; //0-1 (0-100%) For LRA, ERM and Sliders with vibration adapter (percent of valid output range)
     uint32 frequency = 2; //0-10000 (Hz) For LRA only
-    float position = 3; // (mm) Where on the slider should the vibration be. For slider with vibration adapter only.
+    float position = 3; //0-1 (0-100%) Where on the slider the vibration sits: 0 = lowest, 1 = highest (25 mm from each end). Clamped to 0-1 since FW4.4. For Sliders with vibration adapter only (LRA/ERM ignore it). NB was documented as mm; firmware has always read 0-1
 }
 message ResponseHvpSet{
     HvpState state = 1;
@@ -1002,11 +1003,17 @@ message ResponseHrppPause{
 message RequestSettingsRegulatorGet{
 }
 message ResponseSettingsRegulatorGet{
+    //DEPRECATED - TO BE REMOVED after FW4.4 (2026-11-11): the 17 fields tagged DEPRECATED below (kd, error_deadband,
+    //derivative_alpha, the six turn_reverse_* / turn_post_reverse_brake_ms fields, turn_power_scale_back,
+    //underspeed_margin, underspeed_gain, turn_fade_ms, signed_error, turn_instant_flip, speed_window_ms,
+    //control_period_ms). They still work and read back as before: the firmware keeps them for local testing in this
+    //release. Clients HIDE their controls (do not delete them). Planned removal: Get answers 0, Set accepts and
+    //ignores them, the field numbers get reserved. Until then keep turn_power_scale_back equal to turn_power_scale.
     uint32 profile_id = 1;
     uint32 design_id = 2;
     float kp = 3;
     float ki = 4;
-    float kd = 5;
+    float kd = 5; //DEPRECATED - to be removed after FW4.4, hide in the UI.
     float feedforward_gain = 6;
     float feedforward_offset = 7;
     float trim_limit = 8; //Since FW4.4 a FRACTION 0.05-2.0 of x_max_speed (effective ceiling = fraction x xMaxSpeed; default 0.58; range widened from 1.0 to 2.0 on 2026-09-08 - above ~1.33 the ceiling exceeds the 1600 output ceiling and the trim is bounded only by the output clamp, wanted when the trim carries the load with no feedforward). Was absolute output units - old values like 260 clamp to 2.0
@@ -1017,19 +1024,19 @@ message ResponseSettingsRegulatorGet{
     //NB semantics change: before 2026-09-15 overspeed_margin 0 meant OFF; off is now overspeed_gain 0.
     float overspeed_margin = 9;   //[mm/s] trigger above target, default 50 (was 5)
     reserved 10, 11; //overspeed_output_brake / overspeed_trim_brake (removed 2026-09-15; the output gain returned the same day as overspeed_gain = 43, the trim bleed stays compile-time)
-    float error_deadband = 12;
-    float derivative_alpha = 13;
+    float error_deadband = 12; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float derivative_alpha = 13; //DEPRECATED - to be removed after FW4.4, hide in the UI.
     reserved 14 to 18; //target_kick_gain/decay, anti_windup, output_rise_rate/fall_rate (removed 2026-09-15: kick and slew gone, anti-windup hard-wired)
     float turn_brake_scale = 19;
     float turn_min_power = 20;
     float turn_power_scale = 21;
     reserved 22; //turn_soft_start_scale (removed 2026-09-15: dead code)
-    float turn_reverse_power = 23;
-    float turn_reverse_speed_threshold = 24;
-    float turn_reverse_min_ms = 25;
-    float turn_reverse_hard_max_ms = 26;
-    float turn_reverse_backtrack_mm = 27;
-    float turn_post_reverse_brake_ms = 28;
+    float turn_reverse_power = 23; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float turn_reverse_speed_threshold = 24; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float turn_reverse_min_ms = 25; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float turn_reverse_hard_max_ms = 26; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float turn_reverse_backtrack_mm = 27; //DEPRECATED - to be removed after FW4.4, hide in the UI.
+    float turn_post_reverse_brake_ms = 28; //DEPRECATED - to be removed after FW4.4, hide in the UI.
     //RENAMED AGAIN in FW4.4 (is_default -> persisted -> modified, same field
     //number): true = the live tuning differs from the SELECTED profile's
     //saved values, i.e. unsaved RAM-only edits exist (lost on reboot or any
@@ -1037,7 +1044,7 @@ message ResponseSettingsRegulatorGet{
     //SlideProfileGet.modified. Per-field comparison: `defaults` below.
     bool modified = 29;
     reserved 30, 31; //feedforward_gain_back / feedforward_offset_back (removed 2026-09-10, replaced by the delta form: fields 41/42)
-    float turn_power_scale_back = 32;
+    float turn_power_scale_back = 32; //DEPRECATED - to be removed after FW4.4, hide in the UI.
     //Backlash take-up stage: after the turn brake, creep at backlash_power until
     //backlash_mm of motor rotation (or backlash_max_ms), then launch. 0 mm = off.
     float backlash_mm = 33;
@@ -1087,18 +1094,27 @@ message ResponseSettingsRegulatorGet{
     float feedforward_gain_delta = 41;
     float feedforward_offset_delta = 42;
     float overspeed_gain = 43;    //multiplier, default 4.2, 0 = overspeed side off. Added 2026-09-15
-    float underspeed_margin = 44; //[mm/s] trigger below target, default 50. Added 2026-09-15
-    float underspeed_gain = 45;   //multiplier, default 0 = underspeed side off (Sport 1.0). Added 2026-09-15
-    float turn_fade_ms = 46;      //[ms] launch duty ramp at a turn (hardware fade), 0 = instant step (default). The pre-4.4 "fade" as a profile setting; 0-500. Added 2026-09-15
+    float underspeed_margin = 44; //DEPRECATED - to be removed after FW4.4, hide in the UI. [mm/s] trigger below target, default 50. Added 2026-09-15
+    float underspeed_gain = 45; //DEPRECATED - to be removed after FW4.4, hide in the UI. multiplier, default 0 = underspeed side off (Sport 1.0). Added 2026-09-15
+    float turn_fade_ms = 46; //DEPRECATED - to be removed after FW4.4, hide in the UI. [ms] launch duty ramp at a turn (hardware fade), 0 = instant step (default). The pre-4.4 "fade" as a profile setting; 0-500. Added 2026-09-15
+    //FW3 MECHANICS AS SETTINGS (Added in FW4.4, 2026-10-23): each field is one mechanism of FW 3.2.3's slide loop,
+    //settable on its own. Every DEFAULT is the FW4.4 loop unchanged; FW3's value in [brackets]. Combine them freely.
+    uint32 signed_error = 47; //DEPRECATED - to be removed after FW4.4, hide in the UI. 0/1, default 0. 1 = the speed error is SIGNED: motion against the target direction counts negative, so the trim winds up while the slide still runs the wrong way -> FW3's relaunch surge [1]
+    uint32 turn_instant_flip = 48; //DEPRECATED - to be removed after FW4.4, hide in the UI. 0/1, default 0. 1 = no turn phases (reverse brake / coast / backlash / launch): a direction change resets the trim and the loop drives the new direction at once (FW3's flip); safety (end guard, overspeed stop) stays active [1]
+    float speed_window_ms = 49; //DEPRECATED - to be removed after FW4.4, hide in the UI. [ms] 0 (default) = the Hall driver's filtered speed; 5-100 = speed = distance moved over this window (FW3's window velocity) [30]
+    float control_period_ms = 50; //DEPRECATED - to be removed after FW4.4, hide in the UI. [ms] 0 (default) = new output every regulator tick (each Hall edge); 2-60 = recompute the output at most this often and hold it (FW3's fixed tick, a 33 Hz texture) [30]
+    float max_power = 51;           //[0.05-1] runtime cap on the regulator's motor duty, default 1 (= the variant's compiled cap only; never above it) [0.67]
+    uint32 hamp_stop_on_target = 52; //0/1, default 1 = HAMP stops on target at each end; 0 = reverses without stopping (FW3) [0]
+    float hsp_catchup_factor = 53;  //[1-10] HSP late-point catch-up cap = factor x the segment's nominal speed, default 1.25 (was a constant) [FW3 had none: e.g. 4]
 }
 message RegulatorEffective{
     float trim_limit_output = 1; //trim_limit x x_max_speed [output units] - the trim's positive CEILING (and the +-kick ceiling)
-    float derivative_output_limit = 2; //clamp on the D term [output units]
+    float derivative_output_limit = 2; //DEPRECATED - to be removed after FW4.4, hide in the UI. clamp on the D term [output units]
     float effective_max_output = 3; //x_max_speed_theoretical x motor_max_power - where anti-windup freezes the trim
     float overspeed_stop_margin = 4; //[mm/s] above target that cuts the motor (phase overspeed_stop)
     uint32 tick_period_ms = 5; //regulator timeout tick; Hall edges tick sooner
     float turn_speed_reference = 6; //[mm/s] the turn brake duration and launch power scale against
-    float motor_max_power = 7; //[0-1] per-variant duty cap (e.g. 0.5 on eco)
+    float motor_max_power = 7; //[0-1] per-variant duty cap (e.g. 0.5 on the Handy 2 Lite)
     uint32 pwm_freq_hz = 8;
     uint32 pwm_resolution_bits = 9;
     uint32 x_max_speed = 10; //[mm/s] commandable max (percent commands scale to this)
@@ -1237,6 +1253,70 @@ message ResponseSlideMaintResultGet{
     SlideMaintUniformityResult uniformity = 1;
     SlideMaintMaxSpeedResult max_speed = 2;
     bool running = 3; //a maintenance test is in progress right now
+    SlideMaintFfCalResult ff_calibration = 4; //Added in FW4.4 (2026-10-15) - the last ff calibration run (584), persisted across reboots
+}
+//One level of the ff calibration (584) in one direction. Added in FW4.4
+message SlideMaintFfPoint{
+    float output = 1; //commanded output in regulator units (duty x x_max_speed_theoretical) - the feedforward line's units
+    float speed = 2;  //steady speed over the measured part of the pass [mm/s]; 0 = the slide did not move
+    bool steady = 3;  //the speed had settled - used in the fit (false: still accelerating, braked early or no motion)
+}
+//output = gain x speed + offset, fitted over the steady points of one direction. Added in FW4.4
+message SlideMaintFfLine{
+    float gain = 1;
+    float offset = 2;
+    float rms = 3;     //fit residual expressed in speed [mm/s]
+    uint32 points = 4; //steady points used (3 or more for a usable line)
+}
+//Added in FW4.4 (2026-10-15)
+message SlideMaintFfCalResult{
+    int32 result = 1;     //0 ok, else the RequestTestFfCalibration result code; 0 with no run yet = all fields 0 (timestamp_ms 0)
+    float lo = 2;         //travel window used [mm]
+    float hi = 3;
+    float v_min = 4;      //speed range aimed at: x_min_speed .. the stock max speed [mm/s]
+    float v_max = 5;
+    float brake_k = 6;    //braking constant learned from the passes' own stops [mm per (mm/s)^2]
+    uint32 levels = 7;    //power levels run (up to 5)
+    repeated SlideMaintFfPoint forward = 8;  //one per level, in the order run (rising power)
+    repeated SlideMaintFfPoint backward = 9;
+    SlideMaintFfLine line_forward = 10;
+    SlideMaintFfLine line_backward = 11;
+    //The fit in the regulator's form - what RequestFfCalibrationApply writes:
+    //feedforward_gain/offset = the mean of the two lines, feedforward_gain/offset_delta = half
+    //their difference (forward gets +delta, backward -delta)
+    float gain = 12;
+    float offset = 13;
+    float gain_delta = 14;
+    float offset_delta = 15;
+    //The live line when the run started (to show "before -> after")
+    float live_gain = 16;
+    float live_offset = 17;
+    float live_gain_delta = 18;
+    float live_offset_delta = 19;
+    SlideMaintVerdict verdict = 20; //OK; CHECK = usable but noisy (rms > 12 mm/s) or the points span < 40 % of the range; FAIL = not usable (apply refused)
+    float temp_c = 21;              //motor temperature at the start (NaN without a sensor)
+    uint32 timestamp_ms = 22;       //device time of the run (ms since THAT boot)
+}
+//859 - Feedforward calibration state (read). Added in FW4.4 (2026-10-15)
+message RequestFfCalibrationGet{
+}
+message ResponseFfCalibrationGet{
+    FfCalibrationState state = 1;
+}
+//Added in FW4.4 (2026-10-15)
+message FfCalibrationState{
+    bool applied = 1;          //a calibration is stored and used by the profiles in profile_mask
+    float gain = 2;            //the applied line (regulator form, forward gets +delta)
+    float offset = 3;
+    float gain_delta = 4;
+    float offset_delta = 5;
+    uint32 profile_mask = 6;   //curated profiles using it, bit n = SlideProfile wire value n
+    float rms = 7;             //the worse direction's fit residual of the applied run [mm/s]
+    SlideMaintVerdict verdict = 8;
+    float compiled_gain = 9;   //the variant's compiled line - what restore_default returns to
+    float compiled_offset = 10;
+    SlideMaintFfCalResult last_run = 11; //the last run, applied or not (persisted)
+    bool running = 12;         //a maintenance test is in progress right now
 }
 //857 - Park the carriage at a PHYSICAL end (absolute bottom/top), e.g. so the
 //user can adjust the sleeve. Accepted in any motion mode (HAMP, HSP, HRPP, HDSP,

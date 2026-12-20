@@ -129,6 +129,7 @@ const _$SettingsJsonSchema = {
         'handyStrokerStreamingWeb',
         'handyStrokerCommand',
         'buttplugStrokerCommand',
+        'handyStrokerStreamingLan',
       ],
       'default': 'handyStrokerStreamingBluetooth',
     },
@@ -200,6 +201,7 @@ const _$PlayerBackendTypeEnumMap = {
   PlayerBackendType.handyStrokerStreamingWeb: 'handyStrokerStreamingWeb',
   PlayerBackendType.handyStrokerCommand: 'handyStrokerCommand',
   PlayerBackendType.buttplugStrokerCommand: 'buttplugStrokerCommand',
+  PlayerBackendType.handyStrokerStreamingLan: 'handyStrokerStreamingLan',
 };
 
 const _$HwdecModeEnumMap = {

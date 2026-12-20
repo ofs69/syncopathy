@@ -30,6 +30,8 @@
 	<string>NSApplication</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>This app needs Bluetooth access to connect to your smart devices.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Syncopathy accepts a connection from your paired Handy for local Wi-Fi playback.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>This app needs Bluetooth access to discover nearby devices.</string>
 </dict>

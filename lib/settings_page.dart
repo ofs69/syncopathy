@@ -522,12 +522,19 @@ class _SettingsPageState extends State<SettingsPage> {
                   inputDecorationTheme: const InputDecorationTheme(
                     contentPadding: EdgeInsets.symmetric(vertical: 8.0),
                   ),
-                  dropdownMenuEntries: PlayerBackendType.values.map((e) {
-                    return DropdownMenuEntry<PlayerBackendType>(
-                      value: e,
-                      label: _backendLabel(e),
-                    );
-                  }).toList(),
+                  dropdownMenuEntries: PlayerBackendType.values
+                      .where(
+                        (e) =>
+                            !kIsWeb ||
+                            e != PlayerBackendType.handyStrokerStreamingLan,
+                      )
+                      .map((e) {
+                        return DropdownMenuEntry<PlayerBackendType>(
+                          value: e,
+                          label: _backendLabel(e),
+                        );
+                      })
+                      .toList(),
                   onSelected: (selectedEnum) {
                     if (selectedEnum != null) {
                       settings.playerBackendType.value = selectedEnum;
@@ -535,9 +542,15 @@ class _SettingsPageState extends State<SettingsPage> {
                   },
                 ),
               ),
-            if (backend != null && isLoaded)
+            if (isLoaded &&
+                backendType == PlayerBackendType.handyStrokerStreamingLan)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: backend!.settingsWidget(context),
+              )
+            else if (backend != null && isLoaded)
               ListTile(title: backend.settingsWidget(context)),
-            // Only the Bluetooth backends can lose a connection on their own.
+            // LAN reconnects passively while the listener is enabled.
             if (!kIsWeb && backend != null && isLoaded && backend.isBluetooth)
               _buildAutoReconnectSettings(context),
           ],

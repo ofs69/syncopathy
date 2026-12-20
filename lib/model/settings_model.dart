@@ -169,7 +169,12 @@ class SettingsModel {
       () => _entity.invert = invert.value,
     ),
     EntityBinding(
-      () => playerBackendType.value = _entity.playerBackendType,
+      () => playerBackendType.value =
+          kIsWeb &&
+              _entity.playerBackendType ==
+                  PlayerBackendType.handyStrokerStreamingLan
+          ? PlayerBackendType.handyStrokerStreamingBluetooth
+          : _entity.playerBackendType,
       () => _entity.playerBackendType = playerBackendType.value,
     ),
     EntityBinding(

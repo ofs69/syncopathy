@@ -2,7 +2,8 @@ enum PlayerBackendType {
   handyStrokerStreamingBluetooth,
   handyStrokerStreamingWeb,
   handyStrokerCommand,
-  buttplugStrokerCommand;
+  buttplugStrokerCommand,
+  handyStrokerStreamingLan;
 
   String toDisplayString() {
     switch (this) {
@@ -14,6 +15,8 @@ enum PlayerBackendType {
         return "Handy HSP Bluetooth (Recommended)";
       case PlayerBackendType.handyStrokerStreamingWeb:
         return "Handy HSP Web";
+      case PlayerBackendType.handyStrokerStreamingLan:
+        return "Handy LAN";
     }
   }
 }

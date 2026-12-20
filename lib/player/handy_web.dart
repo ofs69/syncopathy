@@ -15,6 +15,7 @@ import 'package:syncopathy/model/json/handyV3/handy_event.dart';
 import 'package:syncopathy/model/json/handyV3/handy_request.dart';
 import 'package:syncopathy/model/json/handyV3/handy_response.dart';
 import 'package:syncopathy/notification_feed.dart';
+import 'package:syncopathy/player/handy_firmware.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
 import 'package:syncopathy/player/hsp_clock_sync.dart';
 
@@ -92,13 +93,13 @@ class ApiQueue {
     );
   }
 
-  Future<T?> makeRequest<T>(Future<T?> Function(http.Client) request) {
+  Future<T?> makeRequest<T>(Future<T?> Function(http.Client) request) async {
     try {
-      return _requestPool.withResource(() => request(_clientInternal));
+      return await _requestPool.withResource(() => request(_clientInternal));
     } catch (ex) {
       Logger.error('Handy request failed (${ex.runtimeType}).');
     }
-    return Future.value(null);
+    return null;
   }
 
   Future<void> dispose() async {
@@ -135,6 +136,8 @@ class HandyWeb with EffectDispose implements IHspCommands {
       effect(() {
         final min = (_strokeRangeMin.value / 100.0).clamp(0.0, 1.0);
         final max = (_strokeRangeMax.value / 100.0).clamp(0.0, 1.0);
+        // Only edits made during an established connection should be sent.
+        if (!_connected.peek()) return;
         _applyStrokeRangeDebouncer.run(() {
           setSliderStroke(min, max);
         });
@@ -163,27 +166,36 @@ class HandyWeb with EffectDispose implements IHspCommands {
       "X-Api-Key": _applicationKey,
     };
 
+    _applyStrokeRangeDebouncer.cancel();
     _connected.value = false;
     await _apiQueue.dispose();
     _apiQueue = ApiQueue();
 
-    final info = await getInfo();
-    // if this doesn't return a result we are not connected
-    if (!info.isResult) {
-      AlertManager.showError(
-        "Failed to connect to Handy: ${info.error?.message ?? 'Unknown error'}",
-      );
+    try {
+      final info = await getInfo();
+      if (!info.isResult || info.isError) {
+        AlertManager.showError(
+          "Failed to connect to Handy: ${info.error?.message ?? 'Unknown error'}",
+        );
+        return false;
+      }
+      requireHandyFirmware(info.result!.fwVersion);
+    } on HandyFirmwareException catch (error) {
+      AlertManager.showError(error.message);
       return false;
     }
 
-    // Sync time
-    {
+    // Both clocks must be set up before publishing the connection to HSP.
+    try {
       final sync = await aggregateClockSync(
         tries: 10,
         delay: const Duration(milliseconds: 300),
         sample: () async {
           final start = DateTime.now().millisecondsSinceEpoch;
-          final server = (await getServerTime())!;
+          final server = await getServerTime();
+          if (server == null) {
+            throw const FormatException('Missing server time');
+          }
           final end = DateTime.now().millisecondsSinceEpoch;
           final rtd = end - start;
           return (rtd: rtd, offset: (server + (rtd / 2.0)) - end);
@@ -191,8 +203,36 @@ class HandyWeb with EffectDispose implements IHspCommands {
       );
       estimatedAverageOffset = sync.averageOffset;
       Logger.debug("Estimated average offset: $estimatedAverageOffset");
-      // I think this takes care of the clock offset??
-      await htspClockSync();
+      if (await _syncDeviceClock() == null) {
+        AlertManager.showError(
+          'The Handy could not synchronize its clock. Try connecting again.',
+        );
+        return false;
+      }
+    } on TypeError {
+      AlertManager.showError(
+        'Invalid clock response from the Handy server. Try connecting again.',
+      );
+      return false;
+    } on Exception {
+      AlertManager.showError(
+        'Could not synchronize with the Handy server. Try connecting again.',
+      );
+      return false;
+    }
+
+    final stroke = await _getSliderStroke();
+    if (stroke.isResult) {
+      batch(() {
+        _strokeRangeMin.value = (stroke.result!.min * 100.0).round().clamp(
+          0,
+          100,
+        );
+        _strokeRangeMax.value = (stroke.result!.max * 100.0).round().clamp(
+          0,
+          100,
+        );
+      });
     }
 
     sseSubscription = await subscribeToSse();
@@ -201,15 +241,6 @@ class HandyWeb with EffectDispose implements IHspCommands {
       return false;
     }
     _connected.value = true;
-
-    // Retrieve stroke from device
-    final stroke = await getSliderStroke();
-    if (stroke.isResult) {
-      final min = (stroke.result!.min * 100.0).round().clamp(0, 100);
-      final max = (stroke.result!.max * 100.0).round().clamp(0, 100);
-      _strokeRangeMin.value = min;
-      _strokeRangeMax.value = max;
-    }
 
     // TODO: handle battery??
 
@@ -223,6 +254,7 @@ class HandyWeb with EffectDispose implements IHspCommands {
   }
 
   Future<void> disconnect() async {
+    _applyStrokeRangeDebouncer.cancel();
     _connected.value = false;
     await sseSubscription?.cancel();
     sseSubscription = null;
@@ -419,17 +451,21 @@ class HandyWeb with EffectDispose implements IHspCommands {
     if (response == null) return HandyResponse.empty();
 
     if (response.statusCode == 200) {
-      var data = HandyResponse<HandyInfo>.fromJson(
-        jsonDecode(response.body),
-        (json) => HandyInfo.fromJson(json as Map<String, dynamic>),
-      );
-      return data;
+      try {
+        return HandyResponse<HandyInfo>.fromJson(
+          jsonDecode(response.body),
+          (json) => HandyInfo.fromJson(json as Map<String, dynamic>),
+        );
+      } on FormatException {
+        throw const HandyFirmwareException.unverified();
+      } on TypeError {
+        throw const HandyFirmwareException.unverified();
+      }
     }
     return HandyResponse.empty();
   }
 
-  Future<HandyResponse<HandyStrokeSettings>> getSliderStroke() async {
-    if (!_connected.value) return HandyResponse.empty();
+  Future<HandyResponse<HandyStrokeSettings>> _getSliderStroke() async {
     final url = baseApiUrl.resolve('slider/stroke');
     final response = await _apiQueue.makeRequest(
       (client) => client.get(url, headers: _defaultHeaders),
@@ -622,8 +658,7 @@ class HandyWeb with EffectDispose implements IHspCommands {
     );
   }
 
-  Future<HandyClock?> htspClockSync() async {
-    if (!_connected.value) return null;
+  Future<HandyClock?> _syncDeviceClock() async {
     final url = baseApiUrl
         .resolve('hstp/clocksync')
         .replace(queryParameters: {'s': "true"});

@@ -21,6 +21,9 @@ import 'package:syncopathy/player/buttplug_stroker_backend.dart';
 import 'package:syncopathy/player/handy_native_command_backend.dart';
 import 'package:syncopathy/player/handy_native_hsp_bt_backend.dart';
 import 'package:syncopathy/player/handy_native_hsp_web_backend.dart';
+import 'package:syncopathy/player/lan/handy_lan_stub.dart'
+    if (dart.library.io) 'package:syncopathy/player/lan/handy_lan_backend.dart'
+    as lan;
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/player_backend.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
@@ -450,6 +453,8 @@ class PlayerModel with EffectDispose {
         backend is HandyNativeCommandBackend,
       PlayerBackendType.handyStrokerStreamingBluetooth =>
         backend is HandyNativeHspBluetoothBackend,
+      PlayerBackendType.handyStrokerStreamingLan =>
+        backend?.backendType == type,
       PlayerBackendType.handyStrokerStreamingWeb =>
         backend is HandyNativeHspWebBackend,
     };
@@ -485,6 +490,13 @@ class PlayerModel with EffectDispose {
           settingsModel: _settings,
           batteryModel: batteryModel,
         );
+      case PlayerBackendType.handyStrokerStreamingLan:
+        return lan.createLanBackend(
+          currentlyOpen: currentlyOpen,
+          timesource: timeSource,
+          settingsModel: _settings,
+          batteryModel: batteryModel,
+        );
       case PlayerBackendType.handyStrokerStreamingWeb:
         final settings = await KVStore.get(HandyNativeWebBackendSettings.key);
         return HandyNativeHspWebBackend(
@@ -513,6 +525,7 @@ class PlayerModel with EffectDispose {
 
   void dispose() {
     _loadGeneration++;
+    unawaited(playerBackend.value?.dispose());
     _processingDebouncer.dispose();
     _viewCountDebouncer.dispose();
     effectDispose();

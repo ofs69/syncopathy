@@ -8,6 +8,7 @@ import 'package:syncopathy/generated/constants.pb.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/player/handy_ble.dart';
+import 'package:syncopathy/player/handy_firmware.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
 import 'package:syncopathy/player/player_backend.dart';
 import 'package:syncopathy/player/reconnect.dart';
@@ -61,6 +62,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   /// scan that never found anything has already told the user so.
   bool _wasConnected = false;
   bool _reconnecting = false;
+  bool _firmwareRejected = false;
   Future<void>? _closingLink;
   bool _disposed = false;
   Completer<void>? _cancelConnection;
@@ -84,12 +86,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     });
     effectAdd([
       effect(() {
-        final battery = _handyBle.value?.batteryState.value;
-        batteryModel.hasBattery.value = battery != null;
-        if (battery != null) {
-          batteryModel.chargerConnected.value = battery.chargerConnected;
-          batteryModel.batteryLevel.value = battery.level;
-        }
+        batteryModel.power.value = _handyBle.value?.telemetry.power.value;
       }),
       effect(() {
         final ble = _handyBle.value;
@@ -123,6 +120,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     if (!settingsModel.autoReconnect.value) return;
 
     _reconnecting = true;
+    _firmwareRejected = false;
     try {
       AlertManager.showWarning(
         "Lost the connection to the Handy. Reconnecting…",
@@ -133,7 +131,10 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
         isConnected: () => connected.value,
         // Turning auto-reconnect off mid-campaign is the user saying to stop,
         // and the campaign can run for minutes — long enough for them to.
-        isCancelled: () => _disposed || !settingsModel.autoReconnect.value,
+        isCancelled: () =>
+            _disposed ||
+            _firmwareRejected ||
+            !settingsModel.autoReconnect.value,
         maxAttempts: maxReconnectAttempts,
         delay: reconnectDelay,
         maxDelay: maxReconnectDelay,
@@ -143,7 +144,9 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
 
       if (reconnected) {
         AlertManager.showSuccess("Reconnected to the Handy.");
-      } else if (!_disposed && settingsModel.autoReconnect.value) {
+      } else if (!_disposed &&
+          !_firmwareRejected &&
+          settingsModel.autoReconnect.value) {
         // Only when the attempts were actually spent. A campaign the user
         // called off by switching auto-reconnect back off is not a failure,
         // and reporting it as one would answer their own action with an error.
@@ -160,10 +163,20 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
   @override
   Widget settingsWidget(BuildContext context) {
     if (!bluetoothSupported) return const Text(bluetoothUnavailable);
+    if (connected.value) {
+      final details = _handyBle.value?.telemetry.details.value ?? '';
+      return Text(
+        [
+          'Handy connected via Bluetooth',
+          if (details.isNotEmpty) details,
+          if (batteryModel.power.value case final power?) power.details,
+        ].join('\n'),
+      );
+    }
     return const Text(
       kIsWeb
-          ? 'Requires Handy firmware 4.1.1 or later. Choose your device in the browser prompt. If disconnected, tap Connect again.'
-          : 'Only use this with firmware v4.1.1+',
+          ? '$handyFirmwareRequirement Choose your device in the browser prompt. If disconnected, tap Connect again.'
+          : handyFirmwareRequirement,
     );
   }
 
@@ -201,7 +214,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
       }
       _handyBle.value = ble;
       if (ble == null) {
-        // scanForDevice already timed out (30s) or found nothing.
+        // scanForDevice already timed out or found nothing.
         _reportConnectFailure(
           "No Handy found. Make sure it's powered on, nearby, and Bluetooth "
           "is enabled.",
@@ -231,8 +244,16 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
       await _handyBle.value?.dispose();
       _handyBle.value = null;
       if (!cancellation.isCompleted) {
+        if (e is HandyFirmwareException) {
+          _firmwareRejected = true;
+          AlertManager.showError(e.message);
+          return;
+        }
         _reportConnectFailure(
-          "Couldn't connect to the Handy. Check Bluetooth and try again.",
+          e is HandyReplyTimeout
+              ? "Bluetooth connected, but the Handy didn't reply. Close other "
+                    "Handy connections and wait for pairing mode before retrying."
+              : "Couldn't connect to the Handy. Check Bluetooth and try again.",
           details: e,
         );
       }
@@ -266,7 +287,7 @@ abstract class HandyBluetoothBackendBase extends PlayerBackend
     await _handyBle.value?.dispose();
     _handyBle.value = null;
     _ready.value = false;
-    batteryModel.hasBattery.value = false;
+    batteryModel.power.value = null;
     await _connectionAttempt;
     await _closingLink;
   }

@@ -2937,6 +2937,37 @@ const ResponseSettingsRegulatorGet$json = {
     },
     {'1': 'underspeed_gain', '3': 45, '4': 1, '5': 2, '10': 'underspeedGain'},
     {'1': 'turn_fade_ms', '3': 46, '4': 1, '5': 2, '10': 'turnFadeMs'},
+    {'1': 'signed_error', '3': 47, '4': 1, '5': 13, '10': 'signedError'},
+    {
+      '1': 'turn_instant_flip',
+      '3': 48,
+      '4': 1,
+      '5': 13,
+      '10': 'turnInstantFlip'
+    },
+    {'1': 'speed_window_ms', '3': 49, '4': 1, '5': 2, '10': 'speedWindowMs'},
+    {
+      '1': 'control_period_ms',
+      '3': 50,
+      '4': 1,
+      '5': 2,
+      '10': 'controlPeriodMs'
+    },
+    {'1': 'max_power', '3': 51, '4': 1, '5': 2, '10': 'maxPower'},
+    {
+      '1': 'hamp_stop_on_target',
+      '3': 52,
+      '4': 1,
+      '5': 13,
+      '10': 'hampStopOnTarget'
+    },
+    {
+      '1': 'hsp_catchup_factor',
+      '3': 53,
+      '4': 1,
+      '5': 2,
+      '10': 'hspCatchupFactor'
+    },
   ],
   '9': [
     {'1': 10, '2': 11},
@@ -2978,7 +3009,12 @@ final $typed_data.Uint8List responseSettingsRegulatorGetDescriptor = $convert.ba
     'T2Zmc2V0RGVsdGESJQoOb3ZlcnNwZWVkX2dhaW4YKyABKAJSDW92ZXJzcGVlZEdhaW4SKwoRdW'
     '5kZXJzcGVlZF9tYXJnaW4YLCABKAJSEHVuZGVyc3BlZWRNYXJnaW4SJwoPdW5kZXJzcGVlZF9n'
     'YWluGC0gASgCUg51bmRlcnNwZWVkR2FpbhIgCgx0dXJuX2ZhZGVfbXMYLiABKAJSCnR1cm5GYW'
-    'RlTXNKBAgKEAtKBAgLEAxKBAgOEBNKBAgWEBdKBAgeEB9KBAgfECBKBAgnECg=');
+    'RlTXMSIQoMc2lnbmVkX2Vycm9yGC8gASgNUgtzaWduZWRFcnJvchIqChF0dXJuX2luc3RhbnRf'
+    'ZmxpcBgwIAEoDVIPdHVybkluc3RhbnRGbGlwEiYKD3NwZWVkX3dpbmRvd19tcxgxIAEoAlINc3'
+    'BlZWRXaW5kb3dNcxIqChFjb250cm9sX3BlcmlvZF9tcxgyIAEoAlIPY29udHJvbFBlcmlvZE1z'
+    'EhsKCW1heF9wb3dlchgzIAEoAlIIbWF4UG93ZXISLQoTaGFtcF9zdG9wX29uX3RhcmdldBg0IA'
+    'EoDVIQaGFtcFN0b3BPblRhcmdldBIsChJoc3BfY2F0Y2h1cF9mYWN0b3IYNSABKAJSEGhzcENh'
+    'dGNodXBGYWN0b3JKBAgKEAtKBAgLEAxKBAgOEBNKBAgWEBdKBAgeEB9KBAgfECBKBAgnECg=');
 
 @$core.Deprecated('Use regulatorEffectiveDescriptor instead')
 const RegulatorEffective$json = {
@@ -3458,6 +3494,14 @@ const ResponseSlideMaintResultGet$json = {
       '10': 'maxSpeed'
     },
     {'1': 'running', '3': 3, '4': 1, '5': 8, '10': 'running'},
+    {
+      '1': 'ff_calibration',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfCalResult',
+      '10': 'ffCalibration'
+    },
   ],
 };
 
@@ -3466,7 +3510,200 @@ final $typed_data.Uint8List responseSlideMaintResultGetDescriptor = $convert.bas
     'ChtSZXNwb25zZVNsaWRlTWFpbnRSZXN1bHRHZXQSQwoKdW5pZm9ybWl0eRgBIAEoCzIjLmhkeV'
     '9ycGMuU2xpZGVNYWludFVuaWZvcm1pdHlSZXN1bHRSCnVuaWZvcm1pdHkSPgoJbWF4X3NwZWVk'
     'GAIgASgLMiEuaGR5X3JwYy5TbGlkZU1haW50TWF4U3BlZWRSZXN1bHRSCG1heFNwZWVkEhgKB3'
-    'J1bm5pbmcYAyABKAhSB3J1bm5pbmc=');
+    'J1bm5pbmcYAyABKAhSB3J1bm5pbmcSRQoOZmZfY2FsaWJyYXRpb24YBCABKAsyHi5oZHlfcnBj'
+    'LlNsaWRlTWFpbnRGZkNhbFJlc3VsdFINZmZDYWxpYnJhdGlvbg==');
+
+@$core.Deprecated('Use slideMaintFfPointDescriptor instead')
+const SlideMaintFfPoint$json = {
+  '1': 'SlideMaintFfPoint',
+  '2': [
+    {'1': 'output', '3': 1, '4': 1, '5': 2, '10': 'output'},
+    {'1': 'speed', '3': 2, '4': 1, '5': 2, '10': 'speed'},
+    {'1': 'steady', '3': 3, '4': 1, '5': 8, '10': 'steady'},
+  ],
+};
+
+/// Descriptor for `SlideMaintFfPoint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List slideMaintFfPointDescriptor = $convert.base64Decode(
+    'ChFTbGlkZU1haW50RmZQb2ludBIWCgZvdXRwdXQYASABKAJSBm91dHB1dBIUCgVzcGVlZBgCIA'
+    'EoAlIFc3BlZWQSFgoGc3RlYWR5GAMgASgIUgZzdGVhZHk=');
+
+@$core.Deprecated('Use slideMaintFfLineDescriptor instead')
+const SlideMaintFfLine$json = {
+  '1': 'SlideMaintFfLine',
+  '2': [
+    {'1': 'gain', '3': 1, '4': 1, '5': 2, '10': 'gain'},
+    {'1': 'offset', '3': 2, '4': 1, '5': 2, '10': 'offset'},
+    {'1': 'rms', '3': 3, '4': 1, '5': 2, '10': 'rms'},
+    {'1': 'points', '3': 4, '4': 1, '5': 13, '10': 'points'},
+  ],
+};
+
+/// Descriptor for `SlideMaintFfLine`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List slideMaintFfLineDescriptor = $convert.base64Decode(
+    'ChBTbGlkZU1haW50RmZMaW5lEhIKBGdhaW4YASABKAJSBGdhaW4SFgoGb2Zmc2V0GAIgASgCUg'
+    'ZvZmZzZXQSEAoDcm1zGAMgASgCUgNybXMSFgoGcG9pbnRzGAQgASgNUgZwb2ludHM=');
+
+@$core.Deprecated('Use slideMaintFfCalResultDescriptor instead')
+const SlideMaintFfCalResult$json = {
+  '1': 'SlideMaintFfCalResult',
+  '2': [
+    {'1': 'result', '3': 1, '4': 1, '5': 5, '10': 'result'},
+    {'1': 'lo', '3': 2, '4': 1, '5': 2, '10': 'lo'},
+    {'1': 'hi', '3': 3, '4': 1, '5': 2, '10': 'hi'},
+    {'1': 'v_min', '3': 4, '4': 1, '5': 2, '10': 'vMin'},
+    {'1': 'v_max', '3': 5, '4': 1, '5': 2, '10': 'vMax'},
+    {'1': 'brake_k', '3': 6, '4': 1, '5': 2, '10': 'brakeK'},
+    {'1': 'levels', '3': 7, '4': 1, '5': 13, '10': 'levels'},
+    {
+      '1': 'forward',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfPoint',
+      '10': 'forward'
+    },
+    {
+      '1': 'backward',
+      '3': 9,
+      '4': 3,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfPoint',
+      '10': 'backward'
+    },
+    {
+      '1': 'line_forward',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfLine',
+      '10': 'lineForward'
+    },
+    {
+      '1': 'line_backward',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfLine',
+      '10': 'lineBackward'
+    },
+    {'1': 'gain', '3': 12, '4': 1, '5': 2, '10': 'gain'},
+    {'1': 'offset', '3': 13, '4': 1, '5': 2, '10': 'offset'},
+    {'1': 'gain_delta', '3': 14, '4': 1, '5': 2, '10': 'gainDelta'},
+    {'1': 'offset_delta', '3': 15, '4': 1, '5': 2, '10': 'offsetDelta'},
+    {'1': 'live_gain', '3': 16, '4': 1, '5': 2, '10': 'liveGain'},
+    {'1': 'live_offset', '3': 17, '4': 1, '5': 2, '10': 'liveOffset'},
+    {'1': 'live_gain_delta', '3': 18, '4': 1, '5': 2, '10': 'liveGainDelta'},
+    {
+      '1': 'live_offset_delta',
+      '3': 19,
+      '4': 1,
+      '5': 2,
+      '10': 'liveOffsetDelta'
+    },
+    {
+      '1': 'verdict',
+      '3': 20,
+      '4': 1,
+      '5': 14,
+      '6': '.hdy_rpc.SlideMaintVerdict',
+      '10': 'verdict'
+    },
+    {'1': 'temp_c', '3': 21, '4': 1, '5': 2, '10': 'tempC'},
+    {'1': 'timestamp_ms', '3': 22, '4': 1, '5': 13, '10': 'timestampMs'},
+  ],
+};
+
+/// Descriptor for `SlideMaintFfCalResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List slideMaintFfCalResultDescriptor = $convert.base64Decode(
+    'ChVTbGlkZU1haW50RmZDYWxSZXN1bHQSFgoGcmVzdWx0GAEgASgFUgZyZXN1bHQSDgoCbG8YAi'
+    'ABKAJSAmxvEg4KAmhpGAMgASgCUgJoaRITCgV2X21pbhgEIAEoAlIEdk1pbhITCgV2X21heBgF'
+    'IAEoAlIEdk1heBIXCgdicmFrZV9rGAYgASgCUgZicmFrZUsSFgoGbGV2ZWxzGAcgASgNUgZsZX'
+    'ZlbHMSNAoHZm9yd2FyZBgIIAMoCzIaLmhkeV9ycGMuU2xpZGVNYWludEZmUG9pbnRSB2Zvcndh'
+    'cmQSNgoIYmFja3dhcmQYCSADKAsyGi5oZHlfcnBjLlNsaWRlTWFpbnRGZlBvaW50UghiYWNrd2'
+    'FyZBI8CgxsaW5lX2ZvcndhcmQYCiABKAsyGS5oZHlfcnBjLlNsaWRlTWFpbnRGZkxpbmVSC2xp'
+    'bmVGb3J3YXJkEj4KDWxpbmVfYmFja3dhcmQYCyABKAsyGS5oZHlfcnBjLlNsaWRlTWFpbnRGZk'
+    'xpbmVSDGxpbmVCYWNrd2FyZBISCgRnYWluGAwgASgCUgRnYWluEhYKBm9mZnNldBgNIAEoAlIG'
+    'b2Zmc2V0Eh0KCmdhaW5fZGVsdGEYDiABKAJSCWdhaW5EZWx0YRIhCgxvZmZzZXRfZGVsdGEYDy'
+    'ABKAJSC29mZnNldERlbHRhEhsKCWxpdmVfZ2FpbhgQIAEoAlIIbGl2ZUdhaW4SHwoLbGl2ZV9v'
+    'ZmZzZXQYESABKAJSCmxpdmVPZmZzZXQSJgoPbGl2ZV9nYWluX2RlbHRhGBIgASgCUg1saXZlR2'
+    'FpbkRlbHRhEioKEWxpdmVfb2Zmc2V0X2RlbHRhGBMgASgCUg9saXZlT2Zmc2V0RGVsdGESNAoH'
+    'dmVyZGljdBgUIAEoDjIaLmhkeV9ycGMuU2xpZGVNYWludFZlcmRpY3RSB3ZlcmRpY3QSFQoGdG'
+    'VtcF9jGBUgASgCUgV0ZW1wQxIhCgx0aW1lc3RhbXBfbXMYFiABKA1SC3RpbWVzdGFtcE1z');
+
+@$core.Deprecated('Use requestFfCalibrationGetDescriptor instead')
+const RequestFfCalibrationGet$json = {
+  '1': 'RequestFfCalibrationGet',
+};
+
+/// Descriptor for `RequestFfCalibrationGet`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List requestFfCalibrationGetDescriptor =
+    $convert.base64Decode('ChdSZXF1ZXN0RmZDYWxpYnJhdGlvbkdldA==');
+
+@$core.Deprecated('Use responseFfCalibrationGetDescriptor instead')
+const ResponseFfCalibrationGet$json = {
+  '1': 'ResponseFfCalibrationGet',
+  '2': [
+    {
+      '1': 'state',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.hdy_rpc.FfCalibrationState',
+      '10': 'state'
+    },
+  ],
+};
+
+/// Descriptor for `ResponseFfCalibrationGet`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List responseFfCalibrationGetDescriptor =
+    $convert.base64Decode(
+        'ChhSZXNwb25zZUZmQ2FsaWJyYXRpb25HZXQSMQoFc3RhdGUYASABKAsyGy5oZHlfcnBjLkZmQ2'
+        'FsaWJyYXRpb25TdGF0ZVIFc3RhdGU=');
+
+@$core.Deprecated('Use ffCalibrationStateDescriptor instead')
+const FfCalibrationState$json = {
+  '1': 'FfCalibrationState',
+  '2': [
+    {'1': 'applied', '3': 1, '4': 1, '5': 8, '10': 'applied'},
+    {'1': 'gain', '3': 2, '4': 1, '5': 2, '10': 'gain'},
+    {'1': 'offset', '3': 3, '4': 1, '5': 2, '10': 'offset'},
+    {'1': 'gain_delta', '3': 4, '4': 1, '5': 2, '10': 'gainDelta'},
+    {'1': 'offset_delta', '3': 5, '4': 1, '5': 2, '10': 'offsetDelta'},
+    {'1': 'profile_mask', '3': 6, '4': 1, '5': 13, '10': 'profileMask'},
+    {'1': 'rms', '3': 7, '4': 1, '5': 2, '10': 'rms'},
+    {
+      '1': 'verdict',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.hdy_rpc.SlideMaintVerdict',
+      '10': 'verdict'
+    },
+    {'1': 'compiled_gain', '3': 9, '4': 1, '5': 2, '10': 'compiledGain'},
+    {'1': 'compiled_offset', '3': 10, '4': 1, '5': 2, '10': 'compiledOffset'},
+    {
+      '1': 'last_run',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.hdy_rpc.SlideMaintFfCalResult',
+      '10': 'lastRun'
+    },
+    {'1': 'running', '3': 12, '4': 1, '5': 8, '10': 'running'},
+  ],
+};
+
+/// Descriptor for `FfCalibrationState`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List ffCalibrationStateDescriptor = $convert.base64Decode(
+    'ChJGZkNhbGlicmF0aW9uU3RhdGUSGAoHYXBwbGllZBgBIAEoCFIHYXBwbGllZBISCgRnYWluGA'
+    'IgASgCUgRnYWluEhYKBm9mZnNldBgDIAEoAlIGb2Zmc2V0Eh0KCmdhaW5fZGVsdGEYBCABKAJS'
+    'CWdhaW5EZWx0YRIhCgxvZmZzZXRfZGVsdGEYBSABKAJSC29mZnNldERlbHRhEiEKDHByb2ZpbG'
+    'VfbWFzaxgGIAEoDVILcHJvZmlsZU1hc2sSEAoDcm1zGAcgASgCUgNybXMSNAoHdmVyZGljdBgI'
+    'IAEoDjIaLmhkeV9ycGMuU2xpZGVNYWludFZlcmRpY3RSB3ZlcmRpY3QSIwoNY29tcGlsZWRfZ2'
+    'FpbhgJIAEoAlIMY29tcGlsZWRHYWluEicKD2NvbXBpbGVkX29mZnNldBgKIAEoAlIOY29tcGls'
+    'ZWRPZmZzZXQSOQoIbGFzdF9ydW4YCyABKAsyHi5oZHlfcnBjLlNsaWRlTWFpbnRGZkNhbFJlc3'
+    'VsdFIHbGFzdFJ1bhIYCgdydW5uaW5nGAwgASgIUgdydW5uaW5n');
 
 @$core.Deprecated('Use requestSliderEndMoveDescriptor instead')
 const RequestSliderEndMove$json = {

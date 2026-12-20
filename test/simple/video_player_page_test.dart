@@ -104,7 +104,13 @@ void main() {
       addTearDown(() => getIt.unregister<VideoPlayer>());
       final active = ActivePlaybackSession(player);
       final settings = SettingsModel();
-      final battery = BatteryModel()..hasBattery.value = true;
+      final battery = BatteryModel()
+        ..power.value = (
+          level: 100,
+          charging: false,
+          warning: false,
+          details: 'Battery 100%',
+        );
       final model = PlayerModel(
         settings,
         TimesourceModel.fromSession(active.session),
