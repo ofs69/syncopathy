@@ -125,11 +125,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v1.0.0"
-      resolved-ref: "6d91665a3e5faa389e9a626c9b0bb79c6f126d57"
+      ref: "v1.0.1"
+      resolved-ref: "3486d6c12f0cb7ebf7fb957e7b6f1fcdf7cb43e1"
       url: "https://github.com/buttplugio/buttplug_dart"
     source: git
-    version: "1.0.0"
+    version: "1.0.1"
   characters:
     dependency: transitive
     description:
