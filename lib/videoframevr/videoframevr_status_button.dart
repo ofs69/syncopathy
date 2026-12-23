@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_player_status_button.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -21,7 +20,10 @@ class VideoFrameVrStatusButton extends StatelessWidget {
 
     return ExternalPlayerStatusButton(
       playerName: videoFrameVrName,
+      icon: Icons.filter_frames,
+      idleIcon: Icons.filter_frames_outlined,
       session: controller.session,
+      coordinator: controller.coordinator,
       enabled: settings.videoFrameVrEnabled,
       status: () => _status(controller, settings),
     );
@@ -33,7 +35,6 @@ class VideoFrameVrStatusButton extends StatelessWidget {
   ) {
     if (settings.videoFrameVrHost.value.trim().isEmpty) {
       return const ExternalPlayerStatus(
-        Icons.error_outline,
         'VideoFrameVR has no address set',
         detail: 'Enter the address VideoFrameVR shows, under Settings.',
         severity: ExternalPlayerSeverity.fault,
@@ -45,53 +46,21 @@ class VideoFrameVrStatusButton extends StatelessWidget {
       // A headset that is off is no fault until something was playing on it.
       return following
           ? ExternalPlayerStatus(
-              Icons.vrpano,
               'VideoFrameVR stopped responding — the device is stopped',
               detail: controller.remote.lastError.value,
               severity: ExternalPlayerSeverity.fault,
             )
           : ExternalPlayerStatus(
-              Icons.vrpano_outlined,
               'VideoFrameVR is not connected',
               detail: controller.remote.lastError.value,
               severity: ExternalPlayerSeverity.idle,
             );
     }
 
-    if (following) {
-      return const ExternalPlayerStatus(
-        Icons.vrpano,
-        'VideoFrameVR is playing and driving the device',
-        severity: ExternalPlayerSeverity.active,
-      );
-    }
-
-    if (controller.session.currentMedia.value != null) {
-      return const ExternalPlayerStatus(
-        Icons.vrpano_outlined,
-        'VideoFrameVR has a video open, but another player is in charge '
-        'until it closes its own',
-        severity: ExternalPlayerSeverity.idle,
-      );
-    }
-
-    final unmatched = externalFileName(controller.session.loadedPath.value);
-    if (unmatched != null) {
-      return ExternalPlayerStatus(
-        Icons.vrpano_outlined,
-        'VideoFrameVR is playing a video that matches none in this library',
-        detail:
-            '"$unmatched" has to be in this library under the same file name. '
-            'If several videos share that name, their folders have to match '
-            'too.',
-        severity: ExternalPlayerSeverity.idle,
-      );
-    }
-
-    return const ExternalPlayerStatus(
-      Icons.vrpano_outlined,
-      'VideoFrameVR is connected. Nothing is playing yet.',
-      severity: ExternalPlayerSeverity.idle,
+    return ExternalPlayerStatus.playback(
+      videoFrameVrName,
+      controller.session,
+      controller.coordinator,
     );
   }
 }

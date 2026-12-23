@@ -8,6 +8,15 @@ import 'package:syncopathy/player/playback_session.dart';
 
 import 'support/fake_playback_session.dart';
 
+/// Each with an id of its own, or any two of them count as the same video.
+MediaFile _media(String name) => MediaFile(
+  name: name,
+  mediaPath: '/media/$name.mp4',
+  fileHash: name,
+  playCount: 0,
+  fileNotFound: false,
+)..id = name.hashCode;
+
 /// One external player, with the switches an integration would drive.
 class _Player {
   final ExternalPlaybackSession session;
@@ -25,18 +34,23 @@ class _Player {
   _Player(String name)
     : session = ExternalPlaybackSession(
         sessionName: name,
-        resolve: (id, resource) => id == null
-            ? null
-            : MediaFile(
-                name: id,
-                mediaPath: '/media/$id.mp4',
-                fileHash: id,
-                playCount: 0,
-                fileNotFound: false,
-              ),
+        resolve: (id, _) => id == null ? null : _media(id),
       );
 
   void open([String id = 'clip']) => session.reportOpened(id: id);
+}
+
+class _Commands implements ExternalPlayerCommandSink {
+  final List<bool> paused = [];
+
+  @override
+  Set<PlaybackCapability> get capabilities => {PlaybackCapability.playPause};
+  @override
+  void seek(double seconds) {}
+  @override
+  void setPaused(bool value) => paused.add(value);
+  @override
+  void setSpeed(double speed) {}
 }
 
 void main() {
@@ -137,6 +151,144 @@ void main() {
     coordinator.unregister(first.registration);
     first.open('another');
     expect(active.value, same(second.session));
+  });
+
+  group('choosing the local player', () {
+    void start(_Player player, [String id = 'clip']) =>
+        player.session.reportPlaying(id: id);
+
+    test('takes the clock from everyone, and a video open there stays', () {
+      first.open();
+      second.open();
+
+      active.useLocal!();
+
+      expect(active.value, same(local));
+      expect(coordinator.isSetAside(first.session), isTrue);
+      expect(coordinator.isSetAside(second.session), isTrue);
+      expect(first.session.currentMedia.value, isNotNull);
+
+      // Still open, still reporting, and still not wanted.
+      first.open('another');
+      expect(active.value, same(local));
+      second.session.close();
+      second.open();
+      expect(active.value, same(local));
+    });
+
+    test('pauses the headset, if that is allowed', () {
+      final commands = _Commands();
+      first.session.attachCommands(commands);
+      start(first);
+      start(second);
+
+      coordinator.useLocalPlayer();
+
+      expect(commands.paused, [true]);
+    });
+
+    test('does nothing while the local player is in charge anyway', () {
+      coordinator.useLocalPlayer();
+      first.open();
+      expect(active.value, same(first.session));
+    });
+
+    test('a video starting there brings the headset back', () {
+      first.open();
+      coordinator.useLocalPlayer();
+
+      start(first);
+
+      expect(active.value, same(first.session));
+      expect(coordinator.isSetAside(first.session), isFalse);
+    });
+
+    test('but not while a video is playing here, nor once it stops', () {
+      first.open();
+      coordinator.useLocalPlayer();
+      local.paused.value = false;
+
+      start(first);
+      expect(active.value, same(local));
+      expect(local.paused.value, isFalse);
+
+      // The device must not start moving because something was paused.
+      local.paused.value = true;
+      expect(active.value, same(local));
+
+      first.session.reportPaused();
+      start(first);
+      expect(active.value, same(first.session));
+    });
+
+    test('one already playing has to stop and start again', () {
+      start(first);
+      coordinator.useLocalPlayer();
+      first.session.reportPlaying(time: 5);
+      expect(active.value, same(local));
+    });
+
+    test('a returning headset does not push out the one in charge', () {
+      first.open();
+      coordinator.useLocalPlayer();
+      second.open();
+
+      start(first);
+      expect(active.value, same(second.session));
+
+      second.session.close();
+      expect(active.value, same(first.session));
+    });
+
+    test('can be taken back at any time, ahead of anyone waiting', () {
+      first.open();
+      coordinator.useLocalPlayer();
+      second.open();
+      local.capabilities.value = {PlaybackCapability.playPause};
+      local.paused.value = false;
+
+      coordinator.follow(first.session);
+
+      expect(active.value, same(first.session));
+      expect(local.paused.value, isTrue);
+      expect(coordinator.isSetAside(first.session), isFalse);
+    });
+
+    test('is over once the headset is switched off and on', () {
+      first.open();
+      coordinator.useLocalPlayer();
+      first.mayDrive.value = false;
+      first.mayDrive.value = true;
+      expect(active.value, same(first.session));
+    });
+
+    test('outlasts a lost connection', () {
+      fakeAsync((async) {
+        start(first);
+        coordinator.useLocalPlayer();
+        first.reachable.value = false;
+        async.elapse(window * 2);
+        expect(first.abandoned, 1);
+
+        first.reachable.value = true;
+        start(first);
+        expect(active.value, same(local));
+      });
+    });
+
+    test('following a headset that is gone gives up on it as usual', () {
+      fakeAsync((async) {
+        first.open();
+        coordinator.useLocalPlayer();
+        first.reachable.value = false;
+        async.elapse(window * 2);
+
+        coordinator.follow(first.session);
+        expect(active.value, same(first.session));
+        async.elapse(window);
+        expect(active.value, same(local));
+      });
+    });
   });
 
   group('an unreachable player', () {

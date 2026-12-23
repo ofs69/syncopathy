@@ -37,6 +37,10 @@ abstract class VideoPlayer extends PlaybackSession {
   /// The session that does own playback, for a message that names it.
   PlaybackSession? get playbackOwner => _ownership?.value;
 
+  /// Takes playback back from the session that owns it, or null when nothing
+  /// can arrange that.
+  void Function()? get takeBackPlayback => _ownership?.useLocal;
+
   static const double minPlaybackSpeed = 0.5;
   static const double maxPlaybackSpeed = 2.0;
   static const double maxVolume = 130;

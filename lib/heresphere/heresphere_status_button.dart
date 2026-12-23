@@ -24,7 +24,10 @@ class HereSphereStatusButton extends StatelessWidget {
 
     return ExternalPlayerStatusButton(
       playerName: 'HereSphere',
+      icon: Icons.vrpano,
+      idleIcon: Icons.vrpano_outlined,
       session: controller.session,
+      coordinator: controller.coordinator,
       enabled: settings.hereSphereEnabled,
       status: () => _status(controller, settings),
       footer: () {
@@ -44,7 +47,6 @@ class HereSphereStatusButton extends StatelessWidget {
 
     if (server.state.value == HereSphereServerState.failed) {
       return ExternalPlayerStatus(
-        Icons.error_outline,
         'HereSphere server failed to start',
         detail: server.lastError.value,
         severity: ExternalPlayerSeverity.fault,
@@ -52,7 +54,6 @@ class HereSphereStatusButton extends StatelessWidget {
     }
     if (server.state.value != HereSphereServerState.running) {
       return const ExternalPlayerStatus(
-        Icons.vrpano_outlined,
         'HereSphere server is starting',
         severity: ExternalPlayerSeverity.idle,
       );
@@ -62,7 +63,6 @@ class HereSphereStatusButton extends StatelessWidget {
     // reporting an idle server that in fact cannot be used.
     if (!settings.hereSphereHasPassword.value) {
       return const ExternalPlayerStatus(
-        Icons.lock_outline,
         'HereSphere is running but has no password set, so no headset can '
         'sign in',
         severity: ExternalPlayerSeverity.fault,
@@ -71,27 +71,18 @@ class HereSphereStatusButton extends StatelessWidget {
 
     if (!settings.hereSphereDeviceOwner.value.drivesDevice) {
       return const ExternalPlayerStatus(
-        Icons.vrpano_outlined,
         'HereSphere is serving the library and driving the device itself',
         severity: ExternalPlayerSeverity.idle,
       );
     }
 
-    if (!controller.externalPlaybackActive.value) {
-      return const ExternalPlayerStatus(
-        Icons.vrpano_outlined,
-        'HereSphere is connected. Nothing is playing yet.',
-        severity: ExternalPlayerSeverity.idle,
-      );
-    }
-
-    // Playing, so the only remaining question is whether the clock that drives
-    // the device is actually arriving.
-    if (!controller.session.connected.value) {
+    // Its clock arrives on a channel of its own, so a video can be open there
+    // with nothing to keep the device in time.
+    final session = controller.session;
+    if (controller.externalPlaybackActive.value && !session.connected.value) {
       return ExternalPlayerStatus(
-        Icons.vrpano,
-        'HereSphere is playing, but the timestamp channel is not connected — '
-        'the device is stopped',
+        'HereSphere has a video open, but the timestamp channel is not '
+        'connected — the device is stopped',
         detail:
             controller.timestamps.lastError.value ??
             'Check the HereSphere address under Settings.',
@@ -99,10 +90,10 @@ class HereSphereStatusButton extends StatelessWidget {
       );
     }
 
-    return const ExternalPlayerStatus(
-      Icons.vrpano,
-      'HereSphere is playing and driving the device',
-      severity: ExternalPlayerSeverity.active,
+    return ExternalPlayerStatus.playback(
+      'HereSphere',
+      session,
+      controller.coordinator,
     );
   }
 }

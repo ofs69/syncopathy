@@ -153,12 +153,29 @@ void main() {
       () => controller.externalPlaybackActive.value,
       'following',
     );
-    await tester.tap(
-      find.byTooltip('VideoFrameVR is playing and driving the device'),
-    );
+    await tester.tap(find.byTooltip('VideoFrameVR is paused'));
     await tester.pump();
     expect(find.text('Clip'), findsOneWidget);
     expect(find.text('00:00 / 10:00'), findsOneWidget);
+
+    await tester.tap(find.text('Use this PC instead'));
+    await tester.pumpAndSettle();
+    expect(controller.externalPlaybackActive.value, isFalse);
+    await tester.tap(find.byTooltip(RegExp('you chose this PC instead')));
+    await tester.pump();
+    await tester.tap(find.text('Follow VideoFrameVR'));
+    await tester.pumpAndSettle();
+
+    headset.open('/videos/clip.mp4');
+    await until(
+      tester,
+      () => !controller.session.paused.value,
+      'told that it plays',
+    );
+    expect(
+      find.byTooltip('VideoFrameVR is playing and driving the device'),
+      findsOneWidget,
+    );
 
     await tester.runAsync(headset.stop);
     await until(tester, () => !controller.remote.healthy.value, 'lost');
@@ -179,7 +196,15 @@ void main() {
         settings,
         _EmptyLibrary(),
         coordinator: coordinator,
-        resolveMedia: (_, _) => null,
+        resolveMedia: (id, _) => id == null
+            ? null
+            : MediaFile(
+                name: id,
+                mediaPath: '/media/$id.mp4',
+                fileHash: id,
+                playCount: 0,
+                fileNotFound: false,
+              ),
       );
     });
     getIt.registerSingleton<HereSphereController>(hereSphere);
@@ -193,6 +218,32 @@ void main() {
     await tester.tap(find.byTooltip(RegExp('has no password set')));
     await tester.pump();
     expect(find.text('0 signed-in devices'), findsOneWidget);
+
+    // With both on, each has to speak for itself.
+    settings.hereSpherePasswordHash.value = 'set';
+    settings.videoFrameVrEnabled.value = true;
+    await tester.runAsync(() async {
+      settings.videoFrameVrHost.value = '127.0.0.1';
+    });
+    headset.open('/videos/clip.mp4');
+    await until(
+      tester,
+      () => controller.externalPlaybackActive.value,
+      'following',
+    );
+    hereSphere.session.reportOpened(id: 'other');
+    await show(
+      tester,
+      const Row(
+        children: [HereSphereStatusButton(), VideoFrameVrStatusButton()],
+      ),
+    );
+    expect(
+      find.byTooltip(RegExp('HereSphere has a video open, but another player')),
+      findsOneWidget,
+    );
+    final icons = tester.widgetList<Icon>(find.byType(Icon));
+    expect({for (final icon in icons) icon.icon}, hasLength(2));
 
     await tearDownHeadset(tester);
     await tester.runAsync(hereSphere.dispose);

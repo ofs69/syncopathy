@@ -20,7 +20,7 @@ const String videoFrameVrName = 'VideoFrameVR';
 /// Syncopathy dials out, follows its clock and, if allowed, steers it. It plays
 /// its own files, which makes the file name the only link to the library.
 class VideoFrameVrController with EffectDispose {
-  final ExternalPlayerCoordinator _coordinator;
+  final ExternalPlayerCoordinator coordinator;
 
   final DeoVrRemoteClient remote = DeoVrRemoteClient(
     playerName: videoFrameVrName,
@@ -39,12 +39,11 @@ class VideoFrameVrController with EffectDispose {
   /// parameter for tests, which cannot count on that port being free.
   VideoFrameVrController(
     SettingsModel settings, {
-    required ExternalPlayerCoordinator coordinator,
+    required this.coordinator,
     required MediaFile? Function(String? resource) resolveMedia,
     required ReadonlySignal<List<MediaFile>> library,
     int port = deoVrRemoteDefaultPort,
-  }) : _coordinator = coordinator,
-       session = ExternalPlaybackSession(
+  }) : session = ExternalPlaybackSession(
          sessionName: videoFrameVrName,
          resolve: (_, resource) => resolveMedia(resource),
        ) {
@@ -84,19 +83,19 @@ class VideoFrameVrController with EffectDispose {
         session.noteLibraryChanged();
       }),
     ]);
-    _coordinator.register(_player);
+    coordinator.register(_player);
   }
 
   /// Whether VideoFrameVR currently owns the clock the device follows.
   late final ReadonlySignal<bool> externalPlaybackActive = computed(
-    () => _coordinator.isActive(session),
+    () => coordinator.isActive(session),
   );
 
   Future<void> dispose() async {
     effectDispose();
     // Gives the clock back before anything is torn down, so nothing downstream
     // is left pointing at a disposed session.
-    _coordinator.unregister(_player);
+    coordinator.unregister(_player);
     _link.dispose();
     session.dispose();
     await remote.dispose();

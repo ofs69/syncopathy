@@ -381,7 +381,7 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
           ExternalChannelStatus(
             client: controller.timestamps,
             session: controller.session,
-            following: controller.externalPlaybackActive,
+            coordinator: controller.coordinator,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

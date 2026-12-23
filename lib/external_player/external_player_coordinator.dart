@@ -55,6 +55,10 @@ class ExternalPlayer {
 /// First come, first served: a player holds the clock from opening media until
 /// it closes it or is given up on, and the next one waiting then takes over.
 /// With nobody waiting it returns to the local player.
+///
+/// The user can cut that short with [useLocalPlayer], which sets the players
+/// aside. Having media open no longer counts for them then: it takes someone
+/// starting a video there, while nothing is playing here, or [follow].
 class ExternalPlayerCoordinator {
   final ActivePlaybackSession _activeSession;
 
@@ -68,14 +72,55 @@ class ExternalPlayerCoordinator {
   /// clock.
   final List<ExternalPlayer> _claims = [];
 
+  /// Players the user passed over for the local one.
+  final Signal<Set<ExternalPlayer>> _setAside = signal(const {});
+
   ExternalPlayerCoordinator(
     this._activeSession, {
     this.abandonAfter = externalPlayerAbandonAfter,
-  });
+  }) {
+    _activeSession.useLocal = useLocalPlayer;
+  }
 
   /// Whether [session] is the one the device follows.
   bool isActive(PlaybackSession session) =>
       identical(_activeSession.session.value, session);
+
+  /// Whether the user chose the local player over [session].
+  bool isSetAside(PlaybackSession session) =>
+      _setAside.value.any((player) => identical(player.session, session));
+
+  /// Gives the clock to the local player, whoever has media open.
+  void useLocalPlayer() {
+    if (_claims.isEmpty) return;
+    for (final player in _claims) {
+      // Where it is allowed to: nobody wants a second soundtrack from a
+      // headset on the table. It also makes the next start there a deliberate
+      // one, which is what brings the headset back.
+      _pause(player.session);
+    }
+    _setAside.value = {..._setAside.value, ..._claims};
+    _claims.clear();
+    _handOver();
+  }
+
+  /// Follows [session] again after [useLocalPlayer], ahead of anyone waiting.
+  void follow(PlaybackSession session) {
+    for (final player in _setAside.value) {
+      if (!identical(player.session, session)) continue;
+      _forgetSetAside(player);
+      if (player.session.currentMedia.value == null) return;
+      _claims.insert(0, player);
+      _handOver();
+      // Its time may have run out while it was set aside.
+      _armAbandonTimer(
+        player,
+        _registrations[player]!,
+        !player.reachable.value,
+      );
+      return;
+    }
+  }
 
   /// Starts considering [player] for the clock.
   void register(ExternalPlayer player) {
@@ -87,9 +132,21 @@ class ExternalPlayerCoordinator {
         // heartbeat that drops mid-playback should leave the player in charge
         // and reading as paused, not bounce ownership back and forth and
         // reload the funscript each time.
-        final claims =
-            player.mayDrive.value && player.session.currentMedia.value != null;
-        untracked(() => _setClaim(player, claims));
+        final mayDrive = player.mayDrive.value;
+        final hasMedia = player.session.currentMedia.value != null;
+        untracked(() {
+          // Switching a player off and on again is a fresh start for it.
+          if (!mayDrive) _forgetSetAside(player);
+          _setClaim(player, mayDrive && hasMedia);
+        });
+      }),
+      effect(() {
+        // Not whether it can be reached: a connection that comes back is not
+        // someone pressing play.
+        final playing =
+            player.session.currentMedia.value != null &&
+            !player.session.paused.value;
+        untracked(() => _notePlaying(player, registration, playing));
       }),
       effect(() {
         // Holding the clock for a player nothing can reach. Fine for a moment,
@@ -111,16 +168,44 @@ class ExternalPlayerCoordinator {
     final registration = _registrations.remove(player);
     if (registration == null) return;
     registration.dispose();
+    _forgetSetAside(player);
     _setClaim(player, false);
   }
 
   void _setClaim(ExternalPlayer player, bool claims) {
     if (!claims) {
       _claims.remove(player);
-    } else if (!_claims.contains(player)) {
+    } else if (!_claims.contains(player) && !_setAside.value.contains(player)) {
       _claims.add(player);
     }
+    _handOver();
+  }
 
+  /// Brings a player that was set aside back once a video starts on it.
+  ///
+  /// Not while the local player is playing, because the user chose that one,
+  /// and not later when it stops either: pausing here must never set the
+  /// device moving to a video running somewhere else.
+  void _notePlaying(
+    ExternalPlayer player,
+    _Registration registration,
+    bool playing,
+  ) {
+    final started = playing && !registration.playing;
+    registration.playing = playing;
+    if (!started || !_setAside.value.contains(player)) return;
+    if (!_activeSession.local.paused.value) return;
+    _forgetSetAside(player);
+    _setClaim(player, true);
+  }
+
+  void _forgetSetAside(ExternalPlayer player) {
+    if (!_setAside.value.contains(player)) return;
+    _setAside.value = {..._setAside.value}..remove(player);
+  }
+
+  /// Gives the clock to the first player in line, or back to the local one.
+  void _handOver() {
     final holder = _claims.firstOrNull;
     if (holder == null) {
       _activeSession.takeOver(_activeSession.local);
@@ -129,21 +214,20 @@ class ExternalPlayerCoordinator {
     // Stop the local player first. Handing the clock over does not silence it,
     // and a video still running here while the headset plays another is two
     // soundtracks and two claims on one device.
-    _pauseLocalPlayer();
+    _pause(_activeSession.local);
     _activeSession.takeOver(holder.session);
   }
 
-  /// Pauses local playback, if it is playing and will accept the command.
-  void _pauseLocalPlayer() {
-    final local = _activeSession.local;
-    if (local.paused.value) return;
-    if (!local.supports(PlaybackCapability.playPause)) return;
+  /// Pauses [session], if it is playing and will accept the command.
+  void _pause(PlaybackSession session) {
+    if (session.paused.value) return;
+    if (!session.supports(PlaybackCapability.playPause)) return;
     try {
-      local.togglePause();
+      session.togglePause();
     } catch (e) {
-      // Never let a local player's refusal block the handover: the clock has
-      // to move regardless, or the external player drives nothing.
-      Logger.warning('Could not pause the local player on handover: $e');
+      // Never let a player's refusal block the handover: the clock has to
+      // move regardless, or the player taking over drives nothing.
+      Logger.warning('Could not pause ${session.sessionName}: $e');
     }
   }
 
@@ -165,12 +249,15 @@ class ExternalPlayerCoordinator {
       registration.abandonTimer = null;
       Logger.info(
         '${player.session.sessionName} has been unreachable for '
-        '${abandonAfter.inSeconds}s; giving the clock back',
+        '${abandonAfter.inSeconds}s; giving up on it',
       );
       // Dropping the media withdraws the claim through the effect that watches
       // it. Nothing here stops the channel dialling, so a player that wakes up
       // is picked straight back up and can claim the clock again.
-      player.session.close();
+      //
+      // One that was set aside has no claim to withdraw, and forgetting its
+      // video would make the connection coming back look like a video starting.
+      if (!_setAside.value.contains(player)) player.session.close();
       player.onAbandoned?.call();
     });
   }
@@ -180,6 +267,9 @@ class ExternalPlayerCoordinator {
 class _Registration {
   List<void Function()> effects = const [];
   Timer? abandonTimer;
+
+  /// Whether the player was playing when last looked at.
+  bool playing = false;
 
   void cancelAbandonTimer() {
     abandonTimer?.cancel();

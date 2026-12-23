@@ -36,7 +36,7 @@ class Syncopathy extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const SyncopathyHomePage(title: 'Syncopathy'),
+      home: const AlertPopups(child: SyncopathyHomePage(title: 'Syncopathy')),
     );
   }
 }

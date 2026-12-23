@@ -166,6 +166,15 @@ class ActivePlaybackSession {
 
   ActivePlaybackSession(this.local) : _session = signal(local);
 
+  /// What to call [useLocal] wherever the user is offered it.
+  static const String useLocalLabel = 'Use this PC instead';
+
+  /// Takes playback back from an external player at the user's request.
+  ///
+  /// Set by whoever hands the clock out, because that is who has to remember
+  /// the choice. Null while nothing does, and then there is nothing to offer.
+  void Function()? useLocal;
+
   ReadonlySignal<PlaybackSession> get session => _session;
 
   PlaybackSession get value => _session.value;

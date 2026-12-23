@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/player/playback_session.dart';
 
 /// How much attention an external player's state deserves.
 enum ExternalPlayerSeverity { idle, active, fault }
@@ -11,7 +14,6 @@ enum ExternalPlayerSeverity { idle, active, fault }
 /// always wins there, because a stroker that has silently stopped is the case
 /// the user needs to see.
 class ExternalPlayerStatus {
-  final IconData icon;
   final String tooltip;
 
   /// More to say once the button is opened, such as the reason for a fault.
@@ -19,11 +21,66 @@ class ExternalPlayerStatus {
   final ExternalPlayerSeverity severity;
 
   const ExternalPlayerStatus(
-    this.icon,
     this.tooltip, {
     this.detail,
     required this.severity,
   });
+
+  /// What a player that can be reached is doing with [session].
+  ///
+  /// The same for every player, so it is said here once: each can be playing,
+  /// passed over or waiting for another, and an integration that worded only
+  /// the cases it thought of would report the rest as "nothing is playing".
+  factory ExternalPlayerStatus.playback(
+    String playerName,
+    ExternalPlaybackSession session,
+    ExternalPlayerCoordinator coordinator,
+  ) {
+    if (coordinator.isActive(session)) {
+      final doing = session.paused.value
+          ? 'is paused'
+          : session.buffering.value
+          ? 'is buffering — the device is held'
+          : 'is playing and driving the device';
+      return ExternalPlayerStatus(
+        '$playerName $doing',
+        severity: ExternalPlayerSeverity.active,
+      );
+    }
+
+    if (session.currentMedia.value != null) {
+      return coordinator.isSetAside(session)
+          ? ExternalPlayerStatus(
+              '$playerName has a video open, but you chose this PC instead',
+              detail:
+                  'It takes over again when a video starts there while '
+                  'nothing is playing here.',
+              severity: ExternalPlayerSeverity.idle,
+            )
+          : ExternalPlayerStatus(
+              '$playerName has a video open, but another player is in charge '
+              'until it closes its own',
+              severity: ExternalPlayerSeverity.idle,
+            );
+    }
+
+    final unmatched = externalFileName(session.loadedPath.value);
+    if (unmatched != null) {
+      return ExternalPlayerStatus(
+        '$playerName has a video open that matches none in this library',
+        detail:
+            '"$unmatched" has to be in this library under the same file name. '
+            'If several videos share that name, their folders have to match '
+            'too.',
+        severity: ExternalPlayerSeverity.idle,
+      );
+    }
+
+    return ExternalPlayerStatus(
+      '$playerName is connected. Nothing is playing yet.',
+      severity: ExternalPlayerSeverity.idle,
+    );
+  }
 }
 
 /// One external player's state, in the app bar, from every tab.
@@ -35,7 +92,14 @@ class ExternalPlayerStatus {
 /// idle" and "never started" look identical otherwise.
 class ExternalPlayerStatusButton extends StatelessWidget {
   final String playerName;
+
+  /// The player's own icon, so that two of these can be told apart whatever
+  /// they are reporting. [idleIcon] is its outlined form.
+  final IconData icon;
+  final IconData idleIcon;
+
   final ExternalPlaybackSession session;
+  final ExternalPlayerCoordinator coordinator;
 
   /// Whether the user has switched the feature on.
   final ReadonlySignal<bool> enabled;
@@ -49,7 +113,10 @@ class ExternalPlayerStatusButton extends StatelessWidget {
   const ExternalPlayerStatusButton({
     super.key,
     required this.playerName,
+    required this.icon,
+    required this.idleIcon,
     required this.session,
+    required this.coordinator,
     required this.enabled,
     required this.status,
     this.footer,
@@ -67,9 +134,9 @@ class ExternalPlayerStatusButton extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.only(right: 4.0),
         child: MenuAnchor(
-          menuChildren: [_detail(context, status)],
+          menuChildren: [_detail(context, status), ?_choice()],
           builder: (context, menu, _) => IconButton(
-            icon: Icon(status.icon, color: _color(context, status.severity)),
+            icon: _icon(context, status.severity),
             tooltip: status.tooltip,
             onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           ),
@@ -77,6 +144,34 @@ class ExternalPlayerStatusButton extends StatelessWidget {
       );
     },
   );
+
+  Widget _icon(BuildContext context, ExternalPlayerSeverity severity) => Badge(
+    label: const Text('!'),
+    isLabelVisible: severity == ExternalPlayerSeverity.fault,
+    child: Icon(
+      severity == ExternalPlayerSeverity.idle ? idleIcon : icon,
+      color: _color(context, severity),
+    ),
+  );
+
+  /// The way to change who is in charge, when this player is part of that.
+  Widget? _choice() {
+    if (coordinator.isActive(session)) {
+      return MenuItemButton(
+        leadingIcon: const Icon(Icons.computer),
+        onPressed: coordinator.useLocalPlayer,
+        child: const Text(ActivePlaybackSession.useLocalLabel),
+      );
+    }
+    if (coordinator.isSetAside(session) && session.currentMedia.value != null) {
+      return MenuItemButton(
+        leadingIcon: Icon(icon),
+        onPressed: () => coordinator.follow(session),
+        child: Text('Follow $playerName'),
+      );
+    }
+    return null;
+  }
 
   Widget _detail(BuildContext context, ExternalPlayerStatus status) {
     final theme = Theme.of(context);

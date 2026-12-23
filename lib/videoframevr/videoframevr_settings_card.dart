@@ -26,7 +26,7 @@ class VideoFrameVrSettingsBody extends StatelessWidget {
             ),
             value: settings.videoFrameVrEnabled.value,
             onChanged: (value) => settings.videoFrameVrEnabled.value = value,
-            secondary: const Icon(Icons.vrpano_outlined),
+            secondary: const Icon(Icons.filter_frames_outlined),
             isThreeLine: true,
           ),
           if (settings.videoFrameVrEnabled.value)
@@ -75,7 +75,7 @@ class VideoFrameVrSettingsBody extends StatelessWidget {
             ExternalChannelStatus(
               client: controller.remote,
               session: controller.session,
-              following: controller.externalPlaybackActive,
+              coordinator: controller.coordinator,
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

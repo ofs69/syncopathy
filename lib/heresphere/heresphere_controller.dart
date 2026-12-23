@@ -60,7 +60,7 @@ class HereSphereController with EffectDispose {
   final SettingsModel _settings;
 
   /// Decides whether HereSphere's clock is the one the device follows.
-  final ExternalPlayerCoordinator _coordinator;
+  final ExternalPlayerCoordinator coordinator;
 
   final HereSphereServer server;
   final DeoVrRemoteClient timestamps = DeoVrRemoteClient(
@@ -99,10 +99,9 @@ class HereSphereController with EffectDispose {
   HereSphereController(
     this._settings,
     HereSphereLibrary library, {
-    required ExternalPlayerCoordinator coordinator,
+    required this.coordinator,
     required MediaFile? Function(String? id, String? resource) resolveMedia,
-  }) : _coordinator = coordinator,
-       server = HereSphereServer(library),
+  }) : server = HereSphereServer(library),
        session = ExternalPlaybackSession(
          sessionName: _playerName,
          resolve: resolveMedia,
@@ -165,7 +164,7 @@ class HereSphereController with EffectDispose {
         untracked(() => _onServerState(state));
       }),
     ]);
-    _coordinator.register(_player);
+    coordinator.register(_player);
   }
 
   /// Where the timestamp channel connects.
@@ -190,7 +189,7 @@ class HereSphereController with EffectDispose {
   /// The player page reads this to say so, and to stop offering local controls
   /// that would do nothing.
   late final ReadonlySignal<bool> externalPlaybackActive = computed(
-    () => _coordinator.isActive(session),
+    () => coordinator.isActive(session),
   );
 
   /// The URL to type into HereSphere, given the address it will reach us on.
@@ -312,7 +311,7 @@ class HereSphereController with EffectDispose {
     effectDispose();
     // Gives the clock back before anything is torn down, so nothing downstream
     // is left pointing at a disposed session.
-    _coordinator.unregister(_player);
+    coordinator.unregister(_player);
     _cancelServerRetry();
     _serverConfig = null;
     await _eventSubscription?.cancel();

@@ -3,20 +3,19 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/external_player/deovr_remote_client.dart';
 import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
 
 /// Whether a player's clock is arriving, for its settings card.
 class ExternalChannelStatus extends StatelessWidget {
   final DeoVrRemoteClient client;
   final ExternalPlaybackSession session;
-
-  /// Whether the device follows this player right now.
-  final ReadonlySignal<bool> following;
+  final ExternalPlayerCoordinator coordinator;
 
   const ExternalChannelStatus({
     super.key,
     required this.client,
     required this.session,
-    required this.following,
+    required this.coordinator,
   });
 
   @override
@@ -69,8 +68,12 @@ class ExternalChannelStatus extends StatelessWidget {
   );
 
   String _connectedLabel(String name) {
-    if (following.value) return "Following $name's clock.";
+    if (coordinator.isActive(session)) return "Following $name's clock.";
     if (session.currentMedia.value != null) {
+      if (coordinator.isSetAside(session)) {
+        return 'Connected, but you chose this PC instead. $name takes over '
+            'again when a video starts there while nothing is playing here.';
+      }
       return 'Connected. Another player is in charge until it closes its '
           'video.';
     }
