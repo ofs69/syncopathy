@@ -6,6 +6,7 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/debouncer.dart';
 import 'package:syncopathy/helper/entity_binding.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
+import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
@@ -56,10 +57,17 @@ class SettingsModel {
   final Signal<HwdecMode> hwdecMode = signal(HwdecMode.recommended);
   final MapSignal<String, ShortcutBinding> customShortcuts = mapSignal({});
 
-  /// Experimental: serve the media library to HereSphere over the local
-  /// network. Off by default — enabling it exposes the indexed library to
-  /// whoever can reach the port.
-  final Signal<bool> hereSphereEnabled = signal(false);
+  /// Experimental: the headset player the media library is served to over the
+  /// local network. None by default — choosing one exposes the indexed library
+  /// to whoever can reach the port.
+  final Signal<HeadsetPlayer> headsetPlayer = signal(HeadsetPlayer.none);
+  late final ReadonlySignal<bool> hereSphereEnabled = computed(
+    () => headsetPlayer.value == HeadsetPlayer.hereSphere,
+  );
+  late final ReadonlySignal<bool> videoFrameVrEnabled = computed(
+    () => headsetPlayer.value == HeadsetPlayer.videoFrameVr,
+  );
+
   final Signal<int> hereSpherePort = signal(9678);
   final Signal<String> hereSphereBindAddress = signal('0.0.0.0');
 
@@ -101,15 +109,11 @@ class SettingsModel {
     () => hereSpherePasswordHash.value.isNotEmpty,
   );
 
-  /// Experimental: serve the media library to VideoFrameVR, and follow what it
-  /// plays from there. Off by default, for the same reason as
-  /// [hereSphereEnabled].
-  final Signal<bool> videoFrameVrEnabled = signal(false);
   final Signal<int> videoFrameVrPort = signal(9679);
   final Signal<String> videoFrameVrBindAddress = signal('0.0.0.0');
 
   /// The private part of the address the library is served at, and all that
-  /// keeps others out. Empty until the feature is first switched on.
+  /// keeps others out. Empty until VideoFrameVR is first chosen.
   final Signal<String> videoFrameVrAccessCode = signal('');
 
   /// Whether Syncopathy may seek and pause VideoFrameVR. Off by default, for
@@ -224,8 +228,14 @@ class SettingsModel {
       () => _entity.customShortcuts = customShortcuts.value,
     ),
     EntityBinding(
-      () => hereSphereEnabled.value = _entity.hereSphereEnabled,
-      () => _entity.hereSphereEnabled = hereSphereEnabled.value,
+      () => headsetPlayer.value = _entity.hereSphereEnabled
+          ? HeadsetPlayer.hereSphere
+          : _entity.videoFrameVrEnabled
+          ? HeadsetPlayer.videoFrameVr
+          : HeadsetPlayer.none,
+      () => _entity
+        ..hereSphereEnabled = hereSphereEnabled.value
+        ..videoFrameVrEnabled = videoFrameVrEnabled.value,
     ),
     EntityBinding(
       () => hereSpherePort.value = _entity.hereSpherePort,
@@ -272,10 +282,6 @@ class SettingsModel {
     EntityBinding(
       () => hereSpherePasswordHash.value = _entity.hereSpherePasswordHash,
       () => _entity.hereSpherePasswordHash = hereSpherePasswordHash.value,
-    ),
-    EntityBinding(
-      () => videoFrameVrEnabled.value = _entity.videoFrameVrEnabled,
-      () => _entity.videoFrameVrEnabled = videoFrameVrEnabled.value,
     ),
     EntityBinding(
       () => videoFrameVrPort.value = _entity.videoFrameVrPort,

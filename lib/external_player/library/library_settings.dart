@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
@@ -73,19 +75,48 @@ class LibraryAddresses extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
-          icon: const Icon(Icons.copy, size: 18),
-          tooltip: 'Copy',
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: url));
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Address copied.')));
-          },
-        ),
+        _CopyButton(url),
       ],
     ),
+  );
+}
+
+/// Copies [text], and says so on the button itself: a snack bar would appear
+/// behind the dialog this is in.
+class _CopyButton extends StatefulWidget {
+  final String text;
+
+  const _CopyButton(this.text);
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  Timer? _copied;
+
+  @override
+  void dispose() {
+    _copied?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (!mounted) return;
+    _copied?.cancel();
+    setState(() {
+      _copied = Timer(const Duration(seconds: 2), () {
+        setState(() => _copied = null);
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: Icon(_copied == null ? Icons.copy : Icons.check, size: 18),
+    tooltip: _copied == null ? 'Copy' : 'Copied',
+    onPressed: _copy,
   );
 }
 
@@ -130,7 +161,7 @@ List<Widget> librarySharing(
   required Signal<String> bindAddress,
   required Signal<int> port,
 }) => [
-  ExternalPlayerSettings.heading(context, 'Browse your library in the headset'),
+  ExternalPlayerSetup.heading(context, 'Browse your library in the headset'),
   SwitchListTile(
     value: decorateThumbnails.value,
     onChanged: (value) => decorateThumbnails.value = value,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/external_player/external_player_settings.dart';
+import 'package:syncopathy/external_player/external_player_status.dart';
 import 'package:syncopathy/external_player/library/library_settings.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
@@ -10,71 +11,79 @@ import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 
-/// Settings and status for the HereSphere streaming server.
-///
-/// Kept out of the settings page itself: the feature is self-contained and
-/// experimental, and the page is long enough already.
-class HereSphereSettingsBody extends StatelessWidget {
-  const HereSphereSettingsBody({super.key});
+/// What there is to set up for HereSphere.
+class HereSphereSetup extends ExternalPlayerSetup {
+  final HereSphereController controller;
+  final SettingsModel settings;
+
+  const HereSphereSetup(this.controller, this.settings);
 
   @override
-  Widget build(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-    final controller = context.read<HereSphereController>();
+  ExternalPlayerEntry get player => hereSphereEntry(controller, settings);
 
-    return ExternalPlayerSettings(
-      player: hereSphereEntry(controller, settings),
-      enabled: settings.hereSphereEnabled,
-      summary:
-          'Browse and play this library in HereSphere, shared over your local '
-          'network.',
-      isSetUp: () => settings.hereSphereHasPassword.value,
-      inPlayer: (context) => [
-        LibraryAddresses(
-          bindAddress: settings.hereSphereBindAddress,
-          urlFor: controller.urlFor,
-          instruction: 'Open',
-          where: ' in its web browser',
-        ),
-        const SizedBox(height: 12),
-        _signIn(context, settings, controller),
-        const SizedBox(height: 12),
-        const LibraryWarning(
-          'Experimental. Anyone who signs in with this password can '
-          'browse and stream your library, and the connection is not '
-          'encrypted. Use a password you use nowhere else, on a network '
-          'you trust. Your firewall will ask to allow the connection.',
-        ),
-      ],
-      mode: (context) => [
-        _deviceOwner(context, settings),
-        _deviceConflictWarning(context, settings),
-      ],
-      follows: () => settings.hereSphereDeviceOwner.value.drivesDevice,
-      connection: (context) => _connection(context, settings, controller),
-      allowControl: settings.hereSphereAllowRemoteControl,
-      controlSummary: 'Seek, play, pause and change the speed from here.',
-      extras: (context) => librarySharing(
-        context,
-        decorateThumbnails: settings.hereSphereDecorateThumbnails,
-        bindAddress: settings.hereSphereBindAddress,
-        port: settings.hereSpherePort,
-      ),
-    );
-  }
+  @override
+  String get summary =>
+      'Browse and play this library in HereSphere, shared over your local '
+      'network.';
+
+  @override
+  bool get isSetUp => settings.hereSphereHasPassword.value;
+
+  @override
+  List<Widget> inPlayer(BuildContext context) => [
+    LibraryAddresses(
+      bindAddress: settings.hereSphereBindAddress,
+      urlFor: controller.urlFor,
+      instruction: 'Open',
+      where: ' in its web browser',
+    ),
+    const SizedBox(height: 12),
+    _signIn(context),
+    const SizedBox(height: 12),
+    const LibraryWarning(
+      'Experimental. Anyone who signs in with this password can browse and '
+      'stream your library, and the connection is not encrypted. Use a '
+      'password you use nowhere else, on a network you trust. Your firewall '
+      'will ask to allow the connection.',
+    ),
+  ];
+
+  @override
+  List<Widget> mode(BuildContext context) => [
+    _deviceOwner(context),
+    _deviceConflictWarning(context),
+  ];
+
+  @override
+  bool get follows => settings.hereSphereDeviceOwner.value.drivesDevice;
+
+  @override
+  Signal<bool> get allowControl => settings.hereSphereAllowRemoteControl;
+
+  @override
+  String get controlSummary =>
+      'Seek, play, pause and change the speed from here.';
+
+  @override
+  List<Widget> extras(BuildContext context) => librarySharing(
+    context,
+    decorateThumbnails: settings.hereSphereDecorateThumbnails,
+    bindAddress: settings.hereSphereBindAddress,
+    port: settings.hereSpherePort,
+  );
 
   /// The choice that decides which application commands the device.
   ///
   /// Presented as two mutually exclusive options rather than a toggle, because
   /// they are two different arrangements with different consequences — not one
   /// feature with an on and an off.
-  Widget _deviceOwner(BuildContext context, SettingsModel settings) {
+  Widget _deviceOwner(BuildContext context) {
     final theme = Theme.of(context);
     final selected = settings.hereSphereDeviceOwner.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ExternalPlayerSettings.heading(context, 'Funscript playback'),
+        ExternalPlayerSetup.heading(context, 'Funscript playback'),
         RadioGroup<HereSphereDeviceOwner>(
           groupValue: selected,
           onChanged: (value) {
@@ -106,7 +115,7 @@ class HereSphereSettingsBody extends StatelessWidget {
   /// it reports the half it does know — its own device connection — and offers
   /// to drop it, rather than leaving the user to work out why the strokes are
   /// fighting each other.
-  Widget _deviceConflictWarning(BuildContext context, SettingsModel settings) {
+  Widget _deviceConflictWarning(BuildContext context) {
     if (settings.hereSphereDeviceOwner.value.drivesDevice) {
       return const SizedBox.shrink();
     }
@@ -153,16 +162,13 @@ class HereSphereSettingsBody extends StatelessWidget {
 
   /// Where to reach the server HereSphere publishes its clock on. It runs
   /// opposite to everything else here: Syncopathy dials out to the headset.
-  List<Widget> _connection(
-    BuildContext context,
-    SettingsModel settings,
-    HereSphereController controller,
-  ) {
+  @override
+  List<Widget> connection(BuildContext context) {
     final theme = Theme.of(context);
     return [
       SwitchListTile(
         title: const Text('Find HereSphere automatically'),
-        subtitle: Text(_autoDetectSubtitle(controller)),
+        subtitle: Text(_autoDetectSubtitle),
         value: settings.hereSphereTimestampAutoDetect.value,
         onChanged: (value) =>
             settings.hereSphereTimestampAutoDetect.value = value,
@@ -221,7 +227,7 @@ class HereSphereSettingsBody extends StatelessWidget {
 
   /// Says what auto-detection has found, so the switch is not a claim the user
   /// has to take on trust.
-  static String _autoDetectSubtitle(HereSphereController controller) {
+  String get _autoDetectSubtitle {
     final found = controller.server.clientAddress.value;
     return found == null
         ? 'Uses the address of whichever headset signs in. None has yet.'
@@ -233,11 +239,7 @@ class HereSphereSettingsBody extends StatelessWidget {
   /// The password is stored as a hash, so it cannot be shown again once set.
   /// That is the trade: a settings file that leaks reveals nothing usable, at
   /// the cost of having to set a new password rather than look the old one up.
-  Widget _signIn(
-    BuildContext context,
-    SettingsModel settings,
-    HereSphereController controller,
-  ) {
+  Widget _signIn(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,7 +288,7 @@ class HereSphereSettingsBody extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => _setPassword(context, controller),
+                  onPressed: () => _setPassword(context),
                   child: Text(hasPassword ? 'Change' : 'Set password'),
                 ),
               ],
@@ -319,10 +321,7 @@ class HereSphereSettingsBody extends StatelessWidget {
     );
   }
 
-  Future<void> _setPassword(
-    BuildContext context,
-    HereSphereController controller,
-  ) async {
+  Future<void> _setPassword(BuildContext context) async {
     final password = await showDialog<String>(
       context: context,
       builder: (context) => const _PasswordDialog(),

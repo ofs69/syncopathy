@@ -114,7 +114,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!kIsWeb && !syncopathySimpleMode)
         (context) => _buildSettingsCard(
           context,
-          title: 'VR headsets',
+          title: 'VR headset',
           subtitle:
               'Watch in a headset while Syncopathy moves the device in time. '
               '"Playing from" in the app bar shows which player it follows.',

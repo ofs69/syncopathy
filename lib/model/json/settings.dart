@@ -29,6 +29,10 @@ class Settings {
   @JsonKey(unknownEnumValue: HwdecMode.autoCopy)
   HwdecMode hwdecMode;
   Map<String, ShortcutBinding> customShortcuts = {};
+
+  /// At most one of this and [videoFrameVrEnabled] is on: `SettingsModel` holds
+  /// them as one choice. Stored apart so that an earlier version, which knows
+  /// only this one, still reads it.
   bool hereSphereEnabled;
   int hereSpherePort;
   String hereSphereBindAddress;

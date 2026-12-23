@@ -6,6 +6,7 @@ import 'package:signals/signals.dart';
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/library/published_library.dart';
+import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -71,7 +72,7 @@ void main() {
   });
 
   Future<void> serve() async {
-    settings.videoFrameVrEnabled.value = true;
+    settings.headsetPlayer.value = HeadsetPlayer.videoFrameVr;
     await eventually(() => controller.server.isRunning, 'serving');
     browser = FakeLibraryBrowser(controller.urlFor('127.0.0.1'));
     addTearDown(browser.close);
@@ -117,7 +118,7 @@ void main() {
   test('keeps its address until asked for a new one', () async {
     await serve();
     final address = controller.urlFor('127.0.0.1');
-    settings.videoFrameVrEnabled.value = false;
+    settings.headsetPlayer.value = HeadsetPlayer.none;
     await eventually(() => !controller.server.isRunning, 'stopped');
     // The port is any free one here, so only the private part can be compared.
     await serve();
@@ -204,7 +205,7 @@ void main() {
   test('switching it off gives the clock back and hangs up', () async {
     await follow();
 
-    settings.videoFrameVrEnabled.value = false;
+    settings.headsetPlayer.value = HeadsetPlayer.none;
 
     expect(active.localOwnsPlayback.value, isTrue);
     expect(controller.session.currentMedia.value, isNull);

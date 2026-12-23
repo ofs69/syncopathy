@@ -70,7 +70,7 @@ ExternalPlayerStatus _status(
           : 'Has a video open, but its position is not arriving',
       detail:
           controller.timestamps.lastError.value ??
-          'Check the HereSphere address under Settings.',
+          'Check the address in its setup, under Settings.',
       severity: following
           ? ExternalPlayerSeverity.fault
           : ExternalPlayerSeverity.idle,

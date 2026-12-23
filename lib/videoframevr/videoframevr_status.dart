@@ -24,8 +24,8 @@ ExternalPlayerStatus _status(VideoFrameVrController controller) {
     return const ExternalPlayerStatus(
       'Waiting for a headset to open the library',
       detail:
-          'VideoFrameVR needs the address of the library, which the setup in '
-          'Settings shows.',
+          'Set up, under Settings, shows the address to enter in '
+          'VideoFrameVR.',
       severity: ExternalPlayerSeverity.idle,
     );
   }

@@ -46,9 +46,9 @@ class ExternalPlayerStatus {
 
   /// What a player that can be reached is doing with [session].
   ///
-  /// The same for every player, so it is said here once: each can be playing,
-  /// passed over or waiting for another, and an integration that worded only
-  /// the cases it thought of would report the rest as "nothing is playing".
+  /// The same for every player, so it is said here once: each can be playing or
+  /// passed over for the local player, and an integration that worded only the
+  /// cases it thought of would report the rest as "nothing is playing".
   factory ExternalPlayerStatus.playback(
     ExternalPlaybackSession session,
     ExternalPlayerCoordinator coordinator,
@@ -67,11 +67,9 @@ class ExternalPlayerStatus {
     if (session.currentMedia.value != null) {
       return ExternalPlayerStatus(
         'Has a video open',
-        detail: coordinator.isSetAside(session)
-            ? 'Takes over by itself when a video starts there while nothing '
-                  'is playing here.'
-            : 'Takes over by itself when the player in charge closes its '
-                  'video.',
+        detail:
+            'Takes over by itself when a video starts there while nothing is '
+            'playing here.',
         severity: ExternalPlayerSeverity.idle,
       );
     }

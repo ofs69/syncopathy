@@ -55,8 +55,9 @@ State lives in `signals`, exposed through `provider` and `get_it`.
 - `lib/media_library/`, `lib/persistence/`: library UI, ObjectBox storage (native only)
 - `lib/external_player/`: shared by all external video players: clock, remote
   protocol, media matching, the coordinator that decides who holds the clock, and
-  what the user sees of them: the app bar's "Playing from" button and the
-  layout of their settings
+  what the user sees of them: the app bar's "Playing from" button, the choice
+  of headset player and the layout of its setup dialog. Only one headset player
+  runs at a time (`SettingsModel.headsetPlayer`)
 - `lib/external_player/library/`: the media library as those players browse and
   stream it: what is published, thumbnails, the HTTP server each integration
   builds on, and its settings

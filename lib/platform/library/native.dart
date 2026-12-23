@@ -4,23 +4,25 @@ import 'package:provider/single_child_widget.dart';
 import 'package:signals/signals.dart' show Signal;
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/external_player_settings.dart';
 import 'package:syncopathy/external_player/playing_from_button.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
-import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
+import 'package:syncopathy/heresphere/heresphere_setup.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/external_player/library/media_library_source.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/media_library/media_manager.dart';
 import 'package:syncopathy/media_library/media_page.dart';
 import 'package:syncopathy/media_library/thumbnail_generator.dart';
+import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/model/media_filter_presets_model.dart';
 import 'package:syncopathy/model/media_library_settings_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
-import 'package:syncopathy/videoframevr/videoframevr_settings_card.dart';
+import 'package:syncopathy/videoframevr/videoframevr_setup.dart';
 import 'package:syncopathy/videoframevr/videoframevr_status.dart';
 
 import 'data_management.dart';
@@ -98,8 +100,6 @@ List<SingleChildWidget> providers(
     Provider.value(value: mediaSettings),
     Provider.value(value: filterPresets),
     Provider.value(value: mediaManager),
-    Provider.value(value: hereSphere),
-    Provider.value(value: videoFrameVr),
   ];
 }
 
@@ -120,13 +120,23 @@ List<Widget> externalPlayerStatus() {
   ];
 }
 
-Widget vrHeadsetSettings() => const Column(
-  children: [
-    HereSphereSettingsBody(),
-    Divider(height: 24),
-    VideoFrameVrSettingsBody(),
-  ],
-);
+Widget vrHeadsetSettings() {
+  final settings = getIt.get<SettingsModel>();
+  return ExternalPlayerSettings(
+    choice: settings.headsetPlayer,
+    players: {
+      HeadsetPlayer.hereSphere: HereSphereSetup(
+        getIt.get<HereSphereController>(),
+        settings,
+      ),
+      HeadsetPlayer.videoFrameVr: VideoFrameVrSetup(
+        getIt.get<VideoFrameVrController>(),
+        settings,
+      ),
+    },
+  );
+}
+
 Widget dataManagement() => const DataManagement();
 Widget mediaActions(BuildContext context, MediaFile video, bool isPlaylist) =>
     MediaActionButtons(

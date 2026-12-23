@@ -160,7 +160,12 @@ const _$SettingsJsonSchema = {
       'additionalProperties': {r'$ref': r'#/$defs/ShortcutBinding'},
       'default': {},
     },
-    'hereSphereEnabled': {'type': 'boolean', 'default': false},
+    'hereSphereEnabled': {
+      'type': 'boolean',
+      'description':
+          'At most one of this and [videoFrameVrEnabled] is on: `SettingsModel` holds\nthem as one choice. Stored apart so that an earlier version, which knows\nonly this one, still reads it.',
+      'default': false,
+    },
     'hereSpherePort': {'type': 'integer', 'default': 9678},
     'hereSphereBindAddress': {'type': 'string', 'default': '0.0.0.0'},
     'hereSphereDeviceOwner': {
