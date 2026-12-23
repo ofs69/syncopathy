@@ -86,6 +86,9 @@ class ExternalPlaybackSession extends PlaybackSession {
 
   final Signal<bool> _channelHealthy = signal(false);
 
+  /// Whether the player is reporting its clock, whatever it has open.
+  ReadonlySignal<bool> get channelHealthy => _channelHealthy;
+
   /// Whether the clock can be trusted.
   ///
   /// Requires both a live timestamp channel and media we resolved to a library

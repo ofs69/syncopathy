@@ -7,9 +7,14 @@ import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/playing_from_button.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:syncopathy/heresphere/heresphere_mode.dart';
+import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/model/battery_model.dart';
+import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
+import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
@@ -96,14 +101,40 @@ void main() {
     await tester.pump();
   }
 
+  /// A HereSphere server of its own, on a port nobody else is using.
+  Future<HereSphereController> setUpHereSphere(WidgetTester tester) async {
+    settings.hereSphereBindAddress.value = '127.0.0.1';
+    settings.hereSpherePort.value = 0;
+    late HereSphereController hereSphere;
+    await tester.runAsync(() async {
+      hereSphere = HereSphereController(
+        settings,
+        _EmptyLibrary(),
+        coordinator: coordinator,
+        resolveMedia: (id, _) => id == null
+            ? null
+            : MediaFile(
+                name: id,
+                mediaPath: '/media/$id.mp4',
+                fileHash: id,
+                playCount: 0,
+                fileNotFound: false,
+              ),
+      );
+    });
+    return hereSphere;
+  }
+
   testWidgets('the settings card goes from off to following', (tester) async {
     await setUpHeadset(tester);
     await show(tester, const VideoFrameVrSettingsBody());
     expect(find.byType(TextFormField), findsNothing);
 
-    await tester.tap(find.text('Follow VideoFrameVR'));
+    // Switched on with nothing entered yet, it opens on what there is to do.
+    await tester.tap(find.text('Use VideoFrameVR'));
     await tester.pump();
     expect(settings.videoFrameVrEnabled.value, isTrue);
+    expect(find.text('No address set'), findsOneWidget);
     expect(find.textContaining('Play funscripts on a device'), findsOneWidget);
 
     headset.open('/videos/unknown.mp4');
@@ -115,19 +146,97 @@ void main() {
       () => controller.session.loadedPath.value.isNotEmpty,
       'told what is playing',
     );
-    expect(find.textContaining('"unknown.mp4" matches no'), findsOneWidget);
+    expect(find.textContaining('matches none in this'), findsOneWidget);
+    expect(find.textContaining('"unknown.mp4" has to be'), findsOneWidget);
+    // Still open: entering the address must not close the field on the user.
+    expect(find.byType(TextFormField), findsOneWidget);
 
     headset.open('/videos/clip.mp4');
     await until(
       tester,
-      () => controller.externalPlaybackActive.value,
+      () =>
+          controller.externalPlaybackActive.value &&
+          !controller.session.paused.value,
       'following',
     );
-    expect(find.text("Following VideoFrameVR's clock."), findsOneWidget);
+    expect(find.text('Playing and driving the device'), findsOneWidget);
 
-    await tester.tap(find.text('Let Syncopathy control VideoFrameVR'));
+    final control = find.text('Let Syncopathy control VideoFrameVR');
+    await tester.ensureVisible(control);
+    // A list takes no taps while it scrolls.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(control);
     expect(controller.session.supports(PlaybackCapability.seek), isTrue);
+
+    // Once set up, only the status is left in sight.
+    await show(tester, const SizedBox.shrink());
+    await show(tester, const VideoFrameVrSettingsBody());
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Playing and driving the device'), findsOneWidget);
+    await tester.tap(find.text('Show setup'));
+    await tester.pump();
+    expect(find.byType(TextFormField), findsOneWidget);
     await tearDownHeadset(tester);
+  });
+
+  testWidgets('both players are set up in the same order', (tester) async {
+    await setUpHeadset(tester);
+    final hereSphere = await setUpHereSphere(tester);
+    await tester.runAsync(() async => settings.hereSphereEnabled.value = true);
+    settings.videoFrameVrEnabled.value = true;
+    await until(tester, () => hereSphere.server.isRunning, 'serving');
+
+    /// How far down the page each part of [name]'s setup is.
+    Future<List<double>> parts(String name, Widget body) async {
+      await show(tester, Provider.value(value: hereSphere, child: body));
+      return [
+        for (final text in [
+          'Use $name',
+          'In $name',
+          'Playback connection',
+          '$name address',
+          'Let Syncopathy control $name',
+        ])
+          tester.getTopLeft(find.text(text)).dy,
+      ];
+    }
+
+    for (final (name, body) in [
+      ('HereSphere', const HereSphereSettingsBody()),
+      ('VideoFrameVR', const VideoFrameVrSettingsBody()),
+    ]) {
+      final found = await parts(name, body);
+      expect(found, [...found]..sort(), reason: name);
+    }
+
+    // HereSphere may drive the device itself. There is nothing to connect to
+    // or control then, but the library is still served.
+    final playerModel = PlayerModel(
+      settings,
+      TimesourceModel.fromSession(active.session),
+      active.session,
+      BatteryModel(),
+    );
+    await show(
+      tester,
+      MultiProvider(
+        providers: [
+          Provider.value(value: hereSphere),
+          Provider.value(value: playerModel),
+        ],
+        child: const HereSphereSettingsBody(),
+      ),
+    );
+    settings.hereSphereDeviceOwner.value = HereSphereDeviceOwner.hereSphere;
+    await tester.pump();
+    expect(find.text('Playback connection'), findsNothing);
+    expect(find.text('Let Syncopathy control HereSphere'), findsNothing);
+    expect(find.text('Browse your library in the headset'), findsOneWidget);
+
+    await tearDownHeadset(tester);
+    playerModel.dispose();
+    await tester.runAsync(hereSphere.dispose);
   });
 
   Widget playingFrom([HereSphereController? hereSphere]) => PlayingFromButton(
@@ -231,24 +340,8 @@ void main() {
 
   testWidgets('with two headsets on, each speaks for itself', (tester) async {
     await setUpHeadset(tester);
-    settings.hereSphereBindAddress.value = '127.0.0.1';
-    settings.hereSpherePort.value = 0;
-    late HereSphereController hereSphere;
+    final hereSphere = await setUpHereSphere(tester);
     await tester.runAsync(() async {
-      hereSphere = HereSphereController(
-        settings,
-        _EmptyLibrary(),
-        coordinator: coordinator,
-        resolveMedia: (id, _) => id == null
-            ? null
-            : MediaFile(
-                name: id,
-                mediaPath: '/media/$id.mp4',
-                fileHash: id,
-                playCount: 0,
-                fileNotFound: false,
-              ),
-      );
       settings.hereSphereEnabled.value = true;
       settings.videoFrameVrEnabled.value = true;
       settings.videoFrameVrHost.value = '127.0.0.1';
@@ -291,6 +384,11 @@ void main() {
     await toggleMenu(tester);
 
     settings.hereSpherePasswordHash.value = 'set';
+    await tester.pump();
+    expect(
+      find.byTooltip(RegExp('HereSphere: Waiting for a headset to sign in')),
+      findsOneWidget,
+    );
     hereSphere.session.reportOpened(id: 'other');
     await tester.pump();
     expect(

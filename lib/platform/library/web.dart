@@ -17,8 +17,7 @@ List<SingleChildWidget> providers(
 Widget mediaPage() => const SizedBox.shrink();
 int get thumbnailCount => 0;
 List<Widget> externalPlayerStatus() => const [];
-Widget hereSphereSettings() => const SizedBox.shrink();
-Widget videoFrameVrSettings() => const SizedBox.shrink();
+Widget vrHeadsetSettings() => const SizedBox.shrink();
 Widget dataManagement() => const SizedBox.shrink();
 Widget mediaActions(BuildContext context, MediaFile video, bool isPlaylist) =>
     const SizedBox.shrink();

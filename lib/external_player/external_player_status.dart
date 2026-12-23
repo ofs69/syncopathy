@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
@@ -21,6 +21,13 @@ class ExternalPlayerStatus {
   final ExternalPlayerSeverity severity;
 
   const ExternalPlayerStatus(this.label, {this.detail, required this.severity});
+
+  /// How to show [label], or null for the colour of ordinary text.
+  Color? color(BuildContext context) => switch (severity) {
+    ExternalPlayerSeverity.fault => Theme.of(context).colorScheme.error,
+    ExternalPlayerSeverity.active => Theme.of(context).colorScheme.primary,
+    ExternalPlayerSeverity.idle => null,
+  };
 
   /// What a player that can be reached is doing with [session].
   ///

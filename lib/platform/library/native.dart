@@ -112,8 +112,13 @@ List<Widget> externalPlayerStatus() {
   ];
 }
 
-Widget hereSphereSettings() => const HereSphereSettingsBody();
-Widget videoFrameVrSettings() => const VideoFrameVrSettingsBody();
+Widget vrHeadsetSettings() => const Column(
+  children: [
+    HereSphereSettingsBody(),
+    Divider(height: 24),
+    VideoFrameVrSettingsBody(),
+  ],
+);
 Widget dataManagement() => const DataManagement();
 Widget mediaActions(BuildContext context, MediaFile video, bool isPlaylist) =>
     MediaActionButtons(

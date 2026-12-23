@@ -61,7 +61,7 @@ class PlayingFromButton extends StatelessWidget {
               isLabelVisible: shown.any((entry) => _isFault(entry.$2)),
               child: Icon(
                 current?.$1.icon ?? Icons.computer,
-                color: current == null ? null : _color(context, current.$2),
+                color: current?.$2.color(context),
               ),
             ),
             tooltip: [
@@ -106,7 +106,7 @@ class PlayingFromButton extends StatelessWidget {
   ) {
     final session = player.session;
     final media = session.currentMedia.value;
-    final color = _color(context, status);
+    final color = status.color(context);
     return _row(
       context,
       session: session,
@@ -195,13 +195,6 @@ class PlayingFromButton extends StatelessWidget {
 
   static bool _isFault(ExternalPlayerStatus status) =>
       status.severity == ExternalPlayerSeverity.fault;
-
-  static Color? _color(BuildContext context, ExternalPlayerStatus status) =>
-      switch (status.severity) {
-        ExternalPlayerSeverity.fault => Theme.of(context).colorScheme.error,
-        ExternalPlayerSeverity.active => Theme.of(context).colorScheme.primary,
-        ExternalPlayerSeverity.idle => null,
-      };
 
   static String _position(double position, double? duration) {
     final elapsed = _clock(position);

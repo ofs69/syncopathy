@@ -60,10 +60,22 @@ ExternalPlayerStatus _status(
     );
   }
 
-  // Its clock arrives on a channel of its own, so a video can be open there
-  // with nothing to keep the device in time.
+  // Its clock arrives on a channel of its own, so a headset can be signed in,
+  // and even have a video open, with nothing to keep the device in time.
   final session = controller.session;
-  if (session.currentMedia.value != null && !session.connected.value) {
+  if (!session.channelHealthy.value) {
+    if (session.currentMedia.value == null) {
+      return controller.timestampHost.value.isEmpty
+          ? const ExternalPlayerStatus(
+              'Waiting for a headset to sign in',
+              severity: ExternalPlayerSeverity.idle,
+            )
+          : ExternalPlayerStatus(
+              'Not connected',
+              detail: controller.timestamps.lastError.value,
+              severity: ExternalPlayerSeverity.idle,
+            );
+    }
     final following = controller.externalPlaybackActive.value;
     return ExternalPlayerStatus(
       following
