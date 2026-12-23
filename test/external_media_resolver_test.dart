@@ -200,4 +200,38 @@ void main() {
     expect(byName, clip);
     expect(byId ?? byName, other);
   });
+
+  group('by the full path', () {
+    test('finds the file wherever the separators came from', () {
+      expect(resolver.byPath(r'Q:\media\clip.mp4'), clip);
+      expect(resolver.byPath('Q:/media/clip.mp4'), clip);
+
+      final posix = entry('posix', '/srv/videos/100% real.mp4');
+      final share = entry('share', r'\\nas\videos\clip.mp4');
+      library.addAll([posix, share]);
+      expect(resolver.byPath('/srv/videos/100% real.mp4'), posix);
+      expect(resolver.byPath(r'\\nas\videos\clip.mp4'), share);
+    });
+
+    test('never settles for the name alone', () {
+      expect(resolver.byPath('/videos/clip.mp4'), isNull);
+      expect(resolver.byPath('media/clip.mp4'), isNull);
+      expect(resolver.byPath('clip.mp4'), isNull);
+      expect(resolver.byPath(''), isNull);
+      expect(resolver.byPath(null), isNull);
+    });
+
+    test('tells apart what differs only in case', () {
+      final upper = entry('upper', '/srv/Clip.mp4');
+      final lower = entry('lower', '/srv/clip.mp4');
+      library.addAll([upper, lower]);
+      expect(resolver.byPath('/srv/Clip.mp4'), upper);
+      expect(resolver.byPath('/srv/clip.mp4'), lower);
+    });
+
+    test('a missing file resolves to nothing', () {
+      library.add(entry('gone', '/srv/gone.mp4', missing: true));
+      expect(resolver.byPath('/srv/gone.mp4'), isNull);
+    });
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
+import 'package:signals/signals.dart' show Signal;
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/playing_from_button.dart';
@@ -8,7 +9,7 @@ import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
-import 'package:syncopathy/heresphere/media_library_source.dart';
+import 'package:syncopathy/external_player/library/media_library_source.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/media_library/media_manager.dart';
 import 'package:syncopathy/media_library/media_page.dart';
@@ -56,33 +57,40 @@ List<SingleChildWidget> providers(
     oBox.mediaService,
     idFromMediaUrl: hereSphereIdFromMediaUrl,
   );
+  // One library for every player, apart from how its thumbnails are drawn.
+  MediaLibrarySource publish({required Signal<bool> decorateThumbnails}) =>
+      MediaLibrarySource(
+        oBox.mediaService,
+        categories: oBox.userCategoryService,
+        decorateThumbnails: () => decorateThumbnails.value,
+        // The badges the library grid is showing, so the headset's thumbnails
+        // carry the same information the cards do rather than a second set
+        // configured somewhere else.
+        enabledBadgeIds: () => mediaSettings.enabledBadges.value,
+        // The library filters the user already saved and named, republished as
+        // sections. Registered above, since this branch only runs when the
+        // media library does.
+        presets: () => filterPresets.presets.value,
+        indexedFileSize: (path) =>
+            oBox.fastHashCacheService.getByPath(path)?.size,
+      );
+
   final hereSphere = HereSphereController(
     settings,
-    MediaLibraryHereSphereSource(
-      oBox.mediaService,
-      categories: oBox.userCategoryService,
-      decorateThumbnails: () => settings.hereSphereDecorateThumbnails.value,
-      // The badges the library grid is showing, so the headset's thumbnails
-      // carry the same information the cards do rather than a second set
-      // configured somewhere else.
-      enabledBadgeIds: () => mediaSettings.enabledBadges.value,
-      // The library filters the user already saved and named, republished as
-      // sections. Registered above, since this branch only runs when the
-      // media library does.
-      presets: () => filterPresets.presets.value,
-    ),
+    publish(decorateThumbnails: settings.hereSphereDecorateThumbnails),
     coordinator: coordinator,
     resolveMedia: (id, resource) =>
         resolver.byId(id) ?? resolver.byResource(resource),
   );
   getIt.registerSingleton<HereSphereController>(hereSphere);
 
-  // Just as inert until enabled: it dials out only then.
+  // Just as inert until enabled.
   final videoFrameVr = VideoFrameVrController(
     settings,
+    publish(decorateThumbnails: settings.videoFrameVrDecorateThumbnails),
     coordinator: coordinator,
-    resolveMedia: resolver.byResource,
-    library: oBox.mediaService.allMediaFiles,
+    resolveMedia: resolver.byPath,
+    media: oBox.mediaService.allMediaFiles,
   );
   getIt.registerSingleton<VideoFrameVrController>(videoFrameVr);
 

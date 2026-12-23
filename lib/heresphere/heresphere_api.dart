@@ -1,4 +1,6 @@
-import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:path/path.dart' as p;
+import 'package:syncopathy/external_player/library/published_library.dart';
+import 'package:syncopathy/heresphere/heresphere_projection.dart';
 
 /// Value of the header HereSphere uses to recognise a compatible server.
 const String hereSphereJsonVersionHeader = 'HereSphere-JSON-Version';
@@ -36,7 +38,7 @@ class HereSphereApi {
 
   /// The library index: named sections, each listing per-video metadata URLs.
   /// The library index: named sections, each listing per-video metadata URLs.
-  Map<String, dynamic> index(List<HereSphereSection> sections) => {
+  Map<String, dynamic> index(List<LibrarySection> sections) => {
     'access': hereSphereAccessGranted,
     'library': [
       for (final section in sections)
@@ -58,11 +60,15 @@ class HereSphereApi {
   /// keeps HereSphere from taking the funscript over. The caller supplies a
   /// non-empty list only when the user has chosen to hand it over.
   Map<String, dynamic> videoData(
-    HereSphereEntry entry, {
+    LibraryEntry entry, {
     int? fileSizeBytes,
-    List<HereSphereScript> scripts = const [],
+    List<LibraryScript> scripts = const [],
   }) {
     final duration = entry.durationSeconds;
+    // From the name on disk, not the library title: renaming an entry in
+    // Syncopathy must not lose the layout the file itself declares, and the
+    // player never sees the filename because media is served by identifier.
+    final layout = detectHereSphereProjection(p.basename(entry.mediaPath));
     return {
       'access': hereSphereAccessGranted,
       'title': entry.title,
@@ -77,10 +83,10 @@ class HereSphereApi {
       // Publishing a guess would be worse than publishing nothing: HereSphere
       // trusts what the API says and stops working the layout out for itself,
       // so an absent field leaves its own detection in charge.
-      'projection': ?entry.projection.projection,
-      'stereo': ?entry.projection.stereo,
-      'fov': ?entry.projection.fov,
-      'lens': ?entry.projection.lens,
+      'projection': ?layout.projection,
+      'stereo': ?layout.stereo,
+      'fov': ?layout.fov,
+      'lens': ?layout.lens,
       'media': [
         {
           'name': 'Direct',
@@ -121,12 +127,12 @@ class HereSphereApi {
   /// round trips and its search only covers what it has already pulled. This
   /// hands it every title, date, duration, rating and tag up front, which is
   /// what makes its own search, sort and filter work across the whole library.
-  Map<String, dynamic> scan(List<HereSphereEntry> entries) => {
+  Map<String, dynamic> scan(List<LibraryEntry> entries) => {
     'access': hereSphereAccessGranted,
     'scanData': [for (final entry in entries) _scanEntry(entry)],
   };
 
-  Map<String, dynamic> _scanEntry(HereSphereEntry entry) {
+  Map<String, dynamic> _scanEntry(LibraryEntry entry) {
     final duration = entry.durationSeconds;
     return {
       'link': videoUrl(entry.id),
@@ -150,7 +156,7 @@ class HereSphereApi {
   /// Null rather than an empty list so the field is left out entirely: an
   /// empty `tags` array reads to the player as "this entry has no tags", which
   /// is a claim, where an absent field is silence.
-  static List<Map<String, dynamic>>? _tags(HereSphereEntry entry) {
+  static List<Map<String, dynamic>>? _tags(LibraryEntry entry) {
     if (entry.tags.isEmpty) return null;
     return [
       for (final tag in entry.tags) {'name': tag},

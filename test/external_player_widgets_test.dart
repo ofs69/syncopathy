@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:signals/signals.dart';
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/playing_from_button.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
@@ -21,16 +22,14 @@ import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
 import 'package:syncopathy/videoframevr/videoframevr_settings_card.dart';
 import 'package:syncopathy/videoframevr/videoframevr_status.dart';
 
+import 'support/fake_library.dart';
+import 'support/fake_library_browser.dart';
 import 'support/fake_playback_session.dart';
 import 'support/fake_videoframevr.dart';
 
-class _EmptyLibrary extends Fake implements HereSphereLibrary {
-  @override
-  List<HereSphereEntry> allEntries() => const [];
-}
-
 void main() {
   late FakeVideoFrameVr headset;
+  late MediaFile clip;
   late SettingsModel settings;
   late ActivePlaybackSession active;
   late ExternalPlayerCoordinator coordinator;
@@ -39,12 +38,14 @@ void main() {
   /// Everything here talks over a real socket, which the fake clock of a widget
   /// test would leave hanging.
   Future<void> setUpHeadset(WidgetTester tester) async {
-    settings = SettingsModel();
+    settings = SettingsModel()
+      ..videoFrameVrBindAddress.value = '127.0.0.1'
+      ..videoFrameVrPort.value = 0;
     active = ActivePlaybackSession(FakePlaybackSession());
     coordinator = ExternalPlayerCoordinator(active);
-    final clip = MediaFile(
+    clip = MediaFile(
       name: 'Clip',
-      mediaPath: r'Q:\media\clip.mp4',
+      mediaPath: p.absolute('clip.mp4'),
       fileHash: 'clip',
       playCount: 0,
       fileNotFound: false,
@@ -53,13 +54,20 @@ void main() {
       headset = await FakeVideoFrameVr.start();
       controller = VideoFrameVrController(
         settings,
+        FakeLibrary({
+          'clip': LibraryEntry(
+            id: 'clip',
+            title: 'Clip',
+            mediaPath: clip.mediaPath,
+          ),
+        }),
         coordinator: coordinator,
         resolveMedia: ExternalMediaResolver(
           byHash: (_) => null,
           allMedia: () => [clip],
-        ).byResource,
-        library: signal([clip]),
-        port: headset.port,
+        ).byPath,
+        media: signal([clip]),
+        remotePort: headset.port,
       );
     });
     getIt.registerSingleton<VideoFrameVrController>(controller);
@@ -101,6 +109,17 @@ void main() {
     await tester.pump();
   }
 
+  /// The user opens the library in VideoFrameVR.
+  Future<void> openLibrary(WidgetTester tester) async {
+    await until(tester, () => controller.server.isRunning, 'serving');
+    await tester.runAsync(() async {
+      final browser = FakeLibraryBrowser(controller.urlFor('127.0.0.1'));
+      await browser.sync();
+      browser.close();
+    });
+    await until(tester, () => controller.remote.healthy.value, 'connected');
+  }
+
   /// A HereSphere server of its own, on a port nobody else is using.
   Future<HereSphereController> setUpHereSphere(WidgetTester tester) async {
     settings.hereSphereBindAddress.value = '127.0.0.1';
@@ -109,7 +128,7 @@ void main() {
     await tester.runAsync(() async {
       hereSphere = HereSphereController(
         settings,
-        _EmptyLibrary(),
+        FakeLibrary({}),
         coordinator: coordinator,
         resolveMedia: (id, _) => id == null
             ? null
@@ -128,30 +147,38 @@ void main() {
   testWidgets('the settings card goes from off to following', (tester) async {
     await setUpHeadset(tester);
     await show(tester, const VideoFrameVrSettingsBody());
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byTooltip('Copy'), findsNothing);
 
-    // Switched on with nothing entered yet, it opens on what there is to do.
-    await tester.tap(find.text('Use VideoFrameVR'));
+    // Switched on for the first time, it opens on what there is to do.
+    await tester.runAsync(() => tester.tap(find.text('Use VideoFrameVR')));
     await tester.pump();
     expect(settings.videoFrameVrEnabled.value, isTrue);
-    expect(find.text('No address set'), findsOneWidget);
+    await until(tester, () => controller.server.isRunning, 'serving');
+    expect(
+      find.text('Waiting for a headset to open the library'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Play funscripts on a device'), findsOneWidget);
+    expect(find.text(controller.urlFor('127.0.0.1')), findsOneWidget);
+    expect(find.textContaining('None has yet.'), findsOneWidget);
 
-    headset.open('/videos/unknown.mp4');
-    await tester.runAsync(() async {
-      await tester.enterText(find.byType(TextFormField), '127.0.0.1');
-    });
+    await openLibrary(tester);
+    expect(find.text('Connected. Nothing is playing yet.'), findsOneWidget);
+    expect(find.textContaining('Using 127.0.0.1'), findsOneWidget);
+
+    headset.open('/videos/clip.mp4');
     await until(
       tester,
       () => controller.session.loadedPath.value.isNotEmpty,
       'told what is playing',
     );
     expect(find.textContaining('matches none in this'), findsOneWidget);
-    expect(find.textContaining('"unknown.mp4" has to be'), findsOneWidget);
-    // Still open: entering the address must not close the field on the user.
-    expect(find.byType(TextFormField), findsOneWidget);
+    expect(
+      find.textContaining('opened from the Syncopathy library'),
+      findsOneWidget,
+    );
 
-    headset.open('/videos/clip.mp4');
+    headset.open(clip.mediaPath);
     await until(
       tester,
       () =>
@@ -172,11 +199,45 @@ void main() {
     // Once set up, only the status is left in sight.
     await show(tester, const SizedBox.shrink());
     await show(tester, const VideoFrameVrSettingsBody());
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byTooltip('Copy'), findsNothing);
     expect(find.text('Playing and driving the device'), findsOneWidget);
     await tester.tap(find.text('Show setup'));
     await tester.pump();
-    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.byTooltip('Copy'), findsOneWidget);
+    await tearDownHeadset(tester);
+  });
+
+  testWidgets('a new address is only made when it is meant', (tester) async {
+    await setUpHeadset(tester);
+    await show(tester, const VideoFrameVrSettingsBody());
+    await tester.runAsync(() => tester.tap(find.text('Use VideoFrameVR')));
+    await until(tester, () => controller.server.isRunning, 'serving');
+    final before = settings.videoFrameVrAccessCode.value;
+
+    Future<void> answer(String choice) async {
+      // Not on the test's own clock, which what follows would be left on.
+      await tester.runAsync(() => tester.tap(find.text('Make a new address')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('stops working at once'), findsOneWidget);
+      await tester.runAsync(
+        () => tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text(choice),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await answer('Cancel');
+    expect(settings.videoFrameVrAccessCode.value, before);
+    await answer('Make a new address');
+    final after = settings.videoFrameVrAccessCode.value;
+    await until(tester, () => controller.server.isRunning, 'serving again');
+    expect(after, isNot(before));
+    expect(find.textContaining('/$after'), findsOneWidget);
+    expect(find.textContaining('/$before'), findsNothing);
     await tearDownHeadset(tester);
   });
 
@@ -184,19 +245,29 @@ void main() {
     await setUpHeadset(tester);
     final hereSphere = await setUpHereSphere(tester);
     await tester.runAsync(() async => settings.hereSphereEnabled.value = true);
-    settings.videoFrameVrEnabled.value = true;
-    await until(tester, () => hereSphere.server.isRunning, 'serving');
+    await tester.runAsync(
+      () async => settings.videoFrameVrEnabled.value = true,
+    );
+    await until(
+      tester,
+      () => hereSphere.server.isRunning && controller.server.isRunning,
+      'serving',
+    );
 
     /// How far down the page each part of [name]'s setup is.
     Future<List<double>> parts(String name, Widget body) async {
       await show(tester, Provider.value(value: hereSphere, child: body));
+      final folded = find.text('Show setup');
+      if (folded.evaluate().isNotEmpty) await tester.tap(folded);
+      await tester.pump();
       return [
         for (final text in [
           'Use $name',
           'In $name',
           'Playback connection',
-          '$name address',
           'Let Syncopathy control $name',
+          'Browse your library in the headset',
+          'Share on',
         ])
           tester.getTopLeft(find.text(text)).dy,
       ];
@@ -270,19 +341,20 @@ void main() {
     // Nothing to choose from while no headset is switched on.
     expect(find.byType(IconButton), findsNothing);
 
-    settings.videoFrameVrEnabled.value = true;
-    await tester.pump();
+    await tester.runAsync(
+      () async => settings.videoFrameVrEnabled.value = true,
+    );
+    await until(tester, () => controller.server.isRunning, 'serving');
     expect(
-      find.byTooltip('Playing from this PC\nVideoFrameVR: No address set'),
+      find.byTooltip(
+        'Playing from this PC\n'
+        'VideoFrameVR: Waiting for a headset to open the library',
+      ),
       findsOneWidget,
     );
-    expect(find.text('!'), findsOneWidget);
-
-    await tester.runAsync(() async {
-      settings.videoFrameVrHost.value = '127.0.0.1';
-    });
-    await until(tester, () => controller.remote.healthy.value, 'connected');
     expect(find.text('!'), findsNothing);
+
+    await openLibrary(tester);
     await toggleMenu(tester);
     expect(listed(tester), [('the player', true), ('VideoFrameVR', false)]);
     expect(find.text('Connected. Nothing is playing yet.'), findsOneWidget);
@@ -292,7 +364,7 @@ void main() {
     expect(listed(tester), hasLength(2));
     await toggleMenu(tester);
 
-    headset.open('/videos/clip.mp4', playing: false);
+    headset.open(clip.mediaPath, playing: false);
     await until(
       tester,
       () => controller.externalPlaybackActive.value,
@@ -317,7 +389,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.externalPlaybackActive.value, isTrue);
 
-    headset.open('/videos/clip.mp4');
+    headset.open(clip.mediaPath);
     await until(
       tester,
       () => !controller.session.paused.value,
@@ -344,10 +416,10 @@ void main() {
     await tester.runAsync(() async {
       settings.hereSphereEnabled.value = true;
       settings.videoFrameVrEnabled.value = true;
-      settings.videoFrameVrHost.value = '127.0.0.1';
     });
-    headset.open('/videos/clip.mp4');
+    headset.open(clip.mediaPath);
     await show(tester, playingFrom(hereSphere));
+    await openLibrary(tester);
     await until(
       tester,
       () =>

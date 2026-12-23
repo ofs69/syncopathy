@@ -30,7 +30,7 @@ const double _minHeatmapHeight = 8.0;
 ///
 /// Assembled by the caller, which is what knows the user's badge settings and
 /// can read the script off disk; this file only draws.
-class HereSphereThumbnailOverlay {
+class ThumbnailOverlay {
   /// Badges to draw, in the order the library grid draws them.
   final List<BadgeSpec> badges;
 
@@ -40,7 +40,7 @@ class HereSphereThumbnailOverlay {
   /// Length of the media, needed to lay the heatmap out along the strip.
   final double? durationSeconds;
 
-  const HereSphereThumbnailOverlay({
+  const ThumbnailOverlay({
     this.badges = const [],
     this.heatmapActions = const [],
     this.durationSeconds,
@@ -72,7 +72,7 @@ class HereSphereThumbnailOverlay {
 Future<Uint8List?> decorateThumbnail({
   required Uint8List source,
   required MediaFile media,
-  required HereSphereThumbnailOverlay overlay,
+  required ThumbnailOverlay overlay,
 }) async {
   if (overlay.nothingToDrawFor(media)) return null;
 
@@ -131,11 +131,7 @@ Future<ui.Image?> _decode(Uint8List bytes) async {
 /// Drawn on a dark backing rather than straight onto the frame: a heatmap over
 /// a bright scene is unreadable, and the strip has to be legible on every
 /// thumbnail or it is worse than no strip at all.
-void _paintHeatmap(
-  Canvas canvas,
-  Size size,
-  HereSphereThumbnailOverlay overlay,
-) {
+void _paintHeatmap(Canvas canvas, Size size, ThumbnailOverlay overlay) {
   final actions = overlay.heatmapActions;
   final duration = overlay.durationSeconds;
   if (actions.length < 2 || duration == null || duration <= 0) return;

@@ -3,6 +3,7 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/library/library_server.dart';
 
 /// How much attention an external player's state deserves.
 enum ExternalPlayerSeverity { idle, active, fault }
@@ -22,6 +23,21 @@ class ExternalPlayerStatus {
 
   const ExternalPlayerStatus(this.label, {this.detail, required this.severity});
 
+  /// What keeps [server] from being used, or null while it is up.
+  static ExternalPlayerStatus? ofServer(LibraryServer server) =>
+      switch (server.state.value) {
+        LibraryServerState.running => null,
+        LibraryServerState.failed => ExternalPlayerStatus(
+          'The server failed to start',
+          detail: server.lastError.value,
+          severity: ExternalPlayerSeverity.fault,
+        ),
+        _ => const ExternalPlayerStatus(
+          'The server is starting',
+          severity: ExternalPlayerSeverity.idle,
+        ),
+      };
+
   /// How to show [label], or null for the colour of ordinary text.
   Color? color(BuildContext context) => switch (severity) {
     ExternalPlayerSeverity.fault => Theme.of(context).colorScheme.error,
@@ -34,10 +50,14 @@ class ExternalPlayerStatus {
   /// The same for every player, so it is said here once: each can be playing,
   /// passed over or waiting for another, and an integration that worded only
   /// the cases it thought of would report the rest as "nothing is playing".
+  ///
+  /// [unmatchedDetail] is what to do about a video that is not in the library,
+  /// where that depends on how this player gets its videos.
   factory ExternalPlayerStatus.playback(
     ExternalPlaybackSession session,
-    ExternalPlayerCoordinator coordinator,
-  ) {
+    ExternalPlayerCoordinator coordinator, {
+    String? unmatchedDetail,
+  }) {
     if (coordinator.isActive(session)) {
       return ExternalPlayerStatus(
         session.paused.value
@@ -66,9 +86,10 @@ class ExternalPlayerStatus {
       return ExternalPlayerStatus(
         'Has a video open that matches none in this library',
         detail:
+            unmatchedDetail ??
             '"$unmatched" has to be in this library under the same file name. '
-            'If several videos share that name, their folders have to match '
-            'too.',
+                'If several videos share that name, their folders have to match '
+                'too.',
         severity: ExternalPlayerSeverity.idle,
       );
     }

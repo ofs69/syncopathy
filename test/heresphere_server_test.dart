@@ -6,56 +6,12 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
 import 'package:syncopathy/heresphere/heresphere_auth.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:syncopathy/external_player/library/library_server.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
 
-/// A library backed by whatever the test put on disk, so the request handling
-/// can be driven without ObjectBox or a media scan.
-class _FakeLibrary implements HereSphereLibrary {
-  final Map<String, HereSphereEntry> entries;
-  final Map<String, Uint8List> thumbnails;
-  final Map<String, List<Uint8List>> scriptFiles;
-
-  _FakeLibrary(
-    this.entries, {
-    Map<String, Uint8List>? thumbnails,
-    Map<String, List<Uint8List>>? scriptFiles,
-  }) : thumbnails = thumbnails ?? {},
-       scriptFiles = scriptFiles ?? {};
-
-  @override
-  List<HereSphereSection> sections() => [
-    HereSphereSection(name: 'Interactive', entries: entries.values.toList()),
-  ];
-
-  @override
-  HereSphereEntry? entryById(String id) => entries[id];
-
-  @override
-  List<HereSphereEntry> allEntries() => entries.values.toList();
-
-  @override
-  Future<HereSphereThumbnail?> thumbnail(HereSphereEntry entry) async {
-    final bytes = thumbnails[entry.id];
-    return bytes == null ? null : HereSphereThumbnail(bytes, 'image/jpeg');
-  }
-
-  @override
-  List<HereSphereScript> scripts(HereSphereEntry entry) {
-    final files = scriptFiles[entry.id] ?? const [];
-    return [
-      for (var i = 0; i < files.length; i++)
-        HereSphereScript(index: i, name: i == 0 ? 'Script' : 'axis$i'),
-    ];
-  }
-
-  @override
-  Future<Uint8List?> scriptBytes(HereSphereEntry entry, int index) async {
-    final files = scriptFiles[entry.id] ?? const [];
-    return index >= 0 && index < files.length ? files[index] : null;
-  }
-}
+import 'support/fake_library.dart';
 
 /// One response, already read into memory. Fine for tests; the server itself
 /// never does this.
@@ -75,7 +31,7 @@ void main() {
   late Directory tempDir;
   late File mediaFile;
   late Uint8List mediaBytes;
-  late _FakeLibrary library;
+  late FakeLibrary library;
   late HereSphereServer server;
   late ClientClaim claim;
   late HttpClient client;
@@ -165,9 +121,9 @@ void main() {
     ]);
     await mediaFile.writeAsBytes(mediaBytes);
 
-    library = _FakeLibrary(
+    library = FakeLibrary(
       {
-        mediaId: HereSphereEntry(
+        mediaId: LibraryEntry(
           id: mediaId,
           title: 'A Clip',
           mediaPath: mediaFile.path,
@@ -208,7 +164,7 @@ void main() {
         password: await hashHereSpherePassword(password),
       ),
     );
-    expect(server.state.value, HereSphereServerState.running);
+    expect(server.state.value, LibraryServerState.running);
     origin = 'http://127.0.0.1:${server.port}';
     client = HttpClient();
     base = await signIn();
@@ -288,7 +244,7 @@ void main() {
 
     test('a server with no password set refuses everyone', () async {
       // The safe reading of "not configured" is closed, not open.
-      final locked = HereSphereServer(_FakeLibrary({}));
+      final locked = HereSphereServer(FakeLibrary({}));
       addTearDown(locked.dispose);
       await locked.start(address: '127.0.0.1', port: 0, auth: null);
 
@@ -463,6 +419,19 @@ void main() {
         ]);
       },
     );
+
+    test('the layout comes from the name of the file on disk', () {
+      const api = HereSphereApi('http://host/hs/token');
+      Map<String, dynamic> dataFor(String path) => api.videoData(
+        LibraryEntry(id: 'id', title: 'Renamed here', mediaPath: path),
+      );
+
+      final marked = dataFor('/videos/scene_180_sbs.mp4');
+      expect(marked['stereo'], 'sbs');
+      expect(marked['projection'], 'equirectangular');
+      // Unmarked, so HereSphere's own detection stays in charge.
+      expect(dataFor('/videos/scene.mp4'), isNot(contains('projection')));
+    });
 
     test('an unknown id is a 404', () async {
       final response = await request('/video/not-a-real-id');
@@ -996,15 +965,15 @@ void main() {
       password: await hashHereSpherePassword(password),
     );
     await server.start(address: '127.0.0.1', port: port, auth: auth);
-    expect(server.state.value, HereSphereServerState.running);
+    expect(server.state.value, LibraryServerState.running);
     expect(server.port, port);
   });
 
   test('a port already taken is reported, not thrown', () async {
-    final other = HereSphereServer(_FakeLibrary({}));
+    final other = HereSphereServer(FakeLibrary({}));
     addTearDown(other.dispose);
     await other.start(address: '127.0.0.1', port: server.port!, auth: null);
-    expect(other.state.value, HereSphereServerState.failed);
+    expect(other.state.value, LibraryServerState.failed);
     expect(other.lastError.value, isNotNull);
   });
 }

@@ -1,44 +1,22 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/library/library_server.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
 import 'package:syncopathy/heresphere/heresphere_auth.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_event.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
-import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_session_events.dart';
 import 'package:syncopathy/heresphere/password_words.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
 
+import 'support/fake_library.dart';
 import 'support/fake_playback_session.dart';
-
-class _EmptyLibrary implements HereSphereLibrary {
-  @override
-  List<HereSphereSection> sections() => const [];
-
-  @override
-  HereSphereEntry? entryById(String id) => null;
-
-  @override
-  List<HereSphereEntry> allEntries() => const [];
-
-  @override
-  Future<HereSphereThumbnail?> thumbnail(HereSphereEntry entry) async => null;
-
-  @override
-  List<HereSphereScript> scripts(HereSphereEntry entry) => const [];
-
-  @override
-  Future<Uint8List?> scriptBytes(HereSphereEntry entry, int index) async =>
-      null;
-}
 
 /// Waits for the controller's queued lifecycle work to settle.
 ///
@@ -95,7 +73,7 @@ void main() {
     activeSession = ActivePlaybackSession(localSession);
     controller = HereSphereController(
       settings,
-      _EmptyLibrary(),
+      FakeLibrary({}),
       coordinator: ExternalPlayerCoordinator(activeSession),
       resolveMedia: (id, resource) => resolved,
     );
@@ -111,7 +89,7 @@ void main() {
     await controller.dispose();
     controller = HereSphereController(
       settings,
-      _EmptyLibrary(),
+      FakeLibrary({}),
       coordinator: ExternalPlayerCoordinator(
         activeSession,
         abandonAfter: window,
@@ -127,14 +105,14 @@ void main() {
   test('nothing binds until the feature is enabled', () async {
     await settle();
     expect(controller.server.isRunning, isFalse);
-    expect(controller.server.state.value, HereSphereServerState.stopped);
+    expect(controller.server.state.value, LibraryServerState.stopped);
   });
 
   test('enabling starts the server', () async {
     settings.hereSphereEnabled.value = true;
     await settle();
 
-    expect(controller.server.state.value, HereSphereServerState.running);
+    expect(controller.server.state.value, LibraryServerState.running);
     expect(controller.server.isRunning, isTrue);
   });
 
@@ -387,12 +365,12 @@ void main() {
       settings.hereSphereEnabled.value = true;
       await settle();
 
-      expect(controller.server.state.value, HereSphereServerState.failed);
+      expect(controller.server.state.value, LibraryServerState.failed);
 
       await blocker.close(force: true);
 
       await waitUntil(
-        () => controller.server.state.value == HereSphereServerState.running,
+        () => controller.server.state.value == LibraryServerState.running,
         timeout: const Duration(seconds: 15),
       );
       expect(controller.server.isRunning, isTrue);
@@ -404,7 +382,7 @@ void main() {
       settings.hereSpherePort.value = blocker.port;
       settings.hereSphereEnabled.value = true;
       await settle();
-      expect(controller.server.state.value, HereSphereServerState.failed);
+      expect(controller.server.state.value, LibraryServerState.failed);
 
       settings.hereSphereEnabled.value = false;
       await settle();
@@ -412,7 +390,7 @@ void main() {
       // Long enough for several retries to have come due.
       await Future<void>.delayed(const Duration(seconds: 5));
       expect(controller.server.isRunning, isFalse);
-      expect(controller.server.state.value, HereSphereServerState.stopped);
+      expect(controller.server.state.value, LibraryServerState.stopped);
     });
   });
 

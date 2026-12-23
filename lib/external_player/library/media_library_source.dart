@@ -2,10 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
-import 'package:syncopathy/heresphere/heresphere_library.dart';
-import 'package:syncopathy/heresphere/heresphere_projection.dart';
-import 'package:syncopathy/heresphere/library_sections.dart';
-import 'package:syncopathy/heresphere/thumbnail_decorator.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
+import 'package:syncopathy/external_player/library/library_sections.dart';
+import 'package:syncopathy/external_player/library/thumbnail_decorator.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/media_library/media_badge.dart';
 import 'package:syncopathy/media_library/thumbnail_generator.dart';
@@ -25,12 +24,12 @@ import 'package:syncopathy/persistence/service/user_category_service.dart';
 /// encoded images.
 const int _thumbnailCacheSize = 128;
 
-/// Publishes the indexed media library over the HereSphere API.
+/// Publishes the indexed media library to an external player.
 ///
-/// Only entries whose file is present are listed, and only by their stable
-/// hash: nothing here accepts or exposes a path, so a client cannot name a file
-/// the library does not already hold.
-class MediaLibraryHereSphereSource implements HereSphereLibrary {
+/// Only entries whose file is present are listed, and they are found again only
+/// by their stable hash: nothing here accepts a path, so a client cannot name a
+/// file the library does not already hold.
+class MediaLibrarySource implements PublishedLibrary {
   final MediaService _mediaService;
 
   /// Categories become sections, so the headset browses the library the way it
@@ -54,25 +53,30 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
   /// the next request rather than at the next restart.
   final List<MediaFilterPreset> Function() _presets;
 
+  /// The size of the file at a path as last indexed.
+  final int? Function(String path) _indexedFileSize;
+
   /// Decorated thumbnails, keyed by a signature of everything that affects how
   /// one is drawn. Insertion-ordered, evicted oldest-first.
-  final Map<String, HereSphereThumbnail> _decorated = {};
+  final Map<String, LibraryThumbnail> _decorated = {};
 
-  MediaLibraryHereSphereSource(
+  MediaLibrarySource(
     this._mediaService, {
     UserCategoryService? categories,
     ThumbnailGenerator? thumbnails,
     bool Function()? decorateThumbnails,
     List<String> Function()? enabledBadgeIds,
     List<MediaFilterPreset> Function()? presets,
+    int? Function(String path)? indexedFileSize,
   }) : _categories = categories,
        _thumbnails = thumbnails ?? ThumbnailGenerator(),
        _decorateThumbnails = decorateThumbnails ?? (() => true),
        _enabledBadgeIds = enabledBadgeIds ?? (() => defaultBadgeIds),
-       _presets = presets ?? (() => const []);
+       _presets = presets ?? (() => const []),
+       _indexedFileSize = indexedFileSize ?? ((_) => null);
 
   @override
-  List<HereSphereSection> sections() {
+  List<LibrarySection> sections() {
     final playable = _playable();
 
     // Scripted media apart from the rest, and named for it: that is what
@@ -90,17 +94,17 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
     // which the player's own search over `/scan` answers better than any list
     // of several thousand entries can.
     return withDistinctNames([
-      for (final shelf in hereSphereShelves(playable))
-        HereSphereSection(name: shelf.name, entries: _toEntries(shelf.media)),
-      for (final shelf in hereSpherePresetShelves(playable, _presets()))
-        HereSphereSection(name: shelf.name, entries: _toEntries(shelf.media)),
+      for (final shelf in libraryShelves(playable))
+        LibrarySection(name: shelf.name, entries: _toEntries(shelf.media)),
+      for (final shelf in presetShelves(playable, _presets()))
+        LibrarySection(name: shelf.name, entries: _toEntries(shelf.media)),
       if (interactive.isNotEmpty)
-        HereSphereSection(
+        LibrarySection(
           name: 'Interactive',
           entries: _toEntries(_sorted(interactive)),
         ),
       if (rest.isNotEmpty)
-        HereSphereSection(
+        LibrarySection(
           name: 'Other Videos',
           entries: _toEntries(_sorted(rest)),
         ),
@@ -114,11 +118,11 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
   /// costs nothing and saves scrolling one enormous list in a headset. Empty
   /// categories are skipped: a section with nothing in it is only a dead end to
   /// navigate into.
-  List<HereSphereSection> _categorySections() {
+  List<LibrarySection> _categorySections() {
     final service = _categories;
     if (service == null) return const [];
 
-    final sections = <HereSphereSection>[];
+    final sections = <LibrarySection>[];
     for (final category in service.getAllUserCategories()) {
       final entries = category.entries
           .where(
@@ -127,7 +131,7 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
           .toList();
       if (entries.isEmpty) continue;
       sections.add(
-        HereSphereSection(
+        LibrarySection(
           name: category.name,
           entries: _toEntries(_sorted(entries)),
         ),
@@ -141,16 +145,19 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   @override
-  List<HereSphereEntry> allEntries() => _toEntries(_sorted(_playable()));
+  List<LibraryEntry> allEntries() => _toEntries(_sorted(_playable()));
 
-  /// Everything present and watchable. Audio is excluded throughout: HereSphere
-  /// is a video player, and an entry it cannot open is only a dead end.
+  /// Everything present and watchable. Audio is excluded throughout:
+  /// these are video players, and an entry they cannot open is only a dead end.
   List<MediaFile> _playable() => _mediaService.allMediaFiles.value
       .where((media) => !media.fileNotFound && media.type != MediaType.audio)
       .toList();
 
   @override
-  HereSphereEntry? entryById(String id) {
+  int? indexedFileSize(LibraryEntry entry) => _indexedFileSize(entry.mediaPath);
+
+  @override
+  LibraryEntry? entryById(String id) {
     // A hash lookup, never a path. An id we did not issue simply resolves to
     // nothing.
     final media = _mediaService.getByHash(id);
@@ -159,14 +166,11 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
   }
 
   @override
-  Future<HereSphereThumbnail?> thumbnail(HereSphereEntry entry) async {
+  Future<LibraryThumbnail?> thumbnail(LibraryEntry entry) async {
     final media = _mediaService.getByHash(entry.id);
     if (media == null) return null;
 
-    final badges = _decorateThumbnails()
-        ? resolveBadges(_enabledBadgeIds())
-        : const <BadgeSpec>[];
-    final signature = _thumbnailSignature(media, badges);
+    final signature = _thumbnailSignature(media);
 
     final cached = _decorated[signature];
     if (cached != null) {
@@ -184,11 +188,11 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
         .result;
     if (source == null) return null;
 
-    final plain = HereSphereThumbnail(source, 'image/jpeg');
+    final plain = LibraryThumbnail(source, 'image/jpeg');
     if (!_decorateThumbnails()) return plain;
 
-    final overlay = HereSphereThumbnailOverlay(
-      badges: badges,
+    final overlay = ThumbnailOverlay(
+      badges: resolveBadges(_enabledBadgeIds()),
       heatmapActions: await _heatmapActions(media),
       durationSeconds: media.metadata.target?.duration,
     );
@@ -202,7 +206,7 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
     // answer, and it is not worth a cache slot the decorated ones need.
     if (decorated == null) return plain;
 
-    final result = HereSphereThumbnail(decorated, 'image/png');
+    final result = LibraryThumbnail(decorated, 'image/png');
     _decorated[signature] = result;
     while (_decorated.length > _thumbnailCacheSize) {
       _decorated.remove(_decorated.keys.first);
@@ -210,16 +214,17 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
     return result;
   }
 
-  /// Everything that changes what a decorated thumbnail looks like.
+  /// Everything that changes what a thumbnail looks like.
   ///
   /// A rating, a play count or a swapped script all change a badge, so the
   /// cached picture has to fall out of date with them; keying on the media hash
   /// alone would leave a stale badge on screen until the app restarted.
-  String _thumbnailSignature(MediaFile media, List<BadgeSpec> badges) {
+  String _thumbnailSignature(MediaFile media) {
+    if (!_decorateThumbnails()) return media.fileHash;
     final main = media.mainFunscript.target;
     return [
       media.fileHash,
-      for (final badge in badges) badge.id,
+      ..._enabledBadgeIds(),
       media.playCount,
       media.rating?.id,
       media.funscripts.length,
@@ -242,24 +247,24 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
       final funscript = await Funscript.fromFile(main.path);
       return funscript?.json.actions ?? const [];
     } catch (e) {
-      Logger.debug('HereSphere: no heatmap for ${media.fileHash}: $e');
+      Logger.debug('No heatmap for ${media.fileHash}: $e');
       return const [];
     }
   }
 
   @override
-  List<HereSphereScript> scripts(HereSphereEntry entry) {
+  List<LibraryScript> scripts(LibraryEntry entry) {
     final media = _mediaService.getByHash(entry.id);
     if (media == null) return const [];
     final files = playableScripts(media);
     return [
       for (var i = 0; i < files.length; i++)
-        HereSphereScript(index: i, name: _scriptName(files[i], media)),
+        LibraryScript(index: i, name: _scriptName(files[i], media)),
     ];
   }
 
   @override
-  Future<Uint8List?> scriptBytes(HereSphereEntry entry, int index) async {
+  Future<Uint8List?> scriptBytes(LibraryEntry entry, int index) async {
     final media = _mediaService.getByHash(entry.id);
     if (media == null) return null;
     final files = playableScripts(media);
@@ -299,13 +304,13 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
   /// silently truncating a library is far worse than a larger response —
   /// the missing half looks like media that failed to index. The bulk
   /// metadata now goes over [allEntries] in one request instead.
-  List<HereSphereEntry> _toEntries(List<MediaFile> media) => [
+  List<LibraryEntry> _toEntries(List<MediaFile> media) => [
     for (final file in media) _toEntry(file),
   ];
 
-  HereSphereEntry _toEntry(MediaFile media) {
+  LibraryEntry _toEntry(MediaFile media) {
     final metadata = media.metadata.target;
-    return HereSphereEntry(
+    return LibraryEntry(
       id: media.fileHash,
       title: media.name,
       mediaPath: media.mediaPath,
@@ -318,17 +323,14 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
       hasFunscript: hasPlayableFunscript(media),
       playCount: media.playCount,
       tags: _tagsFor(media),
-      // From the name on disk, not the library title: renaming an entry in
-      // Syncopathy must not lose the layout the file itself declares, and the
-      // player never sees the filename because media is served by identifier.
-      projection: detectHereSphereProjection(p.basename(media.mediaPath)),
+      thumbnailVersion: _thumbnailSignature(media),
     );
   }
 
   /// Searchable labels for one entry, each `Group:Value`.
   ///
-  /// HereSphere offers every distinct group as its own filter, so this is the
-  /// whole of what a user can narrow a large library down by in the headset.
+  /// A player offers them as filters, so this is the whole of what a user can
+  /// narrow a large library down by in the headset.
   /// The groups are chosen to answer the questions this library is actually
   /// browsed with — is it scripted, how fast, have I watched it, which
   /// category — rather than to mirror every column Syncopathy stores.
@@ -399,7 +401,7 @@ class MediaLibraryHereSphereSource implements HereSphereLibrary {
     _ => 'SD',
   };
 
-  /// Maps Syncopathy's like/dislike onto HereSphere's five-star scale. No
+  /// Maps Syncopathy's like/dislike onto a five-star scale. No
   /// rating stays absent rather than becoming zero stars, which the headset
   /// would show as a deliberate low score.
   static double? _starsFor(MediaRating? rating) => switch (rating) {

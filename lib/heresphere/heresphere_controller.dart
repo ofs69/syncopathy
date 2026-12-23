@@ -6,13 +6,13 @@ import 'package:syncopathy/external_player/deovr_remote_client.dart';
 import 'package:syncopathy/external_player/deovr_session_link.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/library/library_server_keeper.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/heresphere/heresphere_auth.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_session_events.dart';
 import 'package:syncopathy/heresphere/password_words.dart';
-import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -32,22 +32,9 @@ import 'package:syncopathy/player/playback_session.dart';
 /// guessing pointless.
 const int _passwordWordCount = 3;
 
-/// How long to wait before rebinding a server that failed to start, doubling
-/// up to [_maxServerRetryDelay].
-///
-/// A bind fails for reasons that pass: the address belongs to an interface
-/// that is still coming up after a sleep, or the previous socket has not yet
-/// been released. Leaving the feature dead until the user edits a setting made
-/// a momentary condition permanent.
-const Duration _initialServerRetryDelay = Duration(seconds: 2);
-const Duration _maxServerRetryDelay = Duration(seconds: 30);
-
 /// What to call the player in the log and wherever the user is told who is
 /// playing.
 const String _playerName = 'HereSphere';
-
-/// What the server was last asked to bind, so a retry can repeat it.
-typedef _ServerConfig = ({String address, int port, HereSphereAuth? auth});
 
 /// Owns everything the HereSphere feature runs, driven from settings.
 ///
@@ -87,18 +74,11 @@ class HereSphereController with EffectDispose {
     onAbandoned: server.releaseDriver,
   );
 
-  /// What the server should be bound to, or null while it should be down.
-  _ServerConfig? _serverConfig;
-  Timer? _serverRetry;
-  Duration _serverRetryDelay = _initialServerRetryDelay;
-
-  /// Serialises restarts. Settings arrive in bursts — a port edit is several
-  /// keystrokes — and two overlapping `start` calls would race over the socket.
-  Future<void> _pending = Future.value();
+  late final LibraryServerKeeper _serverKeeper = LibraryServerKeeper(server);
 
   HereSphereController(
     this._settings,
-    HereSphereLibrary library, {
+    PublishedLibrary library, {
     required this.coordinator,
     required MediaFile? Function(String? id, String? resource) resolveMedia,
   }) : server = HereSphereServer(library),
@@ -159,10 +139,6 @@ class HereSphereController with EffectDispose {
             _settings.hereSphereDeviceOwner.value.drivesDevice;
         untracked(() => _link.allowCommands(allowed));
       }),
-      effect(() {
-        final state = server.state.value;
-        untracked(() => _onServerState(state));
-      }),
     ]);
     coordinator.register(_player);
   }
@@ -217,50 +193,6 @@ class HereSphereController with EffectDispose {
   /// Signs every device out without changing the password.
   void signOutAllDevices() => server.revokeSessions();
 
-  /// Keeps the server bound, retrying a failed bind for as long as one is
-  /// wanted.
-  void _onServerState(HereSphereServerState state) {
-    if (state == HereSphereServerState.running) {
-      // A bind that worked earns the next failure a fresh, short first retry.
-      _serverRetryDelay = _initialServerRetryDelay;
-      return;
-    }
-    // Only a failure is worth acting on. `starting` in particular is not: a
-    // retry passes through it on the way to failing again, and treating that
-    // as progress would reset the backoff every time round.
-    if (state != HereSphereServerState.failed) return;
-
-    final config = _serverConfig;
-    if (config == null || _serverRetry != null) return;
-
-    final delay = _serverRetryDelay;
-    Logger.warning(
-      'HereSphere server failed to bind; retrying in ${delay.inSeconds}s',
-    );
-    _serverRetry = Timer(delay, () {
-      _serverRetry = null;
-      final current = _serverConfig;
-      if (current == null) return;
-      _queue(
-        () => server.start(
-          address: current.address,
-          port: current.port,
-          auth: current.auth,
-        ),
-      );
-    });
-    final next = delay * 2;
-    _serverRetryDelay = next > _maxServerRetryDelay
-        ? _maxServerRetryDelay
-        : next;
-  }
-
-  void _cancelServerRetry() {
-    _serverRetry?.cancel();
-    _serverRetry = null;
-    _serverRetryDelay = _initialServerRetryDelay;
-  }
-
   void _applyServer({
     required bool enabled,
     required int port,
@@ -268,27 +200,21 @@ class HereSphereController with EffectDispose {
     required String username,
     required String passwordHash,
   }) {
-    _cancelServerRetry();
     if (!enabled) {
-      _serverConfig = null;
-      _queue(() async {
-        await server.stop();
-        // Nothing is watching any more, so anything half-open is stale.
-        session.close();
-      });
+      // Nothing is watching any more, so anything half-open is stale.
+      _serverKeeper.shutDown(then: session.close);
       return;
     }
     final auth = HereSphereAuth.fromSettings(
       username: username,
       encodedPassword: passwordHash,
     );
-    // Remembered so a bind that fails can be repeated without waiting for the
-    // user to touch a setting.
-    _serverConfig = (address: address, port: port, auth: auth);
     // A server with no password still binds. It refuses every login, which is
     // the honest state to be in — and the settings panel says so — where not
     // binding at all would look like the feature is broken.
-    _queue(() => server.start(address: address, port: port, auth: auth));
+    _serverKeeper.keep(
+      () => server.start(address: address, port: port, auth: auth),
+    );
   }
 
   void _applyTimestampChannel({
@@ -303,17 +229,12 @@ class HereSphereController with EffectDispose {
     timestamps.start(host: host.trim(), port: port);
   }
 
-  void _queue(Future<void> Function() action) {
-    _pending = _pending.then((_) => action()).catchError((Object _) {});
-  }
-
   Future<void> dispose() async {
     effectDispose();
     // Gives the clock back before anything is torn down, so nothing downstream
     // is left pointing at a disposed session.
     coordinator.unregister(_player);
-    _cancelServerRetry();
-    _serverConfig = null;
+    _serverKeeper.dispose();
     await _eventSubscription?.cancel();
     _link.dispose();
     await _activitySubscription?.cancel();

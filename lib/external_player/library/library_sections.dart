@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/media_library/filter/media_filter.dart';
 import 'package:syncopathy/media_library/filter/media_filter_logic.dart';
@@ -12,7 +12,7 @@ import 'package:syncopathy/persistence/entities/media_file.dart';
 ///
 /// Composition works in [MediaFile]s so it can be tested without a database or
 /// a thumbnail generator; the library source maps the result to entries.
-typedef HereSphereShelf = ({String name, List<MediaFile> media});
+typedef LibraryShelf = ({String name, List<MediaFile> media});
 
 /// Whether a script Syncopathy could actually play is attached.
 ///
@@ -70,10 +70,7 @@ List<FunscriptFile> playableScripts(MediaFile media) {
 /// [random] is injectable so a test can assert which entries were picked rather
 /// than merely that some were. Left null, every call picks afresh, which is
 /// what makes the shelf worth having.
-List<HereSphereShelf> hereSphereShelves(
-  List<MediaFile> playable, {
-  Random? random,
-}) {
+List<LibraryShelf> libraryShelves(List<MediaFile> playable, {Random? random}) {
   final scripted = playable.where(hasPlayableFunscript).toList();
   return [
     (name: 'Recently Added', media: _recentlyAdded(playable)),
@@ -123,11 +120,11 @@ List<MediaFile> _randomPick(List<MediaFile> scripted, Random? random) =>
 /// decided were worth keeping, phrased in the filter language the desktop
 /// library uses and evaluated by the code that evaluates them there — so a
 /// preset means the same thing in the headset as it does on the monitor.
-List<HereSphereShelf> hereSpherePresetShelves(
+List<LibraryShelf> presetShelves(
   List<MediaFile> playable,
   List<MediaFilterPreset> presets,
 ) {
-  final shelves = <HereSphereShelf>[];
+  final shelves = <LibraryShelf>[];
   for (final preset in presets) {
     final name = preset.name.trim();
     if (name.isEmpty) continue;
@@ -153,7 +150,7 @@ List<HereSphereShelf> hereSpherePresetShelves(
       // depending on — the loaded playlist, a category deleted since the preset
       // was saved — and a headset with no library at all is a far worse outcome
       // than one missing a section.
-      Logger.warning('HereSphere: skipping the "$name" filter preset: $e');
+      Logger.warning('Skipping the "$name" filter preset: $e');
     }
   }
   return shelves;
@@ -164,11 +161,11 @@ List<HereSphereShelf> hereSpherePresetShelves(
 /// A name is all a section has in the headset, so two reading the same is two
 /// the user cannot tell apart — and it is easy to arrive at, since a preset or
 /// a category can be called anything, including what a shelf is already called.
-List<HereSphereSection> withDistinctNames(List<HereSphereSection> sections) {
+List<LibrarySection> withDistinctNames(List<LibrarySection> sections) {
   final taken = <String>{};
   return [
     for (final section in sections)
-      HereSphereSection(
+      LibrarySection(
         name: _distinctName(section.name, taken),
         entries: section.entries,
       ),

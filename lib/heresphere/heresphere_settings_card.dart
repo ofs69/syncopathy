@@ -1,46 +1,21 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/external_player/external_player_settings.dart';
+import 'package:syncopathy/external_player/library/library_settings.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
-import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
-
-/// Bind value meaning every IPv4 interface.
-const String _anyAddress = '0.0.0.0';
 
 /// Settings and status for the HereSphere streaming server.
 ///
 /// Kept out of the settings page itself: the feature is self-contained and
 /// experimental, and the page is long enough already.
-class HereSphereSettingsBody extends StatefulWidget {
+class HereSphereSettingsBody extends StatelessWidget {
   const HereSphereSettingsBody({super.key});
-
-  @override
-  State<HereSphereSettingsBody> createState() => _HereSphereSettingsBodyState();
-}
-
-class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
-  /// Addresses to offer as the one to type into the headset. Loaded once:
-  /// enumerating interfaces on every rebuild would be wasteful, and they do not
-  /// change often enough to matter.
-  List<String> _hosts = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadHosts();
-  }
-
-  Future<void> _loadHosts() async {
-    final hosts = await hereSphereCandidateHosts();
-    if (mounted) setState(() => _hosts = hosts);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,11 +30,21 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
           'network.',
       isSetUp: () => settings.hereSphereHasPassword.value,
       inPlayer: (context) => [
-        _addresses(context, controller),
+        LibraryAddresses(
+          bindAddress: settings.hereSphereBindAddress,
+          urlFor: controller.urlFor,
+          instruction: 'Open',
+          where: ' in its web browser',
+        ),
         const SizedBox(height: 12),
         _signIn(context, settings, controller),
         const SizedBox(height: 12),
-        _warning(context),
+        const LibraryWarning(
+          'Experimental. Anyone who signs in with this password can '
+          'browse and stream your library, and the connection is not '
+          'encrypted. Use a password you use nowhere else, on a network '
+          'you trust. Your firewall will ask to allow the connection.',
+        ),
       ],
       mode: (context) => [
         _deviceOwner(context, settings),
@@ -69,105 +54,11 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
       connection: (context) => _connection(context, settings, controller),
       allowControl: settings.hereSphereAllowRemoteControl,
       controlSummary: 'Seek, play, pause and change the speed from here.',
-      extras: (context) => [
-        ExternalPlayerSettings.heading(
-          context,
-          'Browse your library in the headset',
-        ),
-        SwitchListTile(
-          value: settings.hereSphereDecorateThumbnails.value,
-          onChanged: (value) =>
-              settings.hereSphereDecorateThumbnails.value = value,
-          title: const Text('Draw badges and a heatmap on thumbnails'),
-          subtitle: const Text(
-            'Shows the same badges as the media library, plus a strip of the '
-            'funscript along the bottom edge. Costs a little time the first '
-            'time each thumbnail is requested.',
-          ),
-          dense: true,
-        ),
-        const SizedBox(height: 12),
-        _binding(context, settings),
-      ],
-    );
-  }
-
-  Widget _binding(BuildContext context, SettingsModel settings) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(flex: 2, child: _interfacePicker(context, settings)),
-      const SizedBox(width: 16),
-      Expanded(
-        child: FocusNumericInput(
-          label: 'Port',
-          value: settings.hereSpherePort.value.toDouble(),
-          min: 1,
-          max: 65535,
-          onChanged: (value) => settings.hereSpherePort.value = value.round(),
-        ),
-      ),
-    ],
-  );
-
-  /// Which address to bind.
-  ///
-  /// Binding one interface rather than all of them is the difference between
-  /// offering the library to the network the headset is on and offering it to
-  /// every network this machine is attached to.
-  Widget _interfacePicker(BuildContext context, SettingsModel settings) {
-    final selected = settings.hereSphereBindAddress.value;
-    // An address the machine no longer has — a VPN that went away — would not
-    // match any item, so it is kept in the list rather than silently changed.
-    final options = <String>{_anyAddress, ..._hosts, selected}.toList();
-    return DropdownButtonFormField<String>(
-      initialValue: selected,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Share on',
-        border: OutlineInputBorder(),
-        isDense: true,
-      ),
-      items: [
-        for (final option in options)
-          DropdownMenuItem(
-            value: option,
-            child: Text(
-              option == _anyAddress ? 'All networks' : option,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ],
-      onChanged: (value) {
-        if (value != null) settings.hereSphereBindAddress.value = value;
-      },
-    );
-  }
-
-  Widget _warning(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber, color: theme.colorScheme.onErrorContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Experimental. Anyone who signs in with this password can '
-              'browse and stream your library, and the connection is not '
-              'encrypted. Use a password you use nowhere else, on a network '
-              'you trust. Your firewall will ask to allow the connection.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onErrorContainer,
-              ),
-            ),
-          ),
-        ],
+      extras: (context) => librarySharing(
+        context,
+        decorateThumbnails: settings.hereSphereDecorateThumbnails,
+        bindAddress: settings.hereSphereBindAddress,
+        port: settings.hereSpherePort,
       ),
     );
   }
@@ -337,37 +228,6 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
         : 'Using $found, the headset that signed in.';
   }
 
-  Widget _addresses(BuildContext context, HereSphereController controller) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SignalBuilder(
-          builder: (context) => Text(
-            // Which interface a headset can reach is not something this
-            // machine can work out, so every address the server is listening
-            // on is offered rather than one being guessed at.
-            _reachableHosts(context).length > 1
-                ? 'Open one of these addresses in its web browser: the one '
-                      'on the same network as your headset. 127.0.0.1 only '
-                      'works on this machine.'
-                : 'Open this address in its web browser.',
-            style: theme.textTheme.bodySmall,
-          ),
-        ),
-        const SizedBox(height: 8),
-        SignalBuilder(
-          builder: (context) => Column(
-            children: [
-              for (final host in _reachableHosts(context))
-                _addressRow(context, controller, host),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   /// The credentials HereSphere is prompted for, and what to do about them.
   ///
   /// The password is stored as a hash, so it cannot be shown again once set.
@@ -456,52 +316,6 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
           },
         ),
       ],
-    );
-  }
-
-  /// Addresses that will actually answer, given what the server is bound to.
-  ///
-  /// Listing an interface the server is not listening on would hand the user a
-  /// link that silently fails.
-  List<String> _reachableHosts(BuildContext context) {
-    final bound = context.read<SettingsModel>().hereSphereBindAddress.value;
-    // Bound to one address, that address is the only one that answers —
-    // whether or not it is still among this machine's interfaces.
-    return bound == _anyAddress ? _hosts : [bound];
-  }
-
-  Widget _addressRow(
-    BuildContext context,
-    HereSphereController controller,
-    String host,
-  ) {
-    final url = controller.urlFor(host);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: SelectableText(
-              url,
-              maxLines: 1,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.copy, size: 18),
-            tooltip: 'Copy',
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: url));
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('Address copied.')));
-            },
-          ),
-        ],
-      ),
     );
   }
 

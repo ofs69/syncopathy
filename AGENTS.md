@@ -57,8 +57,13 @@ State lives in `signals`, exposed through `provider` and `get_it`.
   protocol, media matching, the coordinator that decides who holds the clock, and
   what the user sees of them: the app bar's "Playing from" button and the
   layout of their settings
-- `lib/heresphere/`: HereSphere VR player integration
-- `lib/videoframevr/`: VideoFrameVR integration
+- `lib/external_player/library/`: the media library as those players browse and
+  stream it: what is published, thumbnails, the HTTP server each integration
+  builds on, and its settings
+- `lib/heresphere/`: HereSphere VR player integration, over HereSphere's own API
+- `lib/videoframevr/`: VideoFrameVR integration, which answers as an XBVR server
+  because that is a kind VideoFrameVR can browse. Only videos opened from this
+  library are followed
 - `lib/simple/`: Simple Mode (`--simple` or opening a file directly)
 - `lib/platform/`: native/web splits (key-value store, Bluetooth, init)
 

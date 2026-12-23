@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
-import 'package:syncopathy/heresphere/library_sections.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
+import 'package:syncopathy/external_player/library/library_sections.dart';
 import 'package:syncopathy/media_library/filter/media_filter.dart';
 import 'package:syncopathy/media_library/filter/media_filter_preset.dart';
 import 'package:syncopathy/model/media_filter_presets_model.dart';
@@ -74,13 +74,13 @@ MediaFile scripted(List<FunscriptFile> scripts, {required FunscriptFile main}) {
   return media;
 }
 
-List<String> namesIn(List<HereSphereShelf> shelves, String name) => shelves
+List<String> namesIn(List<LibraryShelf> shelves, String name) => shelves
     .firstWhere((shelf) => shelf.name == name)
     .media
     .map((media) => media.name)
     .toList();
 
-bool hasShelf(List<HereSphereShelf> shelves, String name) =>
+bool hasShelf(List<LibraryShelf> shelves, String name) =>
     shelves.any((shelf) => shelf.name == name);
 
 /// A preset built from live filters, round-tripped the way a saved one is.
@@ -171,7 +171,7 @@ void main() {
 
   group('shelves', () {
     test('recently added is newest first', () {
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('old', addedOn: day(1)),
         clip('newest', addedOn: day(9)),
         clip('middle', addedOn: day(5)),
@@ -183,7 +183,7 @@ void main() {
     test('media the library never dated is left off recently added', () {
       // A shelf named for recency should not be padded with entries whose
       // recency is unknown.
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('dated', addedOn: day(1)),
         clip('undated'),
       ]);
@@ -192,12 +192,12 @@ void main() {
     });
 
     test('a library with no dates has no recently added shelf', () {
-      final shelves = hereSphereShelves([clip('a'), clip('b')]);
+      final shelves = libraryShelves([clip('a'), clip('b')]);
       expect(hasShelf(shelves, 'Recently Added'), isFalse);
     });
 
     test('unwatched covers scripted media that was never played', () {
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('played', scripted: true, playCount: 3, addedOn: day(1)),
         clip('fresh', scripted: true, addedOn: day(2)),
         // Unscripted, so not on this shelf however new it is.
@@ -208,7 +208,7 @@ void main() {
     });
 
     test('unwatched leads with the newest arrivals, not with A', () {
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('aaa', scripted: true, addedOn: day(1)),
         clip('zzz', scripted: true, addedOn: day(2)),
       ]);
@@ -217,7 +217,7 @@ void main() {
     });
 
     test('favourites is what the user liked, and only that', () {
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('liked', rating: MediaRating.like),
         clip('disliked', rating: MediaRating.dislike),
         clip('unrated'),
@@ -227,7 +227,7 @@ void main() {
     });
 
     test('the random shelf draws from scripted media', () {
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('scripted', scripted: true),
         clip('plain'),
       ], random: Random(1));
@@ -240,8 +240,8 @@ void main() {
         for (var i = 0; i < 200; i++) clip('clip$i', scripted: true),
       ];
 
-      final first = namesIn(hereSphereShelves(library), 'Random Interactive');
-      final second = namesIn(hereSphereShelves(library), 'Random Interactive');
+      final first = namesIn(libraryShelves(library), 'Random Interactive');
+      final second = namesIn(libraryShelves(library), 'Random Interactive');
 
       // Reshuffled per request on purpose: a shelf answering with the same
       // forty entries every time is not a way to browse.
@@ -261,7 +261,7 @@ void main() {
           ),
       ];
 
-      final shelves = hereSphereShelves(library);
+      final shelves = libraryShelves(library);
       for (final name in [
         'Recently Added',
         'Unwatched Interactive',
@@ -279,18 +279,18 @@ void main() {
       ];
 
       expect(
-        namesIn(hereSphereShelves(library), 'Recently Added').first,
+        namesIn(libraryShelves(library), 'Recently Added').first,
         'clip199',
       );
     });
 
     test('an empty library publishes no shelves at all', () {
-      expect(hereSphereShelves(const []), isEmpty);
+      expect(libraryShelves(const []), isEmpty);
     });
 
     test('a shelf with nothing in it is left out', () {
       // Nothing rated and nothing unwatched are ordinary states, not errors.
-      final shelves = hereSphereShelves([
+      final shelves = libraryShelves([
         clip('watched', scripted: true, playCount: 1, addedOn: day(1)),
       ]);
 
@@ -305,7 +305,7 @@ void main() {
         clip('a', scripted: true, addedOn: day(2)),
       ];
 
-      hereSphereShelves(library);
+      libraryShelves(library);
 
       expect(library.map((media) => media.name), ['b', 'a']);
     });
@@ -313,7 +313,7 @@ void main() {
 
   group('saved filter presets', () {
     test('a preset becomes a section named as the user named it', () {
-      final shelves = hereSpherePresetShelves(
+      final shelves = presetShelves(
         [clip('Holiday One'), clip('Something Else')],
         [
           preset('Holidays', [
@@ -330,7 +330,7 @@ void main() {
     });
 
     test('a preset matching nothing is left out', () {
-      final shelves = hereSpherePresetShelves(
+      final shelves = presetShelves(
         [clip('Something Else')],
         [
           preset('Holidays', [
@@ -345,7 +345,7 @@ void main() {
     });
 
     test('a preset with no name is left out', () {
-      final shelves = hereSpherePresetShelves(
+      final shelves = presetShelves(
         [clip('anything')],
         [
           preset('   ', [availableFilters['Playable']!()]),
@@ -359,7 +359,7 @@ void main() {
       // PlaylistFilter reads the locally loaded playlist through GetIt, which
       // is not registered here — the shape of a filter reaching for state the
       // server has no business depending on. The library must survive it.
-      final shelves = hereSpherePresetShelves(
+      final shelves = presetShelves(
         [clip('Holiday One')],
         [
           preset('Broken', [availableFilters['Playlist']!()]),
@@ -375,7 +375,7 @@ void main() {
     });
 
     test('presets are published in the order they were saved', () {
-      final shelves = hereSpherePresetShelves(
+      final shelves = presetShelves(
         [clip('a')],
         [
           preset('First', [
@@ -392,8 +392,8 @@ void main() {
   });
 
   group('section names', () {
-    HereSphereSection section(String name) =>
-        HereSphereSection(name: name, entries: const []);
+    LibrarySection section(String name) =>
+        LibrarySection(name: name, entries: const []);
 
     test('a repeated name is made distinct, first claim winning', () {
       final sections = withDistinctNames([
@@ -429,13 +429,13 @@ void main() {
     });
 
     test('entries are carried through untouched', () {
-      const entry = HereSphereEntry(
+      const entry = LibraryEntry(
         id: 'a',
         title: 'a',
         mediaPath: r'Q:\media\a.mp4',
       );
       final sections = withDistinctNames([
-        HereSphereSection(name: 'One', entries: const [entry]),
+        LibrarySection(name: 'One', entries: const [entry]),
       ]);
 
       expect(sections.single.entries, [entry]);

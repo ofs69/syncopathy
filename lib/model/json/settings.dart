@@ -57,13 +57,16 @@ class Settings {
   String hereSphereUsername;
   String hereSpherePasswordHash;
 
-  /// Whether to follow a video playing in VideoFrameVR.
   bool videoFrameVrEnabled;
+  int videoFrameVrPort;
+  String videoFrameVrBindAddress;
 
-  /// Address of the headset or computer running VideoFrameVR. It never
-  /// connects to Syncopathy, so there is nothing to detect it from.
-  String videoFrameVrHost;
+  /// The private part of the address VideoFrameVR opens the library at. Kept
+  /// readable, unlike [hereSpherePasswordHash], because the address has to be
+  /// shown again for every headset it is entered in.
+  String videoFrameVrAccessCode;
   bool videoFrameVrAllowRemoteControl;
+  bool videoFrameVrDecorateThumbnails;
 
   static const String key = "MainAppSettings";
 
@@ -98,8 +101,11 @@ class Settings {
     this.hereSphereUsername = 'syncopathy',
     this.hereSpherePasswordHash = '',
     this.videoFrameVrEnabled = false,
-    this.videoFrameVrHost = '',
+    this.videoFrameVrPort = 9679,
+    this.videoFrameVrBindAddress = '0.0.0.0',
+    this.videoFrameVrAccessCode = '',
     this.videoFrameVrAllowRemoteControl = false,
+    this.videoFrameVrDecorateThumbnails = true,
   }) : hwdecMode = hwdecMode ?? HwdecMode.recommended,
        mediaPaths = List.of(mediaPaths),
        customShortcuts = Map.of(customShortcuts);

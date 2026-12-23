@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:syncopathy/heresphere/thumbnail_decorator.dart';
+import 'package:syncopathy/external_player/library/thumbnail_decorator.dart';
 import 'package:syncopathy/media_library/media_badge.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
@@ -63,7 +63,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: const HereSphereThumbnailOverlay(),
+      overlay: const ThumbnailOverlay(),
     );
     expect(result, isNull);
   });
@@ -74,7 +74,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(heatmapActions: script()),
+      overlay: ThumbnailOverlay(heatmapActions: script()),
     );
     expect(result, isNull);
   });
@@ -83,9 +83,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(
-        badges: resolveBadges(const ['playCount']),
-      ),
+      overlay: ThumbnailOverlay(badges: resolveBadges(const ['playCount'])),
     );
 
     expect(result, isNotNull);
@@ -101,10 +99,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(
-        heatmapActions: script(),
-        durationSeconds: 20,
-      ),
+      overlay: ThumbnailOverlay(heatmapActions: script(), durationSeconds: 20),
     );
 
     expect(result, isNotNull);
@@ -117,7 +112,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(
+      overlay: ThumbnailOverlay(
         badges: resolveBadges(const ['playCount']),
         heatmapActions: script(),
         durationSeconds: 20,
@@ -132,9 +127,7 @@ void main() {
     final result = await decorateThumbnail(
       source: Uint8List.fromList([1, 2, 3, 4, 5]),
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(
-        badges: resolveBadges(const ['playCount']),
-      ),
+      overlay: ThumbnailOverlay(badges: resolveBadges(const ['playCount'])),
     );
     expect(result, isNull);
   });
@@ -145,9 +138,7 @@ void main() {
     final result = await decorateThumbnail(
       source: source,
       media: clip(),
-      overlay: HereSphereThumbnailOverlay(
-        badges: resolveBadges(const ['aiGenerated']),
-      ),
+      overlay: ThumbnailOverlay(badges: resolveBadges(const ['aiGenerated'])),
     );
     expect(result, isNull);
   });

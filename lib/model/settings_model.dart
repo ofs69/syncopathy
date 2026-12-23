@@ -101,16 +101,24 @@ class SettingsModel {
     () => hereSpherePasswordHash.value.isNotEmpty,
   );
 
-  /// Whether to follow a video playing in VideoFrameVR.
+  /// Experimental: serve the media library to VideoFrameVR, and follow what it
+  /// plays from there. Off by default, for the same reason as
+  /// [hereSphereEnabled].
   final Signal<bool> videoFrameVrEnabled = signal(false);
+  final Signal<int> videoFrameVrPort = signal(9679);
+  final Signal<String> videoFrameVrBindAddress = signal('0.0.0.0');
 
-  /// Where VideoFrameVR's remote control is reached. Empty until the user
-  /// types it in: VideoFrameVR listens and never makes itself known.
-  final Signal<String> videoFrameVrHost = signal('');
+  /// The private part of the address the library is served at, and all that
+  /// keeps others out. Empty until the feature is first switched on.
+  final Signal<String> videoFrameVrAccessCode = signal('');
 
   /// Whether Syncopathy may seek and pause VideoFrameVR. Off by default, for
   /// the same reason as [hereSphereAllowRemoteControl].
   final Signal<bool> videoFrameVrAllowRemoteControl = signal(false);
+
+  /// Whether to draw the media library's badges and a funscript heatmap over
+  /// the thumbnails VideoFrameVR shows.
+  final Signal<bool> videoFrameVrDecorateThumbnails = signal(true);
 
   /// The `hwdec` value actually handed to mpv. A `--hwdec=` command line
   /// argument wins over the stored setting, so a user can diagnose a driver
@@ -270,8 +278,22 @@ class SettingsModel {
       () => _entity.videoFrameVrEnabled = videoFrameVrEnabled.value,
     ),
     EntityBinding(
-      () => videoFrameVrHost.value = _entity.videoFrameVrHost,
-      () => _entity.videoFrameVrHost = videoFrameVrHost.value,
+      () => videoFrameVrPort.value = _entity.videoFrameVrPort,
+      () => _entity.videoFrameVrPort = videoFrameVrPort.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrBindAddress.value = _entity.videoFrameVrBindAddress,
+      () => _entity.videoFrameVrBindAddress = videoFrameVrBindAddress.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrAccessCode.value = _entity.videoFrameVrAccessCode,
+      () => _entity.videoFrameVrAccessCode = videoFrameVrAccessCode.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrDecorateThumbnails.value =
+          _entity.videoFrameVrDecorateThumbnails,
+      () => _entity.videoFrameVrDecorateThumbnails =
+          videoFrameVrDecorateThumbnails.value,
     ),
     EntityBinding(
       () => videoFrameVrAllowRemoteControl.value =

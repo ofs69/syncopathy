@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:syncopathy/external_player/external_player_status.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
-import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/model/settings_model.dart';
 
 /// HereSphere, for the list of players playback can come from.
@@ -27,21 +26,8 @@ ExternalPlayerStatus _status(
   HereSphereController controller,
   SettingsModel settings,
 ) {
-  final server = controller.server;
-
-  if (server.state.value == HereSphereServerState.failed) {
-    return ExternalPlayerStatus(
-      'The server failed to start',
-      detail: server.lastError.value,
-      severity: ExternalPlayerSeverity.fault,
-    );
-  }
-  if (server.state.value != HereSphereServerState.running) {
-    return const ExternalPlayerStatus(
-      'The server is starting',
-      severity: ExternalPlayerSeverity.idle,
-    );
-  }
+  final notServing = ExternalPlayerStatus.ofServer(controller.server);
+  if (notServing != null) return notServing;
 
   // Nothing is signed in until a password exists, so say that rather than
   // reporting an idle server that in fact cannot be used.

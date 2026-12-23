@@ -12,18 +12,21 @@ ExternalPlayerEntry videoFrameVrEntry(
   icon: Icons.filter_frames,
   session: controller.session,
   enabled: settings.videoFrameVrEnabled,
-  status: () => _status(controller, settings),
+  status: () => _status(controller),
 );
 
-ExternalPlayerStatus _status(
-  VideoFrameVrController controller,
-  SettingsModel settings,
-) {
-  if (settings.videoFrameVrHost.value.trim().isEmpty) {
+ExternalPlayerStatus _status(VideoFrameVrController controller) {
+  final notServing = ExternalPlayerStatus.ofServer(controller.server);
+  if (notServing != null) return notServing;
+
+  final headset = controller.server.clientAddress.value;
+  if (headset == null) {
     return const ExternalPlayerStatus(
-      'No address set',
-      detail: 'Enter the address VideoFrameVR shows, under Settings.',
-      severity: ExternalPlayerSeverity.fault,
+      'Waiting for a headset to open the library',
+      detail:
+          'VideoFrameVR needs the address of the library, which the setup in '
+          'Settings shows.',
+      severity: ExternalPlayerSeverity.idle,
     );
   }
 
@@ -34,7 +37,10 @@ ExternalPlayerStatus _status(
       following
           ? 'Stopped responding — the device is stopped'
           : 'Not connected',
-      detail: controller.remote.lastError.value,
+      detail:
+          'The headset at $headset opened the library, but does not say what '
+          'it is playing. In VideoFrameVR, under Remote control, turn on "Let '
+          'other apps control playback".',
       severity: following
           ? ExternalPlayerSeverity.fault
           : ExternalPlayerSeverity.idle,
@@ -44,5 +50,7 @@ ExternalPlayerStatus _status(
   return ExternalPlayerStatus.playback(
     controller.session,
     controller.coordinator,
+    unmatchedDetail:
+        'Only videos opened from the Syncopathy library can be followed.',
   );
 }

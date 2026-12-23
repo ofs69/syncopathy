@@ -70,9 +70,14 @@ Settings _$SettingsFromJson(Map<String, dynamic> json) => Settings(
   hereSphereUsername: json['hereSphereUsername'] as String? ?? 'syncopathy',
   hereSpherePasswordHash: json['hereSpherePasswordHash'] as String? ?? '',
   videoFrameVrEnabled: json['videoFrameVrEnabled'] as bool? ?? false,
-  videoFrameVrHost: json['videoFrameVrHost'] as String? ?? '',
+  videoFrameVrPort: (json['videoFrameVrPort'] as num?)?.toInt() ?? 9679,
+  videoFrameVrBindAddress:
+      json['videoFrameVrBindAddress'] as String? ?? '0.0.0.0',
+  videoFrameVrAccessCode: json['videoFrameVrAccessCode'] as String? ?? '',
   videoFrameVrAllowRemoteControl:
       json['videoFrameVrAllowRemoteControl'] as bool? ?? false,
+  videoFrameVrDecorateThumbnails:
+      json['videoFrameVrDecorateThumbnails'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
@@ -107,8 +112,11 @@ Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
   'hereSphereUsername': instance.hereSphereUsername,
   'hereSpherePasswordHash': instance.hereSpherePasswordHash,
   'videoFrameVrEnabled': instance.videoFrameVrEnabled,
-  'videoFrameVrHost': instance.videoFrameVrHost,
+  'videoFrameVrPort': instance.videoFrameVrPort,
+  'videoFrameVrBindAddress': instance.videoFrameVrBindAddress,
+  'videoFrameVrAccessCode': instance.videoFrameVrAccessCode,
   'videoFrameVrAllowRemoteControl': instance.videoFrameVrAllowRemoteControl,
+  'videoFrameVrDecorateThumbnails': instance.videoFrameVrDecorateThumbnails,
 };
 
 const _$SettingsJsonSchema = {
@@ -186,18 +194,17 @@ const _$SettingsJsonSchema = {
       'default': 'syncopathy',
     },
     'hereSpherePasswordHash': {'type': 'string', 'default': ''},
-    'videoFrameVrEnabled': {
-      'type': 'boolean',
-      'description': 'Whether to follow a video playing in VideoFrameVR.',
-      'default': false,
-    },
-    'videoFrameVrHost': {
+    'videoFrameVrEnabled': {'type': 'boolean', 'default': false},
+    'videoFrameVrPort': {'type': 'integer', 'default': 9679},
+    'videoFrameVrBindAddress': {'type': 'string', 'default': '0.0.0.0'},
+    'videoFrameVrAccessCode': {
       'type': 'string',
       'description':
-          'Address of the headset or computer running VideoFrameVR. It never\nconnects to Syncopathy, so there is nothing to detect it from.',
+          'The private part of the address VideoFrameVR opens the library at. Kept\nreadable, unlike [hereSpherePasswordHash], because the address has to be\nshown again for every headset it is entered in.',
       'default': '',
     },
     'videoFrameVrAllowRemoteControl': {'type': 'boolean', 'default': false},
+    'videoFrameVrDecorateThumbnails': {'type': 'boolean', 'default': true},
   },
   r'$defs': {
     'ShortcutBinding': {

@@ -1,12 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:signals/signals.dart';
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
 
+import 'support/fake_library.dart';
+import 'support/fake_library_browser.dart';
 import 'support/fake_playback_session.dart';
 import 'support/fake_videoframevr.dart';
 
@@ -19,36 +25,43 @@ MediaFile _media(String path) => MediaFile(
 );
 
 void main() {
-  /// The headset's path for the clip. Another machine, so another folder.
-  const headsetPath = '/run/media/deck/videos/clip.mp4';
-
-  final clip = _media(r'Q:\media\clip.mp4');
+  final clip = _media(p.absolute('clip.mp4'));
 
   late FakeVideoFrameVr headset;
+  late FakeLibraryBrowser browser;
   late SettingsModel settings;
-  late Signal<List<MediaFile>> library;
+  late Signal<List<MediaFile>> media;
   late FakePlaybackSession local;
   late ActivePlaybackSession active;
   late VideoFrameVrController controller;
 
   setUp(() async {
     headset = await FakeVideoFrameVr.start();
-    settings = SettingsModel();
-    library = signal([clip]);
+    settings = SettingsModel()
+      ..videoFrameVrBindAddress.value = '127.0.0.1'
+      ..videoFrameVrPort.value = 0;
+    media = signal([clip]);
     local = FakePlaybackSession();
     active = ActivePlaybackSession(local);
     controller = VideoFrameVrController(
       settings,
+      FakeLibrary({
+        clip.fileHash: LibraryEntry(
+          id: clip.fileHash,
+          title: clip.name,
+          mediaPath: clip.mediaPath,
+        ),
+      }),
       coordinator: ExternalPlayerCoordinator(
         active,
         abandonAfter: const Duration(milliseconds: 300),
       ),
       resolveMedia: ExternalMediaResolver(
         byHash: (_) => null,
-        allMedia: () => library.value,
-      ).byResource,
-      library: library,
-      port: headset.port,
+        allMedia: () => media.value,
+      ).byPath,
+      media: media,
+      remotePort: headset.port,
     );
   });
 
@@ -57,31 +70,71 @@ void main() {
     await headset.stop();
   });
 
-  Future<void> connect() async {
-    settings.videoFrameVrHost.value = '127.0.0.1';
+  Future<void> serve() async {
     settings.videoFrameVrEnabled.value = true;
+    await eventually(() => controller.server.isRunning, 'serving');
+    browser = FakeLibraryBrowser(controller.urlFor('127.0.0.1'));
+    addTearDown(browser.close);
+  }
+
+  /// The user opens the library in the headset, which is all it takes.
+  Future<BrowsedVideo> connect() async {
+    await serve();
+    final video = (await browser.sync()).single;
     await eventually(() => controller.remote.healthy.value, 'connected');
+    return video;
   }
 
   Future<void> follow({double at = 100}) async {
-    headset.open(headsetPath, at: at);
-    await connect();
+    headset.open((await connect()).path, at: at);
     await eventually(
       () => controller.externalPlaybackActive.value,
       'following the headset',
     );
   }
 
-  test('dials nothing until it is enabled and has an address', () async {
-    settings.videoFrameVrHost.value = '127.0.0.1';
+  test('shares nothing until it is enabled', () async {
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(controller.remote.isRunning, isFalse);
+    expect(controller.server.isRunning, isFalse);
+    expect(settings.videoFrameVrAccessCode.value, isEmpty);
+  });
 
-    settings.videoFrameVrHost.value = '  ';
-    settings.videoFrameVrEnabled.value = true;
+  test('waits for a headset to open the library', () async {
+    await serve();
+    await expectLater(
+      FakeLibraryBrowser('http://127.0.0.1:${controller.server.port}').sync(),
+      throwsA(isA<HttpException>()),
+      reason: 'the address without its private part',
+    );
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(controller.remote.isRunning, isFalse);
     expect(headset.accepted, 0);
+
+    await browser.sync();
+    await eventually(() => controller.remote.healthy.value, 'connected');
+  });
+
+  test('keeps its address until asked for a new one', () async {
+    await serve();
+    final address = controller.urlFor('127.0.0.1');
+    settings.videoFrameVrEnabled.value = false;
+    await eventually(() => !controller.server.isRunning, 'stopped');
+    // The port is any free one here, so only the private part can be compared.
+    await serve();
+    expect(
+      Uri.parse(controller.urlFor('127.0.0.1')).path,
+      Uri.parse(address).path,
+    );
+
+    await connect();
+    final old = browser;
+    controller.renewAddress();
+    await eventually(
+      () => controller.server.isRunning && !controller.remote.isRunning,
+      'serving at a new address, with the old headset let go',
+    );
+    await expectLater(old.sync(), throwsA(anything));
+    await connect();
   });
 
   test('takes the clock from a video that is already playing', () async {
@@ -158,11 +211,14 @@ void main() {
     await eventually(() => headset.clients == 0, 'disconnected');
   });
 
-  test('a video the library does not have drives nothing', () async {
-    headset.open('/run/media/deck/videos/holiday.mp4');
+  test('a video from elsewhere drives nothing, whatever its name', () async {
+    // Its own copy, or another video of the same name: not opened from the
+    // library, so there is no telling whether the script would fit.
+    const own = '/run/media/deck/videos/clip.mp4';
+    headset.open(own);
     await connect();
     await eventually(
-      () => controller.session.loadedPath.value.isNotEmpty,
+      () => controller.session.loadedPath.value == own,
       'told what is playing',
     );
 
@@ -170,17 +226,27 @@ void main() {
     expect(active.localOwnsPlayback.value, isTrue);
   });
 
+  test('a second headset does not take over from the first', () async {
+    await follow();
+    controller.server.noteAddress(InternetAddress('192.0.2.1'));
+    expect(controller.server.clientAddress.value, '192.0.2.1');
+    expect(controller.remote.healthy.value, isTrue);
+    // Longer than a lost headset is given before it loses the clock.
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(controller.externalPlaybackActive.value, isTrue);
+    expect(headset.accepted, 1);
+  });
+
   test('matches a video opened before the library had loaded', () async {
-    library.value = [];
-    headset.open(headsetPath, at: 200);
-    await connect();
+    media.value = [];
+    headset.open((await connect()).path, at: 200);
     await eventually(
-      () => controller.session.loadedPath.value == headsetPath,
+      () => controller.session.loadedPath.value == clip.mediaPath,
       'told what is playing',
     );
     expect(active.localOwnsPlayback.value, isTrue);
 
-    library.value = [clip];
+    media.value = [clip];
     await eventually(
       () => controller.externalPlaybackActive.value,
       'matched after all',

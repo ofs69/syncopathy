@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/persistence/service/media_service.dart';
@@ -21,8 +22,7 @@ class ExternalMediaResolver {
   /// null when the resource is not one.
   ///
   /// Supplied by whichever server issues such URLs, because their shape is that
-  /// server's business. A player that is only ever told about its own files has
-  /// none, and the filename is all there is to go on.
+  /// server's business.
   final String? Function(String resource)? _idFromMediaUrl;
 
   ExternalMediaResolver({
@@ -98,6 +98,29 @@ class ExternalMediaResolver {
     }
 
     return _byFileName(resource);
+  }
+
+  /// Resolves the full path of a file this library published.
+  ///
+  /// For a player that is told where every file is and names the one it plays
+  /// the same way. All of it has to match, so a file the player opened on its
+  /// own is never taken for one of ours because it happens to share a name.
+  MediaFile? byPath(String? path) {
+    if (path == null || path.isEmpty) return null;
+    // By segments, because the player puts folder and file name back together
+    // with a separator of its choosing.
+    final reported = externalPathSegments(path);
+    for (final media in _allMedia()) {
+      // Cheap, and rules out nearly everything before a path is taken apart.
+      if (reported.isEmpty || !media.mediaPath.endsWith(reported.last)) {
+        continue;
+      }
+      if (listEquals(reported, externalPathSegments(media.mediaPath)) &&
+          !media.fileNotFound) {
+        return media;
+      }
+    }
+    return null;
   }
 
   /// Last-resort match on the filename of a path the player opened itself.
