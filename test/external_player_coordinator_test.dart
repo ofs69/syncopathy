@@ -275,19 +275,54 @@ void main() {
         expect(active.value, same(local));
       });
     });
+  });
 
-    test('following a headset that is gone gives up on it as usual', () {
-      fakeAsync((async) {
-        first.open();
-        coordinator.useLocalPlayer();
-        first.reachable.value = false;
-        async.elapse(window * 2);
+  group('picking a headset', () {
+    test('passes over the one in charge, as picking the PC does', () {
+      final commands = _Commands();
+      first.session.attachCommands(commands);
+      first.session.reportPlaying(id: 'clip');
+      second.open();
 
-        coordinator.follow(first.session);
-        expect(active.value, same(first.session));
-        async.elapse(window);
-        expect(active.value, same(local));
-      });
+      coordinator.follow(second.session);
+      expect(active.value, same(second.session));
+      expect(commands.paused, [true]);
+      expect(coordinator.isSetAside(first.session), isTrue);
+
+      // It is still playing, for all anyone here can stop it. The device must
+      // not go back to it just because the picked one is done.
+      second.session.close();
+      expect(active.value, same(local));
+    });
+
+    test('keeps the clock where it is when picked again', () {
+      final commands = _Commands();
+      first.session.attachCommands(commands);
+      first.session.reportPlaying(id: 'clip');
+      second.open();
+
+      coordinator.follow(first.session);
+      expect(commands.paused, isEmpty);
+      first.session.close();
+      expect(active.value, same(second.session));
+    });
+
+    test('takes one that has a video, can be reached and may drive', () {
+      expect(coordinator.canFollow(local), isFalse);
+      expect(coordinator.canFollow(first.session), isFalse);
+
+      first.open();
+      coordinator.useLocalPlayer();
+      expect(coordinator.canFollow(first.session), isTrue);
+
+      first.reachable.value = false;
+      expect(coordinator.canFollow(first.session), isFalse);
+      coordinator.follow(first.session);
+      expect(active.value, same(local));
+
+      first.reachable.value = true;
+      first.mayDrive.value = false;
+      expect(coordinator.canFollow(first.session), isFalse);
     });
   });
 

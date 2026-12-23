@@ -3,10 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/playing_from_button.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
-import 'package:syncopathy/heresphere/heresphere_status_button.dart';
+import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/heresphere/media_library_source.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/media_library/media_manager.dart';
@@ -19,7 +20,7 @@ import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
 import 'package:syncopathy/videoframevr/videoframevr_settings_card.dart';
-import 'package:syncopathy/videoframevr/videoframevr_status_button.dart';
+import 'package:syncopathy/videoframevr/videoframevr_status.dart';
 
 import 'data_management.dart';
 import 'media_actions.dart';
@@ -96,10 +97,21 @@ List<SingleChildWidget> providers(
 
 Widget mediaPage() => const MediaPage();
 int get thumbnailCount => ThumbnailGenerator().queueLength.value;
-List<Widget> externalPlayerStatus() => const [
-  HereSphereStatusButton(),
-  VideoFrameVrStatusButton(),
-];
+List<Widget> externalPlayerStatus() {
+  final settings = getIt.get<SettingsModel>();
+  final hereSphere = getIt.get<HereSphereController>();
+  return [
+    PlayingFromButton(
+      activeSession: getIt.get<ActivePlaybackSession>(),
+      coordinator: hereSphere.coordinator,
+      players: [
+        hereSphereEntry(hereSphere, settings),
+        videoFrameVrEntry(getIt.get<VideoFrameVrController>(), settings),
+      ],
+    ),
+  ];
+}
+
 Widget hereSphereSettings() => const HereSphereSettingsBody();
 Widget videoFrameVrSettings() => const VideoFrameVrSettingsBody();
 Widget dataManagement() => const DataManagement();

@@ -70,12 +70,8 @@ class ExternalChannelStatus extends StatelessWidget {
   String _connectedLabel(String name) {
     if (coordinator.isActive(session)) return "Following $name's clock.";
     if (session.currentMedia.value != null) {
-      if (coordinator.isSetAside(session)) {
-        return 'Connected, but you chose this PC instead. $name takes over '
-            'again when a video starts there while nothing is playing here.';
-      }
-      return 'Connected. Another player is in charge until it closes its '
-          'video.';
+      return 'Connected, but another player is in charge. Pick $name under '
+          '"Playing from" in the app bar to switch.';
     }
     final unmatched = externalFileName(session.loadedPath.value);
     return unmatched == null

@@ -56,9 +56,10 @@ class ExternalPlayer {
 /// it closes it or is given up on, and the next one waiting then takes over.
 /// With nobody waiting it returns to the local player.
 ///
-/// The user can cut that short with [useLocalPlayer], which sets the players
-/// aside. Having media open no longer counts for them then: it takes someone
-/// starting a video there, while nothing is playing here, or [follow].
+/// The user can cut that short by picking one, with [follow] or
+/// [useLocalPlayer]. The others are set aside then, and having media open no
+/// longer counts for them: it takes someone starting a video there, while
+/// nothing is playing here, or being picked.
 class ExternalPlayerCoordinator {
   final ActivePlaybackSession _activeSession;
 
@@ -72,7 +73,7 @@ class ExternalPlayerCoordinator {
   /// clock.
   final List<ExternalPlayer> _claims = [];
 
-  /// Players the user passed over for the local one.
+  /// Players the user passed over for another.
   final Signal<Set<ExternalPlayer>> _setAside = signal(const {});
 
   ExternalPlayerCoordinator(
@@ -86,40 +87,52 @@ class ExternalPlayerCoordinator {
   bool isActive(PlaybackSession session) =>
       identical(_activeSession.session.value, session);
 
-  /// Whether the user chose the local player over [session].
+  /// Whether the user chose another player over [session].
   bool isSetAside(PlaybackSession session) =>
       _setAside.value.any((player) => identical(player.session, session));
 
+  /// Whether [session] has a video the device could follow right now.
+  bool canFollow(PlaybackSession session) {
+    final player = _playerOf(session);
+    return player != null &&
+        player.mayDrive.value &&
+        player.reachable.value &&
+        player.session.currentMedia.value != null;
+  }
+
   /// Gives the clock to the local player, whoever has media open.
   void useLocalPlayer() {
-    if (_claims.isEmpty) return;
-    for (final player in _claims) {
+    _passOver([..._claims]);
+    _handOver();
+  }
+
+  /// Gives the clock to [session], whoever else has media open.
+  void follow(PlaybackSession session) {
+    if (isActive(session) || !canFollow(session)) return;
+    final player = _playerOf(session)!;
+    _passOver([
+      for (final other in _claims)
+        if (other != player) other,
+    ]);
+    _forgetSetAside(player);
+    _setClaim(player, true);
+  }
+
+  ExternalPlayer? _playerOf(PlaybackSession session) => _registrations.keys
+      .where((player) => identical(player.session, session))
+      .firstOrNull;
+
+  /// Withdraws the claims of [players], because the user chose another.
+  void _passOver(List<ExternalPlayer> players) {
+    if (players.isEmpty) return;
+    for (final player in players) {
       // Where it is allowed to: nobody wants a second soundtrack from a
       // headset on the table. It also makes the next start there a deliberate
       // one, which is what brings the headset back.
       _pause(player.session);
+      _claims.remove(player);
     }
-    _setAside.value = {..._setAside.value, ..._claims};
-    _claims.clear();
-    _handOver();
-  }
-
-  /// Follows [session] again after [useLocalPlayer], ahead of anyone waiting.
-  void follow(PlaybackSession session) {
-    for (final player in _setAside.value) {
-      if (!identical(player.session, session)) continue;
-      _forgetSetAside(player);
-      if (player.session.currentMedia.value == null) return;
-      _claims.insert(0, player);
-      _handOver();
-      // Its time may have run out while it was set aside.
-      _armAbandonTimer(
-        player,
-        _registrations[player]!,
-        !player.reachable.value,
-      );
-      return;
-    }
+    _setAside.value = {..._setAside.value, ...players};
   }
 
   /// Starts considering [player] for the clock.
