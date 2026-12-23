@@ -17,6 +17,9 @@ import 'package:syncopathy/model/media_library_settings_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
+import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
+import 'package:syncopathy/videoframevr/videoframevr_settings_card.dart';
+import 'package:syncopathy/videoframevr/videoframevr_status_button.dart';
 
 import 'data_management.dart';
 import 'media_actions.dart';
@@ -73,18 +76,32 @@ List<SingleChildWidget> providers(
   );
   getIt.registerSingleton<HereSphereController>(hereSphere);
 
+  // Just as inert until enabled: it dials out only then.
+  final videoFrameVr = VideoFrameVrController(
+    settings,
+    coordinator: coordinator,
+    resolveMedia: resolver.byResource,
+    library: oBox.mediaService.allMediaFiles,
+  );
+  getIt.registerSingleton<VideoFrameVrController>(videoFrameVr);
+
   return [
     Provider.value(value: mediaSettings),
     Provider.value(value: filterPresets),
     Provider.value(value: mediaManager),
     Provider.value(value: hereSphere),
+    Provider.value(value: videoFrameVr),
   ];
 }
 
 Widget mediaPage() => const MediaPage();
 int get thumbnailCount => ThumbnailGenerator().queueLength.value;
-Widget hereSphereStatus() => const HereSphereStatusButton();
+List<Widget> externalPlayerStatus() => const [
+  HereSphereStatusButton(),
+  VideoFrameVrStatusButton(),
+];
 Widget hereSphereSettings() => const HereSphereSettingsBody();
+Widget videoFrameVrSettings() => const VideoFrameVrSettingsBody();
 Widget dataManagement() => const DataManagement();
 Widget mediaActions(BuildContext context, MediaFile video, bool isPlaylist) =>
     MediaActionButtons(

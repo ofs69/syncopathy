@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:signals/signals.dart';
 import 'package:syncopathy/external_player/deovr_remote_client.dart';
-import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
+import 'package:syncopathy/external_player/deovr_session_link.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
@@ -15,6 +15,7 @@ import 'package:syncopathy/heresphere/password_words.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/player/playback_session.dart';
 
 /// Words in a generated password.
 ///
@@ -68,8 +69,9 @@ class HereSphereController with EffectDispose {
   final ExternalPlaybackSession session;
 
   StreamSubscription<void>? _eventSubscription;
-  StreamSubscription<DeoVrFrame>? _frameSubscription;
   StreamSubscription<void>? _activitySubscription;
+
+  late final DeoVrSessionLink _link;
 
   /// HereSphere as the coordinator sees it.
   late final ExternalPlayer _player = ExternalPlayer(
@@ -118,16 +120,15 @@ class HereSphereController with EffectDispose {
       timestamps.retryNow();
     });
 
-    _frameSubscription = timestamps.frames.listen((frame) {
-      switch (frame) {
-        case DeoVrStateFrame(:final snapshot):
-          session.applySnapshot(snapshot);
-        case DeoVrResetFrame():
-          // The player has nothing open. Drop the media rather than keep
-          // driving from a clock that no longer describes anything.
-          session.applyReset();
-      }
-    });
+    _link = DeoVrSessionLink(
+      timestamps,
+      session,
+      accepts: const {
+        PlaybackCapability.seek,
+        PlaybackCapability.playPause,
+        PlaybackCapability.setSpeed,
+      },
+    );
 
     effectAdd([
       effect(() {
@@ -154,17 +155,10 @@ class HereSphereController with EffectDispose {
         );
       }),
       effect(() {
-        // The fail-safe: no live channel means no trusted clock, which
-        // `TimesourceModel` turns into a pause rather than letting the device
-        // run on extrapolation nothing is correcting.
-        session.setChannelHealthy(timestamps.healthy.value);
-      }),
-      effect(() {
         final allowed =
             _settings.hereSphereAllowRemoteControl.value &&
             _settings.hereSphereDeviceOwner.value.drivesDevice;
-        timestamps.allowCommands.value = allowed;
-        session.attachCommands(allowed ? _CommandSink(timestamps) : null);
+        untracked(() => _link.allowCommands(allowed));
       }),
       effect(() {
         final state = server.state.value;
@@ -322,28 +316,12 @@ class HereSphereController with EffectDispose {
     _cancelServerRetry();
     _serverConfig = null;
     await _eventSubscription?.cancel();
-    await _frameSubscription?.cancel();
+    _link.dispose();
     await _activitySubscription?.cancel();
     session.dispose();
     await timestamps.dispose();
     await server.dispose();
   }
-}
-
-/// Bridges the session's transport calls onto the timestamp channel.
-class _CommandSink implements ExternalPlayerCommandSink {
-  final DeoVrRemoteClient _client;
-
-  _CommandSink(this._client);
-
-  @override
-  void seek(double seconds) => _client.seekTo(seconds);
-
-  @override
-  void setPaused(bool paused) => _client.setPaused(paused);
-
-  @override
-  void setSpeed(double speed) => _client.setSpeed(speed);
 }
 
 /// Generates a password from a cryptographically secure source.

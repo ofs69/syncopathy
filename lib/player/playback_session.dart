@@ -97,6 +97,12 @@ abstract class PlaybackSession with EffectDispose {
   ReadonlySignal<bool> get connected => _alwaysConnected;
   static final ReadonlySignal<bool> _alwaysConnected = signal(true);
 
+  /// Whether media can already be well under way when this session opens it.
+  ///
+  /// False for the local player, which starts what it opens. A session that
+  /// joins a player already running has a position worth keeping.
+  bool get joinsMidPlayback => false;
+
   bool supports(PlaybackCapability capability) =>
       capabilities.value.contains(capability);
 

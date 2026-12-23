@@ -1,4 +1,4 @@
-import 'package:path/path.dart' as p;
+import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/persistence/service/media_service.dart';
 
@@ -102,37 +102,48 @@ class ExternalMediaResolver {
 
   /// Last-resort match on the filename of a path the player opened itself.
   ///
-  /// Ambiguity resolves to nothing: two library entries with the same filename
-  /// in different folders give no way to tell which is playing, and picking one
-  /// would drive the device from the wrong script.
+  /// The folders around the file differ between machines, so the filename is
+  /// what has to match. Where several entries share it, the folders decide: the
+  /// entry whose path agrees furthest back from the filename is the one.
+  ///
+  /// Ambiguity resolves to nothing: when the folders do not single one out
+  /// either, picking one would drive the device from the wrong script. An entry
+  /// whose file is missing still competes, because its path may be the one that
+  /// is playing and the present namesake a different video.
   MediaFile? _byFileName(String resource) {
-    final name = p.basename(_pathOf(resource)).toLowerCase();
-    if (name.isEmpty) return null;
+    final reported = _comparable(resource);
+    if (reported.isEmpty) return null;
 
-    MediaFile? match;
+    MediaFile? best;
+    var bestDepth = 0;
+    var tied = false;
     for (final media in _allMedia()) {
-      if (p.basename(media.mediaPath).toLowerCase() != name) continue;
-      if (match != null) return null;
-      match = media;
+      // Cheap, and rules out nearly everything before a path is taken apart.
+      if (!media.mediaPath.toLowerCase().endsWith(reported.last)) continue;
+      final depth = _sharedTail(reported, _comparable(media.mediaPath));
+      if (depth == 0 || depth < bestDepth) continue;
+      tied = depth == bestDepth;
+      best = media;
+      bestDepth = depth;
     }
-    return _present(match);
+    return tied ? null : _present(best);
   }
 
-  /// The filesystem-ish portion of [resource], whether it arrived as a URL, a
-  /// `file:` URI, or a bare Windows or POSIX path.
-  static String _pathOf(String resource) {
-    final uri = Uri.tryParse(resource);
-    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
-      return uri.path;
+  /// Lower-cased after splitting: a percent-encoded capital only becomes one
+  /// once it is decoded.
+  static List<String> _comparable(String path) => [
+    for (final segment in externalPathSegments(path)) segment.toLowerCase(),
+  ];
+
+  /// How many segments [a] and [b] have in common, counted from the filename.
+  static int _sharedTail(List<String> a, List<String> b) {
+    var depth = 0;
+    while (depth < a.length &&
+        depth < b.length &&
+        a[a.length - 1 - depth] == b[b.length - 1 - depth]) {
+      depth++;
     }
-    if (uri != null && uri.scheme == 'file') {
-      try {
-        return uri.toFilePath();
-      } catch (_) {
-        return uri.path;
-      }
-    }
-    return resource;
+    return depth;
   }
 
   /// Entries whose file has gone missing resolve to nothing: there is nothing

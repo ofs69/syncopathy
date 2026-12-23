@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/external_player/external_channel_status.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
@@ -377,7 +378,11 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
             ],
           ),
           const SizedBox(height: 12),
-          _channelStatus(context, controller),
+          ExternalChannelStatus(
+            client: controller.timestamps,
+            session: controller.session,
+            following: controller.externalPlaybackActive,
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Let Syncopathy control HereSphere'),
@@ -404,58 +409,6 @@ class _HereSphereSettingsBodyState extends State<HereSphereSettingsBody> {
     return found == null
         ? 'Uses the address of whichever headset signs in. None has yet.'
         : 'Using $found, the headset signed in to the media server.';
-  }
-
-  Widget _channelStatus(BuildContext context, HereSphereController controller) {
-    final theme = Theme.of(context);
-    return SignalBuilder(
-      builder: (context) {
-        final healthy = controller.timestamps.healthy.value;
-        final socket = controller.timestamps.socketConnected.value;
-        final error = controller.timestamps.lastError.value;
-        final external = controller.externalPlaybackActive.value;
-
-        final (icon, color, label) = switch ((healthy, socket)) {
-          (true, _) => (
-            Icons.check_circle,
-            theme.colorScheme.primary,
-            external
-                ? 'Following HereSphere\'s clock.'
-                : 'Connected. Waiting for HereSphere to open a video.',
-          ),
-          // A socket that is open but silent is no better than a closed one:
-          // nothing is correcting the clock either way.
-          (false, true) => (
-            Icons.pause_circle_outline,
-            theme.colorScheme.error,
-            'Connected, but HereSphere has stopped reporting. The device is '
-                'held until it resumes.',
-          ),
-          (false, false) => (
-            Icons.error_outline,
-            theme.colorScheme.error,
-            error ?? 'Not connected. The device stays stopped.',
-          ),
-        };
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 20, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.bodySmall?.copyWith(color: color),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   Widget _status(BuildContext context, HereSphereController controller) {

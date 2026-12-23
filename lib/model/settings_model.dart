@@ -101,6 +101,17 @@ class SettingsModel {
     () => hereSpherePasswordHash.value.isNotEmpty,
   );
 
+  /// Whether to follow a video playing in VideoFrameVR.
+  final Signal<bool> videoFrameVrEnabled = signal(false);
+
+  /// Where VideoFrameVR's remote control is reached. Empty until the user
+  /// types it in: VideoFrameVR listens and never makes itself known.
+  final Signal<String> videoFrameVrHost = signal('');
+
+  /// Whether Syncopathy may seek and pause VideoFrameVR. Off by default, for
+  /// the same reason as [hereSphereAllowRemoteControl].
+  final Signal<bool> videoFrameVrAllowRemoteControl = signal(false);
+
   /// The `hwdec` value actually handed to mpv. A `--hwdec=` command line
   /// argument wins over the stored setting, so a user can diagnose a driver
   /// problem without first having to reach a working video player.
@@ -253,6 +264,20 @@ class SettingsModel {
     EntityBinding(
       () => hereSpherePasswordHash.value = _entity.hereSpherePasswordHash,
       () => _entity.hereSpherePasswordHash = hereSpherePasswordHash.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrEnabled.value = _entity.videoFrameVrEnabled,
+      () => _entity.videoFrameVrEnabled = videoFrameVrEnabled.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrHost.value = _entity.videoFrameVrHost,
+      () => _entity.videoFrameVrHost = videoFrameVrHost.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrAllowRemoteControl.value =
+          _entity.videoFrameVrAllowRemoteControl,
+      () => _entity.videoFrameVrAllowRemoteControl =
+          videoFrameVrAllowRemoteControl.value,
     ),
   ];
 

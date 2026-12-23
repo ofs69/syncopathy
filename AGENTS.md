@@ -56,6 +56,7 @@ State lives in `signals`, exposed through `provider` and `get_it`.
 - `lib/external_player/`: shared by all external video players: clock, remote
   protocol, media matching, and the coordinator that decides who holds the clock
 - `lib/heresphere/`: HereSphere VR player integration
+- `lib/videoframevr/`: VideoFrameVR integration
 - `lib/simple/`: Simple Mode (`--simple` or opening a file directly)
 - `lib/platform/`: native/web splits (key-value store, Bluetooth, init)
 

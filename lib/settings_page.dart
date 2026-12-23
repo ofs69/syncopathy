@@ -120,6 +120,15 @@ class _SettingsPageState extends State<SettingsPage> {
               'driving the device.',
           children: [media_library.hereSphereSettings()],
         ),
+      if (!kIsWeb && !syncopathySimpleMode)
+        (context) => _buildSettingsCard(
+          context,
+          title: 'VideoFrameVR',
+          subtitle:
+              'Drive the device from a video playing in VideoFrameVR on a '
+              'Steam Frame or a Linux PC.',
+          children: [media_library.videoFrameVrSettings()],
+        ),
       if (!kIsWeb)
         (context) => _buildSettingsCard(
           context,

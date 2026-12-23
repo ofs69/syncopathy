@@ -69,6 +69,10 @@ Settings _$SettingsFromJson(Map<String, dynamic> json) => Settings(
       json['hereSphereDecorateThumbnails'] as bool? ?? true,
   hereSphereUsername: json['hereSphereUsername'] as String? ?? 'syncopathy',
   hereSpherePasswordHash: json['hereSpherePasswordHash'] as String? ?? '',
+  videoFrameVrEnabled: json['videoFrameVrEnabled'] as bool? ?? false,
+  videoFrameVrHost: json['videoFrameVrHost'] as String? ?? '',
+  videoFrameVrAllowRemoteControl:
+      json['videoFrameVrAllowRemoteControl'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
@@ -102,6 +106,9 @@ Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
   'hereSphereDecorateThumbnails': instance.hereSphereDecorateThumbnails,
   'hereSphereUsername': instance.hereSphereUsername,
   'hereSpherePasswordHash': instance.hereSpherePasswordHash,
+  'videoFrameVrEnabled': instance.videoFrameVrEnabled,
+  'videoFrameVrHost': instance.videoFrameVrHost,
+  'videoFrameVrAllowRemoteControl': instance.videoFrameVrAllowRemoteControl,
 };
 
 const _$SettingsJsonSchema = {
@@ -179,6 +186,18 @@ const _$SettingsJsonSchema = {
       'default': 'syncopathy',
     },
     'hereSpherePasswordHash': {'type': 'string', 'default': ''},
+    'videoFrameVrEnabled': {
+      'type': 'boolean',
+      'description': 'Whether to follow a video playing in VideoFrameVR.',
+      'default': false,
+    },
+    'videoFrameVrHost': {
+      'type': 'string',
+      'description':
+          'Address of the headset or computer running VideoFrameVR. It never\nconnects to Syncopathy, so there is nothing to detect it from.',
+      'default': '',
+    },
+    'videoFrameVrAllowRemoteControl': {'type': 'boolean', 'default': false},
   },
   r'$defs': {
     'ShortcutBinding': {

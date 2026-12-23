@@ -57,6 +57,14 @@ class Settings {
   String hereSphereUsername;
   String hereSpherePasswordHash;
 
+  /// Whether to follow a video playing in VideoFrameVR.
+  bool videoFrameVrEnabled;
+
+  /// Address of the headset or computer running VideoFrameVR. It never
+  /// connects to Syncopathy, so there is nothing to detect it from.
+  String videoFrameVrHost;
+  bool videoFrameVrAllowRemoteControl;
+
   static const String key = "MainAppSettings";
 
   Settings({
@@ -89,6 +97,9 @@ class Settings {
     this.hereSphereDecorateThumbnails = true,
     this.hereSphereUsername = 'syncopathy',
     this.hereSpherePasswordHash = '',
+    this.videoFrameVrEnabled = false,
+    this.videoFrameVrHost = '',
+    this.videoFrameVrAllowRemoteControl = false,
   }) : hwdecMode = hwdecMode ?? HwdecMode.recommended,
        mediaPaths = List.of(mediaPaths),
        customShortcuts = Map.of(customShortcuts);

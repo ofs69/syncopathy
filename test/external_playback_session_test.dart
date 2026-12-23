@@ -20,6 +20,17 @@ class _RecordingSink implements ExternalPlayerCommandSink {
   final List<String> sent = [];
 
   @override
+  final Set<PlaybackCapability> capabilities;
+
+  _RecordingSink({
+    this.capabilities = const {
+      PlaybackCapability.seek,
+      PlaybackCapability.playPause,
+      PlaybackCapability.setSpeed,
+    },
+  });
+
+  @override
   void seek(double seconds) => sent.add('seek:$seconds');
 
   @override
@@ -89,6 +100,39 @@ void main() {
 
       expect(unknown.currentMedia.value, isNull);
       expect(unknown.connected.value, isFalse);
+    });
+
+    test('unmatched media is looked up again once the library changes', () {
+      var lookups = 0;
+      MediaFile? found;
+      final early = ExternalPlaybackSession(
+        sessionName: 'VideoFrameVR',
+        resolve: (_, _) {
+          lookups++;
+          return found;
+        },
+      );
+      addTearDown(early.dispose);
+
+      early.applySnapshot(snapshot(resource: 'x', currentTime: 50));
+      early.applySnapshot(snapshot(resource: 'x', currentTime: 51));
+      expect(lookups, 1, reason: 'the same name is not looked up every second');
+
+      found = clip;
+      early.noteLibraryChanged();
+      expect(
+        early.currentMedia.value,
+        isNull,
+        reason: 'without a report there is no position to start from',
+      );
+
+      early.applySnapshot(snapshot(resource: 'x', currentTime: 52));
+      expect(early.currentMedia.value, clip);
+      expect(early.rawPosition.value, 52);
+
+      early.noteLibraryChanged();
+      early.applySnapshot(snapshot(resource: 'x', currentTime: 53));
+      expect(lookups, 2, reason: 'a match is not questioned again');
     });
 
     test('a close event clears everything', () {
@@ -387,6 +431,16 @@ void main() {
       session.setSpeed(1.25);
 
       expect(sink.sent, ['seek:2.5', 'paused:true', 'speed:1.25']);
+    });
+
+    test('a command the player ignores is neither offered nor sent', () {
+      final sink = _RecordingSink(capabilities: {PlaybackCapability.seek});
+      session.attachCommands(sink);
+
+      expect(session.capabilities.value, {PlaybackCapability.seek});
+      expect(() => session.setSpeed(1.5), throwsUnsupportedError);
+      expect(session.togglePause, throwsUnsupportedError);
+      expect(sink.sent, isEmpty);
     });
 
     test('detaching takes the capabilities away again', () {

@@ -132,6 +132,39 @@ void main() {
       expect(resolver.byResource(r'D:\elsewhere\clip.mp4'), isNull);
     });
 
+    test('the folders decide between entries that share a filename', () {
+      library = [
+        entry('hash-a', r'Q:\media\one\clip.mp4'),
+        entry('hash-b', r'Q:\media\two\clip.mp4'),
+      ];
+      expect(resolver.byResource('/data/one/clip.mp4')?.fileHash, 'hash-a');
+      expect(resolver.byResource('/data/TWO/Clip.mp4')?.fileHash, 'hash-b');
+      expect(resolver.byResource('/data/three/clip.mp4'), isNull);
+    });
+
+    test('a missing file still competes for its own path', () {
+      // The one playing is the one whose drive is unplugged here. Its namesake
+      // is a different video and must not stand in for it.
+      library = [
+        entry('hash-a', r'Q:\media\one\clip.mp4', missing: true),
+        entry('hash-b', r'Q:\media\two\clip.mp4'),
+      ];
+      expect(resolver.byResource('/data/one/clip.mp4'), isNull);
+      expect(resolver.byResource('/data/two/clip.mp4')?.fileHash, 'hash-b');
+    });
+
+    test('a percent-encoded address matches the plain filename', () {
+      library = [entry('hash-a', 'Q:/media/\u00c9t\u00e9 & Co.mp4')];
+      expect(
+        resolver.byResource('http://nas/v/%C3%89t%C3%A9%20%26%20Co.mp4'),
+        library.single,
+      );
+    });
+
+    test('part of a filename is not a match', () {
+      expect(resolver.byResource('/data/p.mp4'), isNull);
+    });
+
     test('a filename nothing matches resolves to nothing', () {
       expect(resolver.byResource(r'D:\elsewhere\unknown.mp4'), isNull);
       expect(resolver.byResource(''), isNull);

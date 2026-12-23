@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 /// Folders that each integrate one external player.
 ///
 /// A new integration goes in this list, and the rules below then hold for it.
-const _integrations = ['heresphere'];
+const _integrations = ['heresphere', 'videoframevr'];
 
 /// Keeps the external-player code in the shape that lets a player be added
 /// without touching the others: integrations depend on `external_player`, never

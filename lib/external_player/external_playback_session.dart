@@ -121,6 +121,9 @@ class ExternalPlaybackSession extends PlaybackSession {
   /// Sends a command to the player, or null while none may be sent.
   ExternalPlayerCommandSink? _commands;
 
+  /// Whether the next report should look its media up again.
+  bool _retryResolve = false;
+
   /// Last position we were told, and when we were told it. The pair is what a
   /// prediction is built from, and what a seek is measured against.
   double? _authoritativeTime;
@@ -143,22 +146,24 @@ class ExternalPlaybackSession extends PlaybackSession {
   /// the capabilities the UI enables follow this.
   void attachCommands(ExternalPlayerCommandSink? commands) {
     _commands = commands;
-    _refreshCapabilities();
+    // No commands, no capabilities: every transport call then throws, and the
+    // UI disables the control rather than offering one that does nothing.
+    _capabilities.value = commands?.capabilities ?? const {};
   }
 
-  void _refreshCapabilities() {
-    final commands = _commands;
-    // No commands, no capabilities: the base class then throws on every
-    // transport call, and the UI disables the control rather than offering one
-    // that does nothing.
-    _capabilities.value = commands == null
-        ? const {}
-        : const {
-            PlaybackCapability.seek,
-            PlaybackCapability.playPause,
-            PlaybackCapability.setSpeed,
-          };
+  /// The library changed, so media that matched nothing is worth another look.
+  ///
+  /// A player can be running long before the library has loaded, and it names
+  /// its video over and over without it ever becoming news. Acted on by the
+  /// next report rather than here, because that is what brings the position:
+  /// matching first would start the device at the beginning of the script.
+  void noteLibraryChanged() {
+    if (untracked(() => currentMedia.value) == null) _retryResolve = true;
   }
+
+  /// An external player may have been running long before it was noticed.
+  @override
+  bool get joinsMidPlayback => true;
 
   /// Reports whether the timestamp channel is delivering state.
   void setChannelHealthy(bool healthy) {
@@ -203,7 +208,8 @@ class ExternalPlaybackSession extends PlaybackSession {
   /// Applies an authoritative state report from the timestamp channel.
   void applySnapshot(DeoVrSnapshot snapshot) {
     final resource = snapshot.resource;
-    if (resource != null && resource != loadedPath.value) {
+    if (resource != null && (resource != loadedPath.value || _retryResolve)) {
+      _retryResolve = false;
       _openMedia(id: null, resource: resource);
     }
 
@@ -251,7 +257,12 @@ class ExternalPlaybackSession extends PlaybackSession {
     if (media == null) {
       // Streaming something the library does not know. There is no script to
       // drive from, so the session stays disconnected rather than pretending.
-      Logger.warning('$sessionName opened media Syncopathy could not resolve');
+      // Said once per file, not again each time the library changes.
+      if (resource == null || resource != loadedPath.value) {
+        Logger.warning(
+          '$sessionName opened media Syncopathy could not resolve',
+        );
+      }
       batch(() {
         currentMedia.value = null;
         loadedPath.value = resource ?? '';
@@ -375,26 +386,27 @@ class ExternalPlaybackSession extends PlaybackSession {
     });
   }
 
-  @override
-  void seekTo(Duration position) {
+  /// The way to send [capability], which throws while there is none.
+  ExternalPlayerCommandSink _commandsFor(PlaybackCapability capability) {
     final commands = _commands;
-    if (commands == null) unsupported(PlaybackCapability.seek);
-    commands.seek(position.inMicroseconds / Duration.microsecondsPerSecond);
+    if (commands == null || !commands.capabilities.contains(capability)) {
+      unsupported(capability);
+    }
+    return commands;
   }
 
   @override
-  void togglePause() {
-    final commands = _commands;
-    if (commands == null) unsupported(PlaybackCapability.playPause);
-    commands.setPaused(!paused.value);
-  }
+  void seekTo(Duration position) => _commandsFor(
+    PlaybackCapability.seek,
+  ).seek(position.inMicroseconds / Duration.microsecondsPerSecond);
 
   @override
-  void setSpeed(double speed) {
-    final commands = _commands;
-    if (commands == null) unsupported(PlaybackCapability.setSpeed);
-    commands.setSpeed(speed);
-  }
+  void togglePause() =>
+      _commandsFor(PlaybackCapability.playPause).setPaused(!paused.value);
+
+  @override
+  void setSpeed(double speed) =>
+      _commandsFor(PlaybackCapability.setSpeed).setSpeed(speed);
 
   @override
   void dispose() {
@@ -410,6 +422,10 @@ class ExternalPlaybackSession extends PlaybackSession {
 /// An interface rather than the client itself so the session stays testable and
 /// cannot reach the socket for anything else.
 abstract class ExternalPlayerCommandSink {
+  /// Which of the commands below the player obeys. The rest are never sent, and
+  /// the UI disables their controls.
+  Set<PlaybackCapability> get capabilities;
+
   void seek(double seconds);
   void setPaused(bool paused);
   void setSpeed(double speed);
