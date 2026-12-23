@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
-import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/external_player/external_playback_session.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/library/library_server.dart';
@@ -50,14 +49,10 @@ class ExternalPlayerStatus {
   /// The same for every player, so it is said here once: each can be playing,
   /// passed over or waiting for another, and an integration that worded only
   /// the cases it thought of would report the rest as "nothing is playing".
-  ///
-  /// [unmatchedDetail] is what to do about a video that is not in the library,
-  /// where that depends on how this player gets its videos.
   factory ExternalPlayerStatus.playback(
     ExternalPlaybackSession session,
-    ExternalPlayerCoordinator coordinator, {
-    String? unmatchedDetail,
-  }) {
+    ExternalPlayerCoordinator coordinator,
+  ) {
     if (coordinator.isActive(session)) {
       return ExternalPlayerStatus(
         session.paused.value
@@ -81,15 +76,11 @@ class ExternalPlayerStatus {
       );
     }
 
-    final unmatched = externalFileName(session.loadedPath.value);
-    if (unmatched != null) {
-      return ExternalPlayerStatus(
-        'Has a video open that matches none in this library',
+    if (session.loadedPath.value.isNotEmpty) {
+      return const ExternalPlayerStatus(
+        'Has a video open that is not from this library',
         detail:
-            unmatchedDetail ??
-            '"$unmatched" has to be in this library under the same file name. '
-                'If several videos share that name, their folders have to match '
-                'too.',
+            'Only videos opened from the Syncopathy library can be followed.',
         severity: ExternalPlayerSeverity.idle,
       );
     }

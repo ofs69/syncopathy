@@ -50,7 +50,5 @@ ExternalPlayerStatus _status(VideoFrameVrController controller) {
   return ExternalPlayerStatus.playback(
     controller.session,
     controller.coordinator,
-    unmatchedDetail:
-        'Only videos opened from the Syncopathy library can be followed.',
   );
 }

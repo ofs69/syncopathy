@@ -141,7 +141,7 @@ A client for the length-prefixed JSON TCP protocol:
 
 ### `ExternalMediaResolver`
 
-Map API identifiers, event identifiers, and streamed resource URLs to `MediaFile` by stable ID or hash. Filename fallback should only exist for externally opened files and must never outrank an exact API identifier.
+Map API identifiers, event identifiers, and streamed resource URLs to `MediaFile` by stable ID or hash. A video the player did not stream from this library matches nothing.
 
 ## Playback-State Rules
 
@@ -451,9 +451,8 @@ Four things are worth recording:
   understand would keep a device running on an unverified clock.
 
 Media resolution is ordered: the `id` from an event first, then the identifier
-carved out of a streamed `resource` URL, then - only for a file HereSphere
-opened by itself - a filename match, and only when exactly one entry matches.
-An ambiguous filename resolves to nothing, because the wrong script driving a
+carved out of a streamed `resource` URL. A file HereSphere opened by itself
+resolves to nothing, whatever its name, because the wrong script driving a
 device is worse than no script.
 
 ### Phase 4: Handy integration

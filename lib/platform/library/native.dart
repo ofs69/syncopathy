@@ -80,7 +80,7 @@ List<SingleChildWidget> providers(
     publish(decorateThumbnails: settings.hereSphereDecorateThumbnails),
     coordinator: coordinator,
     resolveMedia: (id, resource) =>
-        resolver.byId(id) ?? resolver.byResource(resource),
+        resolver.byId(id) ?? resolver.byMediaUrl(resource),
   );
   getIt.registerSingleton<HereSphereController>(hereSphere);
 

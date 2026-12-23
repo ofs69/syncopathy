@@ -1,21 +1,24 @@
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:syncopathy/external_player/external_media_path.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/persistence/service/media_service.dart';
 
-/// Turns the identifiers an external player reports back into library entries.
+/// A drive letter or a UNC prefix, or backslashes with no slash to contradict
+/// them.
+final RegExp _windowsPath = RegExp(r'^(?:[A-Za-z]:[\\/]|\\\\|[^/]*\\[^/]*$)');
+
+/// Turns what an external player says it is playing back into library entries.
 ///
-/// Three sources name the same media in different ways: an event carries the
-/// `id` this server issued, the timestamp channel carries the `resource` URL it
-/// is streaming, and an externally opened file carries a local path. They are
-/// tried in that order — an exact identifier must never lose to a filename
-/// guess, because the wrong script driving a device is worse than no script.
+/// Players name a video they stream from this library in different ways: by the
+/// identifier it was listed under, by the URL it is streamed from, or by the
+/// path it was listed with. Each is exact. A video the player opened on its own
+/// is never looked for by its name, because the wrong script driving a device
+/// is worse than no script.
 class ExternalMediaResolver {
   /// Exact lookup by the identifier this server issues, which is the media
   /// hash.
   final MediaFile? Function(String hash) _byHash;
 
-  /// Everything indexed, for the filename fallback only.
+  /// Everything indexed, for a player that names a video by its path.
   final List<MediaFile> Function() _allMedia;
 
   /// Extracts the identifier from a media URL Syncopathy itself handed out, or
@@ -82,22 +85,15 @@ class ExternalMediaResolver {
     return parts.isEmpty ? null : parts.last;
   }
 
-  /// Resolves the `resource` or `path` from a timestamp snapshot.
+  /// Resolves the URL a video is streamed from, as a timestamp snapshot names
+  /// it.
   ///
-  /// A URL this server issued carries the identifier in its path, which is
-  /// exact. Anything else is a local path the player opened on its own, and
-  /// only its filename can be matched — a last resort, and only when it picks
-  /// out exactly one entry.
-  MediaFile? byResource(String? resource) {
-    if (resource == null || resource.isEmpty) return null;
-
-    final fromUrl = _idFromMediaUrl?.call(resource);
-    if (fromUrl != null) {
-      final media = _present(_byHash(fromUrl));
-      if (media != null) return media;
-    }
-
-    return _byFileName(resource);
+  /// Only a URL this server issued names an entry. Anything else is a file or
+  /// an address the player opened on its own, which is nothing of ours.
+  MediaFile? byMediaUrl(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final id = _idFromMediaUrl?.call(url);
+    return id == null ? null : _present(_byHash(id));
   }
 
   /// Resolves the full path of a file this library published.
@@ -109,13 +105,13 @@ class ExternalMediaResolver {
     if (path == null || path.isEmpty) return null;
     // By segments, because the player puts folder and file name back together
     // with a separator of its choosing.
-    final reported = externalPathSegments(path);
+    final reported = _segments(path);
     for (final media in _allMedia()) {
       // Cheap, and rules out nearly everything before a path is taken apart.
       if (reported.isEmpty || !media.mediaPath.endsWith(reported.last)) {
         continue;
       }
-      if (listEquals(reported, externalPathSegments(media.mediaPath)) &&
+      if (listEquals(reported, _segments(media.mediaPath)) &&
           !media.fileNotFound) {
         return media;
       }
@@ -123,51 +119,18 @@ class ExternalMediaResolver {
     return null;
   }
 
-  /// Last-resort match on the filename of a path the player opened itself.
+  /// Splits a path into folders and a file name.
   ///
-  /// The folders around the file differ between machines, so the filename is
-  /// what has to match. Where several entries share it, the folders decide: the
-  /// entry whose path agrees furthest back from the filename is the one.
-  ///
-  /// Ambiguity resolves to nothing: when the folders do not single one out
-  /// either, picking one would drive the device from the wrong script. An entry
-  /// whose file is missing still competes, because its path may be the one that
-  /// is playing and the present namesake a different video.
-  MediaFile? _byFileName(String resource) {
-    final reported = _comparable(resource);
-    if (reported.isEmpty) return null;
-
-    MediaFile? best;
-    var bestDepth = 0;
-    var tied = false;
-    for (final media in _allMedia()) {
-      // Cheap, and rules out nearly everything before a path is taken apart.
-      if (!media.mediaPath.toLowerCase().endsWith(reported.last)) continue;
-      final depth = _sharedTail(reported, _comparable(media.mediaPath));
-      if (depth == 0 || depth < bestDepth) continue;
-      tied = depth == bestDepth;
-      best = media;
-      bestDepth = depth;
-    }
-    return tied ? null : _present(best);
-  }
-
-  /// Lower-cased after splitting: a percent-encoded capital only becomes one
-  /// once it is decoded.
-  static List<String> _comparable(String path) => [
-    for (final segment in externalPathSegments(path)) segment.toLowerCase(),
+  /// The player usually runs on another machine and hands back a path from this
+  /// one, so the path itself says whose rules it follows.
+  static List<String> _segments(String path) => [
+    for (final segment in path.split(
+      // A backslash is an ordinary character in a POSIX file name, so it only
+      // separates folders in a path that is recognisably a Windows one.
+      _windowsPath.hasMatch(path) ? RegExp(r'[\\/]') : '/',
+    ))
+      if (segment.isNotEmpty) segment,
   ];
-
-  /// How many segments [a] and [b] have in common, counted from the filename.
-  static int _sharedTail(List<String> a, List<String> b) {
-    var depth = 0;
-    while (depth < a.length &&
-        depth < b.length &&
-        a[a.length - 1 - depth] == b[b.length - 1 - depth]) {
-      depth++;
-    }
-    return depth;
-  }
 
   /// Entries whose file has gone missing resolve to nothing: there is nothing
   /// to play and nothing to drive.

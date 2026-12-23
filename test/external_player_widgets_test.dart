@@ -172,7 +172,7 @@ void main() {
       () => controller.session.loadedPath.value.isNotEmpty,
       'told what is playing',
     );
-    expect(find.textContaining('matches none in this'), findsOneWidget);
+    expect(find.textContaining('is not from this library'), findsOneWidget);
     expect(
       find.textContaining('opened from the Syncopathy library'),
       findsOneWidget,

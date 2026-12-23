@@ -81,10 +81,10 @@ void main() {
     });
   });
 
-  group('by streamed resource', () {
+  group('by the URL it is streamed from', () {
     test('takes the identifier out of a URL this server issued', () {
       expect(
-        resolver.byResource(
+        resolver.byMediaUrl(
           'http://192.168.1.5:9678/hs/abc123/media/hash-clip',
         ),
         clip,
@@ -95,89 +95,52 @@ void main() {
       // The player may still hold a URL from before the link was reissued. The
       // identifier in it is ours either way, and it is what names the media.
       expect(
-        resolver.byResource(
+        resolver.byMediaUrl(
           'http://host:9678/hs/a-different-token/media/hash-clip',
         ),
         clip,
       );
     });
 
-    test('a URL naming an unknown id does not fall through to a filename', () {
-      // The path ends in an identifier, not a filename; matching `hash-nope`
-      // against the library by name would be a guess dressed up as a lookup.
+    test('a URL naming an unknown id resolves to nothing', () {
       expect(
-        resolver.byResource('http://host:9678/hs/tok/media/hash-nope'),
+        resolver.byMediaUrl('http://host:9678/hs/tok/media/hash-nope'),
         isNull,
       );
     });
 
-    test('falls back to a filename for a file the player opened itself', () {
-      expect(resolver.byResource(r'D:\somewhere\else\clip.mp4'), clip);
-      expect(resolver.byResource('file:///D:/somewhere/clip.mp4'), clip);
-      expect(resolver.byResource('/mnt/media/other.mp4'), other);
+    test('a file the player opened itself resolves to nothing', () {
+      // Not even at the very path of an entry: this player is never told one,
+      // so a path from it always means its own storage.
+      for (final own in [
+        r'Q:\media\clip.mp4',
+        r'D:\elsewhere\clip.mp4',
+        'file:///Q:/media/clip.mp4',
+        'http://nas/media/clip.mp4',
+        'clip.mp4',
+        'hash-clip',
+      ]) {
+        expect(resolver.byMediaUrl(own), isNull, reason: own);
+      }
+      expect(resolver.byMediaUrl(''), isNull);
+      expect(resolver.byMediaUrl(null), isNull);
     });
 
-    test('the filename match is case-insensitive', () {
-      expect(resolver.byResource(r'D:\elsewhere\CLIP.MP4'), clip);
-    });
-
-    test('an ambiguous filename resolves to nothing', () {
-      // Two entries with the same name in different folders give no way to say
-      // which is playing, and the wrong script driving a device is worse than
-      // no script.
-      library = [
-        entry('hash-a', r'Q:\one\clip.mp4'),
-        entry('hash-b', r'Q:\two\clip.mp4'),
-      ];
-      expect(resolver.byResource(r'D:\elsewhere\clip.mp4'), isNull);
-    });
-
-    test('the folders decide between entries that share a filename', () {
-      library = [
-        entry('hash-a', r'Q:\media\one\clip.mp4'),
-        entry('hash-b', r'Q:\media\two\clip.mp4'),
-      ];
-      expect(resolver.byResource('/data/one/clip.mp4')?.fileHash, 'hash-a');
-      expect(resolver.byResource('/data/TWO/Clip.mp4')?.fileHash, 'hash-b');
-      expect(resolver.byResource('/data/three/clip.mp4'), isNull);
-    });
-
-    test('a missing file still competes for its own path', () {
-      // The one playing is the one whose drive is unplugged here. Its namesake
-      // is a different video and must not stand in for it.
-      library = [
-        entry('hash-a', r'Q:\media\one\clip.mp4', missing: true),
-        entry('hash-b', r'Q:\media\two\clip.mp4'),
-      ];
-      expect(resolver.byResource('/data/one/clip.mp4'), isNull);
-      expect(resolver.byResource('/data/two/clip.mp4')?.fileHash, 'hash-b');
-    });
-
-    test('a percent-encoded address matches the plain filename', () {
-      library = [entry('hash-a', 'Q:/media/\u00c9t\u00e9 & Co.mp4')];
+    test('an entry whose file is gone resolves to nothing', () {
+      library = [entry('hash-gone', r'Q:\media\gone.mp4', missing: true)];
       expect(
-        resolver.byResource('http://nas/v/%C3%89t%C3%A9%20%26%20Co.mp4'),
-        library.single,
+        resolver.byMediaUrl('http://host:9678/hs/tok/media/hash-gone'),
+        isNull,
       );
-    });
-
-    test('part of a filename is not a match', () {
-      expect(resolver.byResource('/data/p.mp4'), isNull);
-    });
-
-    test('a filename nothing matches resolves to nothing', () {
-      expect(resolver.byResource(r'D:\elsewhere\unknown.mp4'), isNull);
-      expect(resolver.byResource(''), isNull);
-      expect(resolver.byResource(null), isNull);
     });
 
     test('a non-media route is not mistaken for one', () {
       expect(
-        resolver.byResource('http://host:9678/hs/tok/video/hash-clip'),
+        resolver.byMediaUrl('http://host:9678/hs/tok/video/hash-clip'),
         isNull,
       );
       expect(
-        resolver.byResource('http://host:9678/hs/tok/thumb/hash-clip'),
+        resolver.byMediaUrl('http://host:9678/hs/tok/thumb/hash-clip'),
         isNull,
       );
     });
@@ -186,19 +149,10 @@ void main() {
       // Some other server's `/media/<something>` must not be read as one of our
       // identifiers.
       expect(
-        resolver.byResource('http://elsewhere/api/media/hash-clip'),
+        resolver.byMediaUrl('http://elsewhere/api/media/hash-clip'),
         isNull,
       );
     });
-  });
-
-  test('an exact identifier outranks a filename that points elsewhere', () {
-    // The ordering the plan calls for: an id we issued wins, always.
-    final byId = resolver.byId('hash-other');
-    final byName = resolver.byResource(r'D:\elsewhere\clip.mp4');
-    expect(byId, other);
-    expect(byName, clip);
-    expect(byId ?? byName, other);
   });
 
   group('by the full path', () {
@@ -211,6 +165,18 @@ void main() {
       library.addAll([posix, share]);
       expect(resolver.byPath('/srv/videos/100% real.mp4'), posix);
       expect(resolver.byPath(r'\\nas\videos\clip.mp4'), share);
+    });
+
+    test('knows a backslash in a POSIX name from a separator', () {
+      final odd = entry('odd', r'/srv/a\b.mp4');
+      library.add(odd);
+      expect(resolver.byPath(r'/srv/a\b.mp4'), odd);
+      expect(resolver.byPath('/srv/a/b.mp4'), isNull);
+    });
+
+    test('a web address is not a path, even one that ends the same', () {
+      library.add(entry('posix', '/srv/clip.mp4'));
+      expect(resolver.byPath('http://nas/srv/clip.mp4'), isNull);
     });
 
     test('never settles for the name alone', () {

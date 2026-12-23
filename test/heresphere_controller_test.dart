@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
+import 'package:syncopathy/external_player/external_media_resolver.dart';
 import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/external_player/library/library_server.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
@@ -9,6 +11,7 @@ import 'package:syncopathy/heresphere/heresphere_auth.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_event.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
+import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_session_events.dart';
 import 'package:syncopathy/heresphere/password_words.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
@@ -209,6 +212,46 @@ void main() {
       expect(activeSession.value, same(controller.session));
       expect(controller.externalPlaybackActive.value, isTrue);
     });
+
+    test(
+      'is lost to a file of its own, and back with a streamed one',
+      () async {
+        await controller.dispose();
+        final resolver = ExternalMediaResolver(
+          byHash: (hash) => hash == clip.fileHash ? clip : null,
+          allMedia: () => [clip],
+          idFromMediaUrl: hereSphereIdFromMediaUrl,
+        );
+        controller = HereSphereController(
+          settings,
+          FakeLibrary({}),
+          coordinator: ExternalPlayerCoordinator(activeSession),
+          resolveMedia: (id, url) =>
+              resolver.byId(id) ?? resolver.byMediaUrl(url),
+        );
+        void report(String resource) => controller.session.applySnapshot(
+          DeoVrSnapshot(
+            resource: resource,
+            currentTime: 5,
+            state: DeoVrPlayerState.playing,
+          ),
+        );
+        final streamed = const HereSphereApi(
+          'http://192.0.2.1:9678/hs/token',
+        ).mediaUrl(clip.fileHash);
+
+        report(streamed);
+        expect(activeSession.value, same(controller.session));
+
+        // The very file, but from its own storage.
+        report(clip.mediaPath);
+        expect(controller.session.currentMedia.value, isNull);
+        expect(activeSession.value, same(localSession));
+
+        report(streamed);
+        expect(activeSession.value, same(controller.session));
+      },
+    );
 
     test('closing gives the clock back', () {
       controller.session.applyEvent(open());

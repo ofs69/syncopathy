@@ -62,8 +62,7 @@ State lives in `signals`, exposed through `provider` and `get_it`.
   builds on, and its settings
 - `lib/heresphere/`: HereSphere VR player integration, over HereSphere's own API
 - `lib/videoframevr/`: VideoFrameVR integration, which answers as an XBVR server
-  because that is a kind VideoFrameVR can browse. Only videos opened from this
-  library are followed
+  because that is a kind VideoFrameVR can browse
 - `lib/simple/`: Simple Mode (`--simple` or opening a file directly)
 - `lib/platform/`: native/web splits (key-value store, Bluetooth, init)
 
