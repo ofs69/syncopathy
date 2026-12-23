@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:buttplug/client/client.dart';
-import 'package:buttplug/client/client_device.dart';
 import 'package:buttplug/client/client_device_command.dart';
 import 'package:buttplug/connectors/websocket_connector.dart';
 import 'package:buttplug/messages/messages.dart';
@@ -23,9 +24,8 @@ class ButtplugBaseBackend extends PlayerBackend implements ICommandBackendBase {
     required super.backendType,
   });
 
-  ButtplugWebsocketClientConnector? _connector;
   ButtplugClient? _client;
-  ButtplugClientDevice? _device;
+  int? _deviceIndex;
 
   ButtplugBackendSettings settings;
 
@@ -63,25 +63,24 @@ class ButtplugBaseBackend extends PlayerBackend implements ICommandBackendBase {
 
   @override
   Future<void> tryConnect() async {
-    try {
-      await _client?.disconnect();
-      await _connector?.disconnect();
-    } catch (_) {}
+    await _disconnect();
     _connected.value = false;
 
     _isConnecting.value = true;
-    _connector = ButtplugWebsocketClientConnector(serverUrl);
-    _client = ButtplugClient('Syncopathy');
+    final client = _client = ButtplugClient('Syncopathy');
+    // Cancelling disposes the backend, which takes the client away.
+    bool cancelled() => !identical(_client, client);
 
     try {
-      await _client!.connect(_connector!);
+      await client.connect(ButtplugWebsocketClientConnector(serverUrl));
       Logger.info("Successfully connected to Buttplug server.");
 
       Logger.info("Waiting for device...");
-      await _client!.startScanning();
+      await client.startScanning();
       await Future.delayed(Duration(seconds: 3));
+      if (cancelled()) return;
 
-      final strokerDevice = _client!.devices.values.firstWhereOrNull(
+      final strokerDevice = client.devices.values.firstWhereOrNull(
         (x) => x.features.values.any(
           (feature) => feature.hasOutput(OutputType.hwPositionWithDuration),
         ),
@@ -91,43 +90,76 @@ class ButtplugBaseBackend extends PlayerBackend implements ICommandBackendBase {
         Logger.info(
           "Found device: ${strokerDevice.displayName ?? strokerDevice.name}",
         );
-        _device = strokerDevice;
+        _deviceIndex = strokerDevice.index;
         _connected.value = true;
       } else {
         AlertManager.showError("No compatible Buttplug device found.");
-        await _client!.disconnect();
+        await client.disconnect();
       }
-      await _client!.stopScanning();
+      await client.stopScanning();
     } catch (e) {
+      if (cancelled()) return;
       AlertManager.showError("Buttplug connection error: $e");
       _connected.value = false;
       _client = null;
-      _connector = null;
+      _deviceIndex = null;
     }
     _isConnecting.value = false;
   }
 
   @override
   void positionWithDuration(double relPos, int moveOverTimeMs) {
-    final output = DeviceOutput.positionWithDuration.percent(
-      relPos,
-      moveOverTimeMs,
-    );
-    _device?.runOutput(output);
+    final client = _client;
+    if (client == null || _deviceIndex == null) return;
+    if (!client.connected()) {
+      if (_connected.value) {
+        Logger.warning("Lost the connection to the Buttplug server.");
+        _connected.value = false;
+      }
+      return;
+    }
+
+    // Looked up for every move: a device that drops out and comes back is a new
+    // object under the same index.
+    final features = client.devices[_deviceIndex]?.features.values ?? const [];
+    for (final feature in features) {
+      final output = feature.feature.output?[OutputType.hwPositionWithDuration];
+      // The client rejects a duration outside the advertised range, which a long
+      // gap in a script can exceed.
+      if (output?.duration case [final min, final max] when min <= max) {
+        final move = DeviceOutput.positionWithDuration.percent(
+          relPos,
+          moveOverTimeMs.clamp(min, max),
+        );
+        unawaited(
+          feature.runOutput(move).catchError((Object e) {
+            // Disconnecting rejects the moves still waiting for a reply.
+            if (identical(_client, client)) {
+              Logger.warning("Buttplug move failed: $e");
+            }
+          }),
+        );
+      }
+    }
   }
 
   @override
   Future<void> dispose() async {
     await super.dispose();
-    try {
-      await _client?.disconnect();
-      await _connector?.disconnect();
-    } catch (_) {}
-    _connector = null;
-    _client = null;
-    _device = null;
+    await _disconnect();
     _connected.value = false;
     _isConnecting.value = false;
+  }
+
+  Future<void> _disconnect() async {
+    final client = _client;
+    _client = null;
+    _deviceIndex = null;
+    try {
+      // Closing never completes while the server has not answered yet, so don't
+      // let it block cancelling or the next connection.
+      await client?.disconnect().timeout(const Duration(seconds: 1));
+    } catch (_) {}
   }
 }
 
