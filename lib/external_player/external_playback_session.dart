@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:signals/signals_flutter.dart';
-import 'package:syncopathy/heresphere/heresphere_event.dart';
-import 'package:syncopathy/heresphere/timestamp_protocol.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -14,23 +13,23 @@ import 'package:syncopathy/player/smooth_video_signals.dart';
 /// State arrives about once a second, so normal error is tens of milliseconds
 /// plus whatever the network adds. Three quarters of a second is comfortably
 /// above that and far below any seek a person makes on purpose.
-const double hereSphereSeekThresholdSeconds = 0.75;
+const double externalSeekThresholdSeconds = 0.75;
 
 /// How long `seeking` stays raised after a discontinuity.
 ///
 /// Device backends act on the falling edge — that is when they rebuild their
 /// buffer around the new position — so the pulse only has to be long enough to
 /// be observed, with the new position already in place when it clears.
-const Duration hereSphereSeekPulse = Duration(milliseconds: 150);
+const Duration externalSeekPulse = Duration(milliseconds: 150);
 
 /// Wall time the clock may fail to advance, while the player claims to be
 /// playing, before playback is treated as stalled.
 ///
-/// HereSphere reports no buffering state of its own, so this is inferred. It is
+/// The players report no buffering state of their own, so this is inferred. It is
 /// deliberately conservative: two reports in a row that did not move the
 /// playhead. Calling a stall early would chop up normal playback; calling it
 /// late only costs a little extrapolation past a stall that already happened.
-const Duration hereSphereStallAfter = Duration(milliseconds: 1200);
+const Duration externalStallAfter = Duration(milliseconds: 1200);
 
 /// Predicted advance below which a report is too short to judge. Under this,
 /// the reports are close enough together that "did it move" is noise.
@@ -40,19 +39,23 @@ const double _stallProbeSeconds = 0.1;
 /// Well under a tenth of expected is not slow playback, it is stopped playback.
 const double _stallFraction = 0.1;
 
-/// A [PlaybackSession] fed by a HereSphere player that Syncopathy only watches.
+/// A [PlaybackSession] fed by an external player that Syncopathy only watches.
 ///
-/// Two channels drive it. Playback events arrive promptly and carry the
-/// transitions — open, play, pause, close. The timestamp channel arrives about
-/// once a second and is authoritative: it corrects the extrapolated clock,
-/// exposes seeks as discontinuities, and — by arriving at all — is the proof
-/// that a player is still on the other end.
+/// The timestamp channel arrives about once a second and is authoritative: it
+/// corrects the extrapolated clock, exposes seeks as discontinuities, and — by
+/// arriving at all — is the proof that a player is still on the other end. A
+/// player that also announces its transitions as they happen can feed those in
+/// through [reportOpened], [reportPlaying], [reportPaused] and [close], which
+/// land sooner than the next snapshot would.
+///
+/// Knows no particular player. What differs between them stays in their own
+/// integration, which translates into the calls here.
 ///
 /// Nothing here commands the player. [attachCommands] can grant that later, and
 /// only then does the session advertise the matching capabilities.
-class HereSpherePlaybackSession extends PlaybackSession {
+class ExternalPlaybackSession extends PlaybackSession {
   @override
-  String get sessionName => 'HereSphere';
+  final String sessionName;
 
   @override
   final Signal<MediaFile?> currentMedia = signal(null);
@@ -116,7 +119,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
   final MediaFile? Function(String? id, String? resource) _resolve;
 
   /// Sends a command to the player, or null while none may be sent.
-  HereSphereCommandSink? _commands;
+  ExternalPlayerCommandSink? _commands;
 
   /// Last position we were told, and when we were told it. The pair is what a
   /// prediction is built from, and what a seek is measured against.
@@ -128,16 +131,17 @@ class HereSpherePlaybackSession extends PlaybackSession {
 
   Timer? _seekPulse;
 
-  HereSpherePlaybackSession({
+  ExternalPlaybackSession({
+    required this.sessionName,
     required MediaFile? Function(String? id, String? resource) resolve,
   }) : _resolve = resolve;
 
   /// Grants the session the right to command the player.
   ///
   /// Separate from construction because it is a user decision, not a structural
-  /// one: observing HereSphere and driving it are different permissions, and
+  /// one: observing a player and driving it are different permissions, and
   /// the capabilities the UI enables follow this.
-  void attachCommands(HereSphereCommandSink? commands) {
+  void attachCommands(ExternalPlayerCommandSink? commands) {
     _commands = commands;
     _refreshCapabilities();
   }
@@ -173,42 +177,31 @@ class HereSpherePlaybackSession extends PlaybackSession {
     }
   }
 
-  /// Applies a playback event: the prompt half of the protocol.
-  void applyEvent(HereSphereEvent event) {
-    switch (event.kind) {
-      case HereSphereEventKind.open:
-        _openMedia(id: event.id, resource: null);
-        if (event.time != null) {
-          _applyPosition(event.time!);
-        }
-        paused.value = true;
-      case HereSphereEventKind.play:
-        if (currentMedia.value == null) {
-          _openMedia(id: event.id, resource: null);
-        }
-        if (event.time != null) {
-          _applyPosition(event.time!);
-        }
-        if (event.speed != null && event.speed! > 0) {
-          playbackSpeed.value = event.speed!;
-        }
-        paused.value = false;
-      case HereSphereEventKind.pause:
-        if (event.time != null) {
-          _applyPosition(event.time!);
-        }
-        // Pause is the one transition that must never be late: the device is
-        // moving until this lands.
-        paused.value = true;
-      case HereSphereEventKind.close:
-        close();
-      case HereSphereEventKind.unknown:
-        Logger.warning('HereSphere: ignoring an unrecognised event');
-    }
+  /// The player announced that it opened [id].
+  void reportOpened({String? id, double? time}) {
+    _openMedia(id: id, resource: null);
+    if (time != null) _applyPosition(time);
+    paused.value = true;
+  }
+
+  /// The player announced that it started playing.
+  void reportPlaying({String? id, double? time, double? speed}) {
+    if (currentMedia.value == null) _openMedia(id: id, resource: null);
+    if (time != null) _applyPosition(time);
+    if (speed != null && speed > 0) playbackSpeed.value = speed;
+    paused.value = false;
+  }
+
+  /// The player announced that it paused.
+  void reportPaused({double? time}) {
+    if (time != null) _applyPosition(time);
+    // Pause is the one transition that must never be late: the device is
+    // moving until this lands.
+    paused.value = true;
   }
 
   /// Applies an authoritative state report from the timestamp channel.
-  void applySnapshot(HereSphereSnapshot snapshot) {
+  void applySnapshot(DeoVrSnapshot snapshot) {
     final resource = snapshot.resource;
     if (resource != null && resource != loadedPath.value) {
       _openMedia(id: null, resource: resource);
@@ -258,7 +251,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
     if (media == null) {
       // Streaming something the library does not know. There is no script to
       // drive from, so the session stays disconnected rather than pretending.
-      Logger.warning('HereSphere opened media Syncopathy could not resolve');
+      Logger.warning('$sessionName opened media Syncopathy could not resolve');
       batch(() {
         currentMedia.value = null;
         loadedPath.value = resource ?? '';
@@ -273,7 +266,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
       return;
     }
 
-    Logger.info('HereSphere opened library entry ${media.id}');
+    Logger.info('$sessionName opened library entry ${media.id}');
     batch(() {
       currentMedia.value = media;
       loadedPath.value = resource ?? media.mediaPath;
@@ -336,7 +329,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
     _noteAdvance(now);
 
     final predicted = previousTime + expectedAdvance;
-    if ((time - predicted).abs() > hereSphereSeekThresholdSeconds) {
+    if ((time - predicted).abs() > externalSeekThresholdSeconds) {
       // A jump back to the very start of a looping file lands here too, and
       // should: either way a device backend's buffer now describes the wrong
       // part of the timeline and has to be rebuilt.
@@ -358,9 +351,8 @@ class HereSpherePlaybackSession extends PlaybackSession {
   /// with it.
   void _noteStall(DateTime now) {
     final lastAdvance = _lastAdvanceAt ??= now;
-    if (now.difference(lastAdvance) >= hereSphereStallAfter &&
-        !buffering.value) {
-      Logger.debug('HereSphere: clock stalled, holding the device');
+    if (now.difference(lastAdvance) >= externalStallAfter && !buffering.value) {
+      Logger.debug('$sessionName: clock stalled, holding the device');
       buffering.value = true;
     }
   }
@@ -377,7 +369,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
       buffering.value = false;
     });
     _lastAdvanceAt = DateTime.now();
-    _seekPulse = Timer(hereSphereSeekPulse, () {
+    _seekPulse = Timer(externalSeekPulse, () {
       _seekPulse = null;
       seeking.value = false;
     });
@@ -417,7 +409,7 @@ class HereSpherePlaybackSession extends PlaybackSession {
 ///
 /// An interface rather than the client itself so the session stays testable and
 /// cannot reach the socket for anything else.
-abstract class HereSphereCommandSink {
+abstract class ExternalPlayerCommandSink {
   void seek(double seconds);
   void setPaused(bool paused);
   void setSpeed(double speed);

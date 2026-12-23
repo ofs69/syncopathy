@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
 import 'package:syncopathy/heresphere/heresphere_auth.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
@@ -10,6 +11,7 @@ import 'package:syncopathy/heresphere/heresphere_event.dart';
 import 'package:syncopathy/heresphere/heresphere_library.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
+import 'package:syncopathy/heresphere/heresphere_session_events.dart';
 import 'package:syncopathy/heresphere/password_words.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -94,8 +96,7 @@ void main() {
     controller = HereSphereController(
       settings,
       _EmptyLibrary(),
-      activeSession: activeSession,
-      localSession: localSession,
+      coordinator: ExternalPlayerCoordinator(activeSession),
       resolveMedia: (id, resource) => resolved,
     );
   });
@@ -111,10 +112,11 @@ void main() {
     controller = HereSphereController(
       settings,
       _EmptyLibrary(),
-      activeSession: activeSession,
-      localSession: localSession,
+      coordinator: ExternalPlayerCoordinator(
+        activeSession,
+        abandonAfter: window,
+      ),
       resolveMedia: (id, resource) => resolved,
-      abandonAfter: window,
     );
   }
 

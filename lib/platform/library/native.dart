@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
+import 'package:syncopathy/external_player/external_media_resolver.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
-import 'package:syncopathy/heresphere/heresphere_media_resolver.dart';
+import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/heresphere/heresphere_settings_card.dart';
 import 'package:syncopathy/heresphere/heresphere_status_button.dart';
 import 'package:syncopathy/heresphere/media_library_source.dart';
@@ -15,7 +17,6 @@ import 'package:syncopathy/model/media_library_settings_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
-import 'package:syncopathy/player/video_player.dart';
 
 import 'data_management.dart';
 import 'media_actions.dart';
@@ -36,17 +37,21 @@ Future<void> initialize(SettingsModel settings) async {
 List<SingleChildWidget> providers(
   SettingsModel settings,
   ActivePlaybackSession activeSession,
-  VideoPlayer videoPlayer,
 ) {
   final mediaSettings = getIt.get<MediaLibrarySettingsModel>();
   final filterPresets = getIt.get<MediaFilterPresetsModel>();
   final mediaManager = getIt.get<MediaManager>();
 
-  // Built after the active session, because handing the clock to HereSphere and
-  // giving it back is the controller's job. Experimental and inert until the
-  // user enables it: constructing it only subscribes it to the settings that
-  // decide whether a socket is ever bound.
-  final resolver = HereSphereMediaResolver.fromService(oBox.mediaService);
+  // One for every external player there is, because its whole job is choosing
+  // between them.
+  final coordinator = ExternalPlayerCoordinator(activeSession);
+
+  // Experimental and inert until the user enables it: constructing it only
+  // subscribes it to the settings that decide whether a socket is ever bound.
+  final resolver = ExternalMediaResolver.fromService(
+    oBox.mediaService,
+    idFromMediaUrl: hereSphereIdFromMediaUrl,
+  );
   final hereSphere = HereSphereController(
     settings,
     MediaLibraryHereSphereSource(
@@ -62,8 +67,7 @@ List<SingleChildWidget> providers(
       // media library does.
       presets: () => filterPresets.presets.value,
     ),
-    activeSession: activeSession,
-    localSession: videoPlayer,
+    coordinator: coordinator,
     resolveMedia: (id, resource) =>
         resolver.byId(id) ?? resolver.byResource(resource),
   );

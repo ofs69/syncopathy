@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syncopathy/heresphere/heresphere_event.dart';
-import 'package:syncopathy/heresphere/heresphere_playback_session.dart';
-import 'package:syncopathy/heresphere/timestamp_protocol.dart';
+import 'package:syncopathy/heresphere/heresphere_session_events.dart';
+import 'package:syncopathy/external_player/external_playback_session.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
 import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -15,7 +16,7 @@ MediaFile media(String name) => MediaFile(
 );
 
 /// Records what a session was told to send back to the player.
-class _RecordingSink implements HereSphereCommandSink {
+class _RecordingSink implements ExternalPlayerCommandSink {
   final List<String> sent = [];
 
   @override
@@ -28,13 +29,13 @@ class _RecordingSink implements HereSphereCommandSink {
   void setSpeed(double speed) => sent.add('speed:$speed');
 }
 
-HereSphereSnapshot snapshot({
+DeoVrSnapshot snapshot({
   String? resource,
   double? currentTime,
   double? duration,
   double? speed,
-  HereSpherePlayerState state = HereSpherePlayerState.playing,
-}) => HereSphereSnapshot(
+  DeoVrPlayerState state = DeoVrPlayerState.playing,
+}) => DeoVrSnapshot(
   resource: resource,
   currentTime: currentTime,
   duration: duration,
@@ -44,11 +45,12 @@ HereSphereSnapshot snapshot({
 
 void main() {
   late MediaFile clip;
-  late HereSpherePlaybackSession session;
+  late ExternalPlaybackSession session;
 
   setUp(() {
     clip = media('clip');
-    session = HereSpherePlaybackSession(
+    session = ExternalPlaybackSession(
+      sessionName: 'HereSphere',
       // Any identifier resolves to the one clip; the resolver has its own
       // tests, and this keeps these about the clock.
       resolve: (id, resource) => (id == null && resource == null) ? null : clip,
@@ -74,7 +76,10 @@ void main() {
     test('media that does not resolve leaves the session disconnected', () {
       // Streaming something the library does not know: there is no script to
       // drive from, so the device must not be handed a clock.
-      final unknown = HereSpherePlaybackSession(resolve: (_, _) => null);
+      final unknown = ExternalPlaybackSession(
+        sessionName: 'HereSphere',
+        resolve: (_, _) => null,
+      );
       addTearDown(unknown.dispose);
       unknown.setChannelHealthy(true);
 
@@ -147,7 +152,7 @@ void main() {
         snapshot(
           resource: 'x',
           currentTime: 1.2,
-          state: HereSpherePlayerState.paused,
+          state: DeoVrPlayerState.paused,
         ),
       );
       expect(session.paused.value, isTrue);
@@ -158,7 +163,7 @@ void main() {
         snapshot(
           resource: 'x',
           currentTime: 1,
-          state: HereSpherePlayerState.unknown,
+          state: DeoVrPlayerState.unknown,
         ),
       );
       expect(session.paused.value, isTrue);
@@ -212,7 +217,7 @@ void main() {
       expect(session.seeking.value, isTrue);
 
       await Future<void>.delayed(
-        hereSphereSeekPulse + const Duration(milliseconds: 60),
+        externalSeekPulse + const Duration(milliseconds: 60),
       );
       expect(session.seeking.value, isFalse);
       expect(session.rawPosition.value, 120.0);
@@ -253,14 +258,14 @@ void main() {
         snapshot(
           resource: 'x',
           currentTime: 10,
-          state: HereSpherePlayerState.paused,
+          state: DeoVrPlayerState.paused,
         ),
       );
       session.applySnapshot(
         snapshot(
           resource: 'x',
           currentTime: 90,
-          state: HereSpherePlayerState.paused,
+          state: DeoVrPlayerState.paused,
         ),
       );
       expect(session.seeking.value, isTrue);
@@ -276,7 +281,7 @@ void main() {
       expect(session.buffering.value, isFalse);
 
       await Future<void>.delayed(
-        hereSphereStallAfter + const Duration(milliseconds: 100),
+        externalStallAfter + const Duration(milliseconds: 100),
       );
       session.applySnapshot(snapshot(resource: 'x', currentTime: 10));
 
@@ -286,7 +291,7 @@ void main() {
     test('buffering clears as soon as the clock moves again', () async {
       session.applySnapshot(snapshot(resource: 'x', currentTime: 10));
       await Future<void>.delayed(
-        hereSphereStallAfter + const Duration(milliseconds: 100),
+        externalStallAfter + const Duration(milliseconds: 100),
       );
       session.applySnapshot(snapshot(resource: 'x', currentTime: 10));
       expect(session.buffering.value, isTrue);
@@ -300,17 +305,17 @@ void main() {
         snapshot(
           resource: 'x',
           currentTime: 10,
-          state: HereSpherePlayerState.paused,
+          state: DeoVrPlayerState.paused,
         ),
       );
       await Future<void>.delayed(
-        hereSphereStallAfter + const Duration(milliseconds: 100),
+        externalStallAfter + const Duration(milliseconds: 100),
       );
       session.applySnapshot(
         snapshot(
           resource: 'x',
           currentTime: 10,
-          state: HereSpherePlayerState.paused,
+          state: DeoVrPlayerState.paused,
         ),
       );
       expect(session.buffering.value, isFalse);

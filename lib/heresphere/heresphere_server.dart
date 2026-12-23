@@ -1000,6 +1000,27 @@ class HereSphereServer {
   }
 }
 
+/// Extracts the media identifier from a URL [HereSphereServer] handed out, or
+/// null when [resource] is not one.
+///
+/// Matches on the shape `/hs/<token>/media/<id>` rather than on the token
+/// itself: the token may have been regenerated since the player fetched the
+/// URL, and the identifier is still the one we issued.
+String? hereSphereIdFromMediaUrl(String resource) {
+  final uri = Uri.tryParse(resource);
+  if (uri == null) return null;
+  final segments = uri.pathSegments;
+  for (var i = 0; i + 1 < segments.length; i++) {
+    if (segments[i] == 'media' &&
+        i >= 2 &&
+        segments[i - 2] == hereSpherePathPrefix) {
+      final id = segments[i + 1];
+      return id.isEmpty ? null : id;
+    }
+  }
+  return null;
+}
+
 /// Content type for a media file, chosen by extension.
 ///
 /// Deliberately narrow: an unknown extension gets `application/octet-stream`

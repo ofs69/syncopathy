@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Default port of HereSphere's DeoVR-compatible timestamp server.
-const int hereSphereDefaultTimestampPort = 23554;
+/// Port DeoVR's remote control listens on, and the one compatible players use.
+const int deoVrRemoteDefaultPort = 23554;
 
 /// How often a keepalive goes out when there is nothing else to send. The
 /// server drops a connection that has gone quiet for longer.
-const Duration hereSphereKeepaliveInterval = Duration(seconds: 1);
+const Duration deoVrKeepaliveInterval = Duration(seconds: 1);
 
 /// Largest frame accepted. State payloads are a few hundred bytes; the cap
 /// stops a bogus or misaligned length prefix from turning into a huge
@@ -14,7 +14,7 @@ const Duration hereSphereKeepaliveInterval = Duration(seconds: 1);
 const int _maxFrameBytes = 1024 * 1024;
 
 /// Playback state as the timestamp channel reports it.
-enum HereSpherePlayerState {
+enum DeoVrPlayerState {
   playing(0),
   paused(1),
 
@@ -24,17 +24,17 @@ enum HereSpherePlayerState {
   unknown(-1);
 
   final int wireValue;
-  const HereSpherePlayerState(this.wireValue);
+  const DeoVrPlayerState(this.wireValue);
 
-  static HereSpherePlayerState fromWire(int? value) =>
-      HereSpherePlayerState.values.firstWhere(
+  static DeoVrPlayerState fromWire(int? value) =>
+      DeoVrPlayerState.values.firstWhere(
         (state) => state.wireValue == value,
-        orElse: () => HereSpherePlayerState.unknown,
+        orElse: () => DeoVrPlayerState.unknown,
       );
 }
 
 /// One authoritative state report from the player.
-class HereSphereSnapshot {
+class DeoVrSnapshot {
   /// What the player says it has open — the URL it is streaming, or a path.
   final String? resource;
 
@@ -46,28 +46,28 @@ class HereSphereSnapshot {
 
   final double? playbackSpeed;
 
-  final HereSpherePlayerState state;
+  final DeoVrPlayerState state;
 
-  const HereSphereSnapshot({
+  const DeoVrSnapshot({
     this.resource,
     this.duration,
     this.currentTime,
     this.playbackSpeed,
-    this.state = HereSpherePlayerState.unknown,
+    this.state = DeoVrPlayerState.unknown,
   });
 
-  bool get isPlaying => state == HereSpherePlayerState.playing;
+  bool get isPlaying => state == DeoVrPlayerState.playing;
 
-  static HereSphereSnapshot? fromJson(Object? json) {
+  static DeoVrSnapshot? fromJson(Object? json) {
     if (json is! Map) return null;
-    return HereSphereSnapshot(
+    return DeoVrSnapshot(
       // `resource` is the documented field; `path` is what older DeoVR-style
       // servers send. Either identifies the media, so both are accepted.
       resource: _asString(json['resource']) ?? _asString(json['path']),
       duration: _asDouble(json['duration']),
       currentTime: _asDouble(json['currentTime']),
       playbackSpeed: _asDouble(json['playbackSpeed']),
-      state: HereSpherePlayerState.fromWire(
+      state: DeoVrPlayerState.fromWire(
         json['playerState'] is num
             ? (json['playerState'] as num).toInt()
             : null,
@@ -83,26 +83,26 @@ class HereSphereSnapshot {
 
   @override
   String toString() =>
-      'HereSphereSnapshot(${state.name}, t: $currentTime, '
+      'DeoVrSnapshot(${state.name}, t: $currentTime, '
       'speed: $playbackSpeed, resource: $resource)';
 }
 
 /// A decoded frame from the timestamp channel.
-sealed class HereSphereFrame {
-  const HereSphereFrame();
+sealed class DeoVrFrame {
+  const DeoVrFrame();
 }
 
 /// A state report.
-class HereSphereStateFrame extends HereSphereFrame {
-  final HereSphereSnapshot snapshot;
-  const HereSphereStateFrame(this.snapshot);
+class DeoVrStateFrame extends DeoVrFrame {
+  final DeoVrSnapshot snapshot;
+  const DeoVrStateFrame(this.snapshot);
 }
 
 /// A zero-length frame: the player has nothing open, or is telling us to drop
 /// what we think we know. It still counts as a heartbeat — the connection is
 /// alive, there is just no media behind it.
-class HereSphereResetFrame extends HereSphereFrame {
-  const HereSphereResetFrame();
+class DeoVrResetFrame extends DeoVrFrame {
+  const DeoVrResetFrame();
 }
 
 /// Reassembles frames from a byte stream.
@@ -111,7 +111,7 @@ class HereSphereResetFrame extends HereSphereFrame {
 /// of UTF-8 JSON. TCP gives no message boundaries, so a frame can arrive split
 /// across reads or several can arrive in one; this holds the partial tail
 /// between calls.
-class HereSphereFrameDecoder {
+class DeoVrFrameDecoder {
   final BytesBuilder _buffer = BytesBuilder(copy: true);
 
   /// True once a length prefix was seen that cannot be real.
@@ -123,11 +123,11 @@ class HereSphereFrameDecoder {
   bool _desynchronised = false;
 
   /// Feeds [chunk] in and returns whatever frames completed.
-  List<HereSphereFrame> add(List<int> chunk) {
+  List<DeoVrFrame> add(List<int> chunk) {
     if (_desynchronised) return const [];
     _buffer.add(chunk);
 
-    final frames = <HereSphereFrame>[];
+    final frames = <DeoVrFrame>[];
     // Taking the bytes empties the builder, so whatever is left over after the
     // last complete frame has to go back in before returning.
     var bytes = _buffer.takeBytes();
@@ -143,7 +143,7 @@ class HereSphereFrameDecoder {
       if (length <= 0) {
         // A zero or negative length is the reset packet, not a broken stream.
         offset += 4;
-        frames.add(const HereSphereResetFrame());
+        frames.add(const DeoVrResetFrame());
         continue;
       }
       if (length > _maxFrameBytes) {
@@ -162,14 +162,12 @@ class HereSphereFrameDecoder {
     return frames;
   }
 
-  static HereSphereFrame? _decodePayload(Uint8List payload) {
+  static DeoVrFrame? _decodePayload(Uint8List payload) {
     try {
-      final snapshot = HereSphereSnapshot.fromJson(
-        jsonDecode(utf8.decode(payload)),
-      );
+      final snapshot = DeoVrSnapshot.fromJson(jsonDecode(utf8.decode(payload)));
       // A frame that decodes to nothing usable is dropped rather than treated
       // as a reset: the connection is fine, this one packet just said nothing.
-      return snapshot == null ? null : HereSphereStateFrame(snapshot);
+      return snapshot == null ? null : DeoVrStateFrame(snapshot);
     } catch (_) {
       return null;
     }
@@ -182,7 +180,7 @@ class HereSphereFrameDecoder {
 }
 
 /// Frames [json] for sending: 4-byte little-endian length, then UTF-8 JSON.
-Uint8List encodeHereSphereFrame(Map<String, Object?> json) {
+Uint8List encodeDeoVrFrame(Map<String, Object?> json) {
   final payload = utf8.encode(jsonEncode(json));
   final frame = Uint8List(4 + payload.length);
   ByteData.sublistView(frame, 0, 4).setInt32(0, payload.length, Endian.little);
@@ -191,4 +189,4 @@ Uint8List encodeHereSphereFrame(Map<String, Object?> json) {
 }
 
 /// The empty frame sent to keep an idle connection open.
-final Uint8List hereSphereKeepaliveFrame = Uint8List(4);
+final Uint8List deoVrKeepaliveFrame = Uint8List(4);

@@ -53,6 +53,8 @@ State lives in `signals`, exposed through `provider` and `get_it`.
 - `lib/model/`: settings, player, funscript processing
 - `lib/player/`: playback session, video player, device backends
 - `lib/media_library/`, `lib/persistence/`: library UI, ObjectBox storage (native only)
+- `lib/external_player/`: shared by all external video players: clock, remote
+  protocol, media matching, and the coordinator that decides who holds the clock
 - `lib/heresphere/`: HereSphere VR player integration
 - `lib/simple/`: Simple Mode (`--simple` or opening a file directly)
 - `lib/platform/`: native/web splits (key-value store, Bluetooth, init)

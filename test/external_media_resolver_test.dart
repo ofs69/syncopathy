@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:syncopathy/heresphere/heresphere_media_resolver.dart';
+import 'package:syncopathy/external_player/external_media_resolver.dart';
+import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 
 MediaFile entry(String hash, String path, {bool missing = false}) => MediaFile(
@@ -14,15 +15,16 @@ void main() {
   late MediaFile clip;
   late MediaFile other;
   late List<MediaFile> library;
-  late HereSphereMediaResolver resolver;
+  late ExternalMediaResolver resolver;
 
   setUp(() {
     clip = entry('hash-clip', r'Q:\media\clip.mp4');
     other = entry('hash-other', r'Q:\media\other.mp4');
     library = [clip, other];
-    resolver = HereSphereMediaResolver(
+    resolver = ExternalMediaResolver(
       byHash: (hash) => library.where((m) => m.fileHash == hash).firstOrNull,
       allMedia: () => library,
+      idFromMediaUrl: hereSphereIdFromMediaUrl,
     );
   });
 

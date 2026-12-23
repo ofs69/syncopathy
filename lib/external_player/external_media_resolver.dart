@@ -1,16 +1,15 @@
 import 'package:path/path.dart' as p;
-import 'package:syncopathy/heresphere/heresphere_server.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/persistence/service/media_service.dart';
 
-/// Turns the identifiers HereSphere reports back into library entries.
+/// Turns the identifiers an external player reports back into library entries.
 ///
 /// Three sources name the same media in different ways: an event carries the
 /// `id` this server issued, the timestamp channel carries the `resource` URL it
 /// is streaming, and an externally opened file carries a local path. They are
 /// tried in that order — an exact identifier must never lose to a filename
 /// guess, because the wrong script driving a device is worse than no script.
-class HereSphereMediaResolver {
+class ExternalMediaResolver {
   /// Exact lookup by the identifier this server issues, which is the media
   /// hash.
   final MediaFile? Function(String hash) _byHash;
@@ -18,21 +17,34 @@ class HereSphereMediaResolver {
   /// Everything indexed, for the filename fallback only.
   final List<MediaFile> Function() _allMedia;
 
-  HereSphereMediaResolver({
+  /// Extracts the identifier from a media URL Syncopathy itself handed out, or
+  /// null when the resource is not one.
+  ///
+  /// Supplied by whichever server issues such URLs, because their shape is that
+  /// server's business. A player that is only ever told about its own files has
+  /// none, and the filename is all there is to go on.
+  final String? Function(String resource)? _idFromMediaUrl;
+
+  ExternalMediaResolver({
     required MediaFile? Function(String hash) byHash,
     required List<MediaFile> Function() allMedia,
+    String? Function(String resource)? idFromMediaUrl,
   }) : _byHash = byHash,
-       _allMedia = allMedia;
+       _allMedia = allMedia,
+       _idFromMediaUrl = idFromMediaUrl;
 
   /// The resolver the application runs with.
   ///
   /// Takes the two lookups rather than the service itself so the rules can be
   /// tested against a handful of entries instead of a database.
-  factory HereSphereMediaResolver.fromService(MediaService service) =>
-      HereSphereMediaResolver(
-        byHash: service.getByHash,
-        allMedia: () => service.allMediaFiles.value,
-      );
+  factory ExternalMediaResolver.fromService(
+    MediaService service, {
+    String? Function(String resource)? idFromMediaUrl,
+  }) => ExternalMediaResolver(
+    byHash: service.getByHash,
+    allMedia: () => service.allMediaFiles.value,
+    idFromMediaUrl: idFromMediaUrl,
+  );
 
   /// Resolves the `id` from a playback event.
   ///
@@ -73,39 +85,19 @@ class HereSphereMediaResolver {
   /// Resolves the `resource` or `path` from a timestamp snapshot.
   ///
   /// A URL this server issued carries the identifier in its path, which is
-  /// exact. Anything else is a local path HereSphere opened on its own, and
+  /// exact. Anything else is a local path the player opened on its own, and
   /// only its filename can be matched — a last resort, and only when it picks
   /// out exactly one entry.
   MediaFile? byResource(String? resource) {
     if (resource == null || resource.isEmpty) return null;
 
-    final fromUrl = _idFromMediaUrl(resource);
+    final fromUrl = _idFromMediaUrl?.call(resource);
     if (fromUrl != null) {
       final media = _present(_byHash(fromUrl));
       if (media != null) return media;
     }
 
     return _byFileName(resource);
-  }
-
-  /// Extracts the media identifier from a URL this server handed out.
-  ///
-  /// Matches on the shape `/hs/<token>/media/<id>` rather than on the token
-  /// itself: the token may have been regenerated since the player fetched the
-  /// URL, and the identifier is still the one we issued.
-  static String? _idFromMediaUrl(String resource) {
-    final uri = Uri.tryParse(resource);
-    if (uri == null) return null;
-    final segments = uri.pathSegments;
-    for (var i = 0; i + 1 < segments.length; i++) {
-      if (segments[i] == 'media' &&
-          i >= 2 &&
-          segments[i - 2] == hereSpherePathPrefix) {
-        final id = segments[i + 1];
-        return id.isEmpty ? null : id;
-      }
-    }
-    return null;
   }
 
   /// Last-resort match on the filename of a path the player opened itself.
