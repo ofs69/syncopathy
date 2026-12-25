@@ -124,7 +124,7 @@ void main() {
   });
 
   Future<void> close(WidgetTester tester) async {
-    app.manual.running.value = false;
+    app.model.pauseManual();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
   }
@@ -310,15 +310,28 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('cannot be started without a device', (tester) async {
+  testWidgets('can be started without a device', (tester) async {
     await app.show(tester, const ManualPage());
     app.backend.connected.value = false;
     app.model.takeManualControl();
     await tester.pumpAndSettle();
     expect(find.text('No device connected'), findsOneWidget);
-    await tester.tap(find.text('Start'), warnIfMissed: false);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(find.text('Running without a device'), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
     expect(app.manual.running.value, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+    expect(find.text('Start'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+    expect(app.manual.rehearsing.value, isTrue);
+    app.backend.connected.value = true;
+    await tester.pump();
+    expect(find.text('Manual control is ready'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
     await close(tester);
   });
 

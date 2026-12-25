@@ -118,18 +118,69 @@ void main() {
     expectWaiting();
   });
 
-  test('starting releases Home Mode, and needs a device', () {
+  test('starting releases Home Mode', () {
     settings.homeDeviceEnabled.value = true;
     model.takeManualControl();
     expect(settings.deviceDriver.value, DeviceDriver.home);
     model.startManual();
     expect(settings.deviceDriver.value, DeviceDriver.manual);
     expect(settings.manual.running.value, isTrue);
+  });
 
-    model.pauseManual();
+  test('without a device the strokes only show in the graph', () async {
     backend.connected.value = false;
+    final trace = settings.manual.trace;
+    model.takeManualControl();
+    expect(settings.manual.moving.value, isFalse);
     model.startManual();
+    expect(settings.manual.moving.value, isTrue);
     expect(settings.manual.running.value, isFalse);
+    expect(trace.running.value, isTrue);
+    expect(trace.points.value.length, greaterThan(1));
+
+    model.startOrPauseManual();
+    expect(settings.manual.moving.value, isFalse);
+    expect(trace.running.value, isFalse);
+    model.startOrPauseManual();
+    expect(trace.running.value, isTrue);
+    model.returnToScript();
+    expect(settings.manual.moving.value, isFalse);
+    expect(trace.running.value, isFalse);
+  });
+
+  test('without a device it takes over from a playing script too', () async {
+    backend.connected.value = false;
+    await play(strokes(step: 400, lo: 0, hi: 100));
+    final trace = settings.manual.trace;
+    model.takeManualControl();
+    expect(settings.manual.rehearsing.value, isTrue);
+    expect(settings.manualStroke.value.speed, closeTo(250, 5));
+    // The script's last seconds lead up to the strokes.
+    expect(trace.points.value.first.at, lessThan(-5000));
+    expect(trace.points.value.last.at, greaterThan(0));
+    model.returnToScript();
+    expect(trace.handover.value?.at, closeTo(10000, 100));
+  });
+
+  test('a device that connects does not join in', () async {
+    backend.connected.value = false;
+    await play(strokes(step: 400, lo: 0, hi: 100));
+    model.takeManualControl();
+    expect(settings.manual.rehearsing.value, isTrue);
+    final log = backend.device.log.length;
+    backend.connected.value = true;
+    expect(settings.manual.moving.value, isFalse);
+    expect(settings.manual.active.value, isTrue);
+    expect(settings.manual.trace.running.value, isFalse);
+    expect(settings.manual.trace.points.value, isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final sent = backend.device.log.skip(log).join('\n').toLowerCase();
+    expect(sent, isNot(contains('play')));
+    expect(sent, isNot(contains('add')));
+
+    model.startManual();
+    expect(settings.manual.running.value, isTrue);
+    expect(settings.manual.rehearsing.value, isFalse);
   });
 
   test('a device that comes back does not start by itself', () {

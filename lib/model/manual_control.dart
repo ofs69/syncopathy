@@ -136,6 +136,16 @@ class ManualControl {
 
   final Signal<MotionSource> source = signal(MotionSource.script);
 
+  /// Whether the strokes are being made without a device, to be seen in the
+  /// graph. Kept apart from [running], so that a device that connects does not
+  /// find itself being moved.
+  final Signal<bool> rehearsing = signal(false);
+
+  /// Whether strokes are being made, with a device or without.
+  late final ReadonlySignal<bool> moving = computed(
+    () => running.value || rehearsing.value,
+  );
+
   /// Whether manual strokes are being sent. Only meaningful while [active].
   final Signal<bool> running = signal(false);
 

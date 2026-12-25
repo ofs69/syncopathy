@@ -208,6 +208,23 @@ void main() {
     });
   });
 
+  test('a device that connects is not taken to be where the script was', () {
+    withRig((async, rig) {
+      rig.device.connected.value = false;
+      rig.playScript(async, strokes(step: 500, lo: 0, hi: 100));
+      rig.swap(MotionSource.manual, running: false);
+      rig.run(async, 200);
+      final sent = rig.device.moves.length;
+      rig.device.connected.value = true;
+      rig.run(async, 1000);
+      expect(rig.device.moves, hasLength(sent), reason: 'waits to be started');
+      rig.manual.running.value = true;
+      // First to the low end, with time to get there.
+      expect(rig.device.moves[sent].pos, 0);
+      expect(rig.device.moves[sent].ms, greaterThan(500));
+    });
+  });
+
   test('a new speed applies to the stroke under way', () {
     withRig((async, rig) {
       rig.manual.setSpeedPercent(0);

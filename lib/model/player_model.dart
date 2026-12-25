@@ -26,6 +26,7 @@ import 'package:syncopathy/player/lan/handy_lan_stub.dart'
     if (dart.library.io) 'package:syncopathy/player/lan/handy_lan_backend.dart'
     as lan;
 import 'package:syncopathy/player/manual_motion.dart';
+import 'package:syncopathy/player/manual_rehearsal.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/player_backend.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
@@ -144,11 +145,24 @@ class PlayerModel with EffectDispose {
       _autoHomeOnPauseEffect(),
       _returnOnNewMediaEffect(),
       effect(() {
-        // A device that comes back must not start moving by itself.
-        if (!deviceConnected.value) {
-          untracked(() => manual.running.value = false);
-        }
+        // A device that comes back must not start moving by itself, and one
+        // that connects while there was none has yet to be started.
+        final connected = deviceConnected.value;
+        untracked(() {
+          if (connected) {
+            manual.rehearsing.value = false;
+            manual.trace.clear();
+          } else {
+            manual.running.value = false;
+          }
+        });
       }),
+      ...ManualRehearsal(
+        settings: _settings,
+        timesource: timeSource,
+        script: () => currentlyOpen.value?.funscript.processedActions.value,
+        deviceConnected: deviceConnected,
+      ).effects(),
     ]);
   }
 
@@ -171,12 +185,11 @@ class PlayerModel with EffectDispose {
   );
 
   /// How fast the script has been moving the device over the last few seconds,
-  /// or null when the device is idle.
+  /// or null when it is not. Without a device, how fast it would have.
   double? _scriptSpeed() {
     final script = currentlyOpen.value?.funscript.processedActions.value;
     if (script == null ||
         timeSource.paused.value ||
-        !deviceConnected.value ||
         _settings.deviceDriver.value != DeviceDriver.script) {
       return null;
     }
@@ -198,7 +211,7 @@ class PlayerModel with EffectDispose {
       if (speed != null && manual.matchScriptSpeed.value) {
         manual.matchSpeed(speed);
       }
-      manual.running.value = speed != null;
+      if (speed != null) _setMoving();
       manual.source.value = MotionSource.manual;
     });
   });
@@ -206,30 +219,36 @@ class PlayerModel with EffectDispose {
   /// Gives the device back to the script.
   void returnToScript() => batch(() {
     manual.source.value = MotionSource.script;
-    manual.running.value = false;
+    pauseManual();
   });
 
   void toggleManualControl() =>
       manual.active.peek() ? returnToScript() : takeManualControl();
 
+  void _setMoving() =>
+      (deviceConnected.value ? manual.running : manual.rehearsing).value = true;
+
   /// Sets the strokes going, releasing a device that Home Mode has parked.
+  /// Without a device they only show in the graph.
   void startManual() => untracked(() {
-    if (!deviceConnected.value) return;
     batch(() {
       manual.source.value = MotionSource.manual;
-      manual.running.value = true;
+      _setMoving();
       _settings.homeDeviceEnabled.value = false;
     });
   });
 
-  void pauseManual() => manual.running.value = false;
+  void pauseManual() => batch(() {
+    manual.running.value = false;
+    manual.rehearsing.value = false;
+  });
 
   /// Only while manual control is on, so that a stray key press cannot set the
   /// device moving.
   void startOrPauseManual() {
     if (!manual.active.peek()) return;
     final moving =
-        manual.running.peek() &&
+        manual.moving.peek() &&
         _settings.deviceDriver.peek() == DeviceDriver.manual;
     moving ? pauseManual() : startManual();
   }

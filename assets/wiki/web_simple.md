@@ -20,6 +20,7 @@
   - Tap the script icon beside it to switch back at any time, or tap the green hand icon in the top bar. The device rejoins the video at its current position.
   - The funscript graph shows your strokes while you are in control, even without a script. The fainter part is what comes next with the current settings.
   - Press **M** to switch, **S** to start or pause, **Up** and **Down** for speed, and **Left** and **Right** to move the depth. You can change these shortcuts in Settings.
+  - Without a device, the strokes only show in the graph. A device that you connect meanwhile stands still until you press **Start**.
   - Without a video, select **Control manually** on the empty player.
   - The device never starts by itself after it reconnects or after a restart.
 

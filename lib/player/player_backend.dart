@@ -151,6 +151,8 @@ mixin CommandPacketBackend on ICommandBackendBase {
   /// How long the device takes to come to rest when manual control pauses.
   static const int _haltMs = 100;
 
+  ReadonlySignal<bool> get connected;
+
   ManualCommandFeed? _manualFeed;
 
   /// Everything that moves the device: the script and Home Mode on one side,
@@ -198,7 +200,19 @@ mixin CommandPacketBackend on ICommandBackendBase {
       final driver = settingsModel.deviceDriver.value;
       final running =
           driver == DeviceDriver.manual && settingsModel.manual.running.value;
+      final isConnected = connected.value;
       untracked(() {
+        if (!isConnected) {
+          if (_manualFeed case final feed?) {
+            trace.stop(feed.position, stroke: feed.strokeNow);
+            feed.dispose();
+            _manualFeed = null;
+          }
+          // Whatever connects next may be anywhere.
+          restingPosition = null;
+          previous = driver;
+          return;
+        }
         final script = currentActions.value;
         final scriptPlaying =
             previous == DeviceDriver.script &&

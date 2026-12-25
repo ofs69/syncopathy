@@ -17,6 +17,7 @@
   - The funscript graph shows your strokes while you are in control, even without a script. The fainter part is what comes next with the current settings.
   - Press **M** to switch, **S** to start or pause, **Up** and **Down** for speed, and **Left** and **Right** to move the depth. You can change these shortcuts in Settings.
   - The keys work while the Syncopathy window has the focus. With the external player, click back into Syncopathy first.
+  - Without a device, the strokes only show in the graph. A device that you connect meanwhile stands still until you press **Start**.
   - Without a video, select **Control manually** on the empty player.
   - The device never starts by itself after it reconnects or after a restart.
 

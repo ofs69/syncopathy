@@ -106,11 +106,17 @@ class _StatusCard extends StatelessWidget {
   ) {
     final driver = settings.deviceDriver.value;
     if (!model.deviceConnected.value) {
-      return (
-        Icons.link_off,
-        'No device connected',
-        'Connect one with the button in the top-right corner.',
-      );
+      return driver == DeviceDriver.manual && model.manual.moving.value
+          ? (
+              Icons.swipe_vertical,
+              'Running without a device',
+              'One that connects now stands still until you start it.',
+            )
+          : (
+              Icons.link_off,
+              'No device connected',
+              'You can still start, and watch the strokes in the graph.',
+            );
     }
     return switch (driver) {
       DeviceDriver.home => (

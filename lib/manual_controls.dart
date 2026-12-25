@@ -96,7 +96,8 @@ class ManualChip extends StatelessWidget {
   }
 }
 
-/// Starts and pauses the strokes.
+/// Starts and pauses the strokes, which only show in the graph while no device
+/// is connected.
 class ManualRunButton extends StatelessWidget {
   const ManualRunButton({super.key});
 
@@ -108,25 +109,22 @@ class ManualRunButton extends StatelessWidget {
       builder: (context) {
         final connected = model.deviceConnected.value;
         final driving = settings.deviceDriver.value == DeviceDriver.manual;
-        final running = driving && model.manual.running.value;
+        final running = driving && model.manual.moving.value;
         final key = shortcutKey(
           settings,
           ShortcutDefinitions.startOrPauseManual,
         );
+        final what = connected ? 'the device' : 'the strokes';
         return Tooltip(
-          message: !connected
-              ? 'Connect a device first'
-              : running
-              ? 'Pause the device ($key)'
-              : 'Start moving the device ($key)',
+          message: running
+              ? 'Pause $what ($key)'
+              : connected
+              ? 'Start moving the device ($key)'
+              : 'Start without a device ($key)',
           child: FilledButton.icon(
             icon: Icon(running ? Icons.pause : Icons.play_arrow),
             label: Text(running ? 'Pause' : 'Start'),
-            onPressed: !connected
-                ? null
-                : running
-                ? model.pauseManual
-                : model.startManual,
+            onPressed: running ? model.pauseManual : model.startManual,
           ),
         );
       },
@@ -208,8 +206,8 @@ class ManualPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-    final manual = settings.manual;
+    final manual = context.read<SettingsModel>().manual;
+    final model = context.read<PlayerModel>();
     return GestureDetector(
       // A tap beside a control is not a tap on the video.
       behavior: HitTestBehavior.opaque,
@@ -252,6 +250,14 @@ class ManualPanel extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       const ManualRhythm(),
+                      if (!model.deviceConnected.value)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'No device connected',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       Row(
                         mainAxisSize: MainAxisSize.min,
