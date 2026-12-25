@@ -187,12 +187,26 @@ class HspRig {
     if (device.loop) return 'loops, so it would not stop by itself';
     final ahead = device.points.last.at - device.currentTime;
     if (ahead < 500) return 'has only $ahead ms left';
+    final trace = manual.trace;
+    final drawn = ManualMotion.positionAt(trace.points.value, trace.nowMs);
+    // The two clocks may be a command's delay apart.
+    final near = [
+      for (var ms = -150; ms <= 150; ms += 10)
+        ManualMotion.positionAt(device.points, device.currentTime + ms),
+    ];
+    if (drawn < near.reduce(min) - 2 || drawn > near.reduce(max) + 2) {
+      return 'is at $position, the graph at $drawn';
+    }
     final (:low, :high) = manual.zone.value;
     // A full stroke at the slowest speed, on top of what is buffered.
     final longest = 4500 + (high - low) / 30 * 1000 * 1.6;
     if (ahead > longest) return 'would keep moving for $ahead ms';
     final upcoming = device.points.where((p) => p.at > device.currentTime + 50);
-    if (upcoming.any((p) => p.pos != low && p.pos != high)) {
+    final varied = manual.lengthVariation.value > 0;
+    if (upcoming.any(
+      (p) =>
+          varied ? p.pos < low || p.pos > high : p.pos != low && p.pos != high,
+    )) {
       return 'leaves the zone: ${upcoming.map((p) => p.pos)}';
     }
     return null;

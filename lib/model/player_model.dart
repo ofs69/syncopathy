@@ -193,6 +193,7 @@ class PlayerModel with EffectDispose {
   void takeManualControl() => untracked(() {
     if (manual.active.value) return;
     final speed = _scriptSpeed();
+    manual.trace.clear();
     batch(() {
       if (speed != null && manual.matchScriptSpeed.value) {
         manual.matchSpeed(speed);

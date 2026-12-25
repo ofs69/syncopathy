@@ -18,10 +18,10 @@ class HspManualFeed {
     required this.lead,
     required this.updateInterval,
     int startMs = 0,
-    double rate = 1.0,
+    ManualMotion? motion,
   }) : _stroke = stroke,
        _startMs = startMs,
-       _motion = ManualMotion(rate: rate) {
+       _motion = motion ?? ManualMotion() {
     _refill = Timer.periodic(_refillInterval, (_) => _topUp());
   }
 
@@ -71,6 +71,11 @@ class HspManualFeed {
   int get nowMs => _startMs + (_elapsed.elapsedMilliseconds * rate).round();
 
   List<FunscriptAction> get points => _motion.points;
+
+  ({int stroke, bool upward}) get next => _motion.next;
+
+  /// The number of the stroke under way.
+  int get strokeNow => _motion.strokeAt(nowMs);
 
   /// Where the device is, 0-100.
   double get position => ManualMotion.positionAt(points, nowMs);

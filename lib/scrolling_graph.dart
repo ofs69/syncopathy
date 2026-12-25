@@ -3,13 +3,44 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/buffer_list.dart';
+import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/funscript_algo.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/helper/constants.dart';
+import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/model/manual_control.dart';
+import 'package:syncopathy/model/manual_trace.dart';
 import 'package:syncopathy/model/player_model.dart';
+import 'package:syncopathy/player/manual_motion.dart';
+
+const int _minViewMs = 1000;
+const int _maxViewMs = 10000;
+
+/// Colours each segment by the same dwell-aware, jitter-merged stroke speed as
+/// FunscriptAlgorithms.averageSpeed and the heatmap, so the graph, the heatmap
+/// and the speed metric always agree. Each coarse stroke's speed is assigned to
+/// every action pair it spans. Output unit: remapped pos/ms; [playbackSpeed]
+/// scales it linearly.
+List<double> _segmentSpeeds(
+  List<FunscriptAction> actions,
+  double playbackSpeed,
+  RangeValues strokeRange,
+) {
+  if (actions.length < 2) return [];
+  final remapScale = (strokeRange.end - strokeRange.start) / 100.0;
+  final speeds = List<double>.filled(actions.length - 1, 0.0);
+  for (final s in FunscriptAlgorithms.strokeSegments(actions)) {
+    final speed = s.speed * playbackSpeed * remapScale / 1000.0;
+    for (int k = s.start; k < s.end; k++) {
+      speeds[k] = speed;
+    }
+  }
+  return speeds;
+}
 
 class ScrollingGraph extends StatefulWidget {
   final ReadonlySignal<MediaFunscript?> currentlyOpen;
@@ -18,6 +49,10 @@ class ScrollingGraph extends StatefulWidget {
   final ReadonlySignal<RangeValues> strokeRange;
   final Signal<Duration> viewDuration;
 
+  /// Manual strokes the script has just taken over from, shown until they have
+  /// scrolled out of sight.
+  final Signal<ManualHandover?> handover;
+
   const ScrollingGraph({
     super.key,
     required this.currentlyOpen,
@@ -25,13 +60,15 @@ class ScrollingGraph extends StatefulWidget {
     required this.viewDuration,
     required this.playbackRate,
     required this.strokeRange,
+    required this.handover,
   });
 
   @override
   State<ScrollingGraph> createState() => _ScrollingGraphState();
 }
 
-class _ScrollingGraphState extends State<ScrollingGraph> {
+class _ScrollingGraphState extends State<ScrollingGraph> with EffectDispose {
+  late final ReadonlySignal<List<FunscriptAction>> actions;
   late final ReadonlySignal<List<double>> speeds;
   // minor optimization to not have this buffer be allocated by the _GraphPainter and GC'd
   final BufferList<Offset> pointBuffer = BufferList(initialValue: Offset(0, 0));
@@ -44,67 +81,57 @@ class _ScrollingGraphState extends State<ScrollingGraph> {
   void initState() {
     super.initState();
 
-    speeds = computed(() {
-      final funscript = widget.currentlyOpen.value?.funscript;
-      final playbackSpeed = widget.playbackRate.value;
-      final strokeRange = widget.strokeRange.value;
-
-      if (funscript == null) return [];
-      if (funscript.processedActions.value.length < 2) return [];
-
-      final actions = funscript.processedActions.value;
-
-      // Colour each segment by the same dwell-aware, jitter-merged stroke speed
-      // as FunscriptAlgorithms.averageSpeed and the heatmap, so the graph, the
-      // heatmap and the speed metric always agree. Each coarse stroke's speed is
-      // assigned to every action pair it spans. Output unit: remapped pos/ms;
-      // playbackSpeed scales it linearly.
-      final remapScale = (strokeRange.end - strokeRange.start) / 100.0;
-      final speeds = List<double>.filled(actions.length - 1, 0.0);
-      for (final s in FunscriptAlgorithms.strokeSegments(actions)) {
-        final speed = s.speed * playbackSpeed * remapScale / 1000.0;
-        for (int k = s.start; k < s.end; k++) {
-          speeds[k] = speed;
-        }
-      }
-
-      return speeds;
+    actions = computed(() {
+      final script = widget.currentlyOpen.value?.funscript;
+      final actions = script?.processedActions.value ?? const [];
+      final handover = widget.handover.value;
+      if (handover == null || actions.isEmpty) return actions;
+      return [
+        ...handover.path,
+        for (final a in actions)
+          if (a.at > handover.resumeAfter) a,
+      ];
     });
+    speeds = computed(
+      () => _segmentSpeeds(
+        actions.value,
+        widget.playbackRate.value,
+        widget.strokeRange.value,
+      ),
+    );
+    effectAdd([
+      effect(() {
+        final handover = widget.handover.value;
+        if (handover == null) return;
+        final sinceMs = widget.videoPosition.value * 1000 - handover.at;
+        // Out of sight, or the video went back to before it. The script may be
+        // offset against the video by a moment.
+        if (sinceMs < -1000 || sinceMs > _maxViewMs / 2 + 1000) {
+          untracked(() => widget.handover.value = null);
+        }
+      }),
+    ]);
   }
 
-  static const int _minViewMs = 1000;
-  static const int _maxViewMs = 10000;
-
-  /// Scale the visible time window by [factor] (>1 zooms out, <1 zooms in),
-  /// clamped. Shared by the scroll wheel and the on-screen zoom buttons so the
-  /// gesture-free path stays in lockstep with the wheel.
-  void _zoom(double factor) {
-    widget.viewDuration.value = Duration(
-      milliseconds: (widget.viewDuration.value.inMilliseconds * factor)
-          .round()
-          .clamp(_minViewMs, _maxViewMs),
-    );
+  @override
+  void dispose() {
+    effectDispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerSignal: (event) {
-        if (event is PointerScrollEvent) {
-          _zoom(event.scrollDelta.dy > 0 ? 1.1 : 0.9);
-        }
-      },
+    return GraphZoom(
+      viewDuration: widget.viewDuration,
       child: SignalBuilder(
         builder: (context) {
           final position = widget.videoPosition.value;
           final viewDuration = widget.viewDuration.value;
-          final funscript = widget.currentlyOpen.value?.funscript;
-          final actions = funscript?.processedActions.value;
           _paints.updateColors(Theme.of(context));
           return ClipRect(
             child: CustomPaint(
               painter: _GraphPainter(
-                actions: actions ?? [],
+                actions: actions.value,
                 videoPosition: Duration(
                   milliseconds: (position * 1000).round(),
                 ),
@@ -120,6 +147,179 @@ class _ScrollingGraphState extends State<ScrollingGraph> {
       ),
     );
   }
+}
+
+/// Manual strokes in the look of the script's graph: the ones made, the ones
+/// planned and, fainter, how they would go on with the current settings.
+class ManualGraph extends StatefulWidget {
+  const ManualGraph({
+    super.key,
+    required this.manual,
+    required this.stroke,
+    required this.strokeRange,
+    required this.viewDuration,
+  });
+
+  final ManualControl manual;
+  final ReadonlySignal<ManualStroke> stroke;
+  final ReadonlySignal<RangeValues> strokeRange;
+  final ReadonlySignal<Duration> viewDuration;
+
+  @override
+  State<ManualGraph> createState() => _ManualGraphState();
+}
+
+class _ManualGraphState extends State<ManualGraph>
+    with SingleTickerProviderStateMixin, EffectDispose {
+  /// How far ahead the preview is laid out, and when it is laid out again.
+  static const int _previewMs = _maxViewMs;
+  static const int _previewBelowMs = _maxViewMs ~/ 2 + 500;
+
+  final BufferList<Offset> _pointBuffer = BufferList(
+    initialValue: Offset(0, 0),
+  );
+  final _GraphPaints _paints = _GraphPaints();
+  late final Ticker _ticker;
+  late final Signal<int> _nowMs;
+
+  /// Moves on when the preview is about to run out.
+  late final Signal<int> _previewFrom;
+  late final ReadonlySignal<
+    ({List<FunscriptAction> actions, List<double> speeds, int previewFrom})
+  >
+  _path;
+
+  ManualTrace get _trace => widget.manual.trace;
+
+  @override
+  void initState() {
+    super.initState();
+    _nowMs = signal(_trace.nowMs);
+    _previewFrom = signal(_trace.nowMs);
+    _path = computed(() {
+      final actions = _withPreview(_previewFrom.value);
+      return (
+        actions: actions.$1,
+        speeds: _segmentSpeeds(actions.$1, 1, widget.strokeRange.value),
+        previewFrom: actions.$2,
+      );
+    });
+    _ticker = createTicker((_) => _advance());
+    effectAdd([
+      effect(() {
+        final running = _trace.running.value;
+        // Also when standing still: the strokes may have been cleared.
+        _trace.points.value;
+        untracked(() {
+          _advance();
+          if (running == _ticker.isActive) return;
+          running ? _ticker.start() : _ticker.stop();
+        });
+      }),
+    ]);
+  }
+
+  void _advance() {
+    final now = _trace.nowMs;
+    batch(() {
+      _nowMs.value = now;
+      final from = _previewFrom.value;
+      // Also behind it, when a trace that was cleared began anew.
+      if (now - from > _previewMs - _previewBelowMs || now < from) {
+        _previewFrom.value = now;
+      }
+    });
+  }
+
+  /// The recorded strokes and how they go on until some time after [now], and
+  /// where the one turns into the other.
+  (List<FunscriptAction>, int) _withPreview(int now) {
+    final stroke = widget.stroke.value;
+    // Not the strokes from before the script took over again.
+    final known = widget.manual.active.value
+        ? _trace.points.value
+        : const <FunscriptAction>[];
+    final points = known.isEmpty
+        ? [FunscriptAction(at: now, pos: stroke.low)]
+        : known;
+    final last = points.last;
+    final (stroke: firstStroke, :upward) = _trace.next;
+    // In the same drift as the device's, so these are the strokes to come.
+    final motion = ManualMotion(drift: _trace.drift, firstStroke: firstStroke)
+      ..start(last.pos, upward: upward);
+    final until = now + _previewMs - last.at;
+    while (motion.points.last.at < until) {
+      motion.extendTo(until, stroke);
+    }
+    return (
+      [
+        ...points,
+        for (final a in motion.points.skip(1))
+          FunscriptAction(at: last.at + a.at, pos: a.pos),
+      ],
+      last.at,
+    );
+  }
+
+  @override
+  void dispose() {
+    effectDispose();
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SignalBuilder(
+      builder: (context) {
+        final (:actions, :speeds, :previewFrom) = _path.value;
+        _paints.updateColors(Theme.of(context));
+        return ClipRect(
+          child: CustomPaint(
+            painter: _GraphPainter(
+              actions: actions,
+              videoPosition: Duration(milliseconds: _nowMs.value),
+              viewDuration: widget.viewDuration.value,
+              speeds: speeds,
+              pointBuffer: _pointBuffer,
+              paints: _paints,
+              previewFrom: previewFrom,
+            ),
+            size: Size.infinite,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Lets the scroll wheel zoom a graph.
+class GraphZoom extends StatelessWidget {
+  const GraphZoom({super.key, required this.viewDuration, required this.child});
+
+  final Signal<Duration> viewDuration;
+  final Widget child;
+
+  /// Scales the visible time window by [factor] (>1 zooms out, <1 zooms in),
+  /// clamped.
+  void _zoom(double factor) {
+    viewDuration.value = Duration(
+      milliseconds: (viewDuration.value.inMilliseconds * factor).round().clamp(
+        _minViewMs,
+        _maxViewMs,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: (event) {
+      if (event is PointerScrollEvent) {
+        _zoom(event.scrollDelta.dy > 0 ? 1.1 : 0.9);
+      }
+    },
+    child: child,
+  );
 }
 
 /// The five Paints the graph draws with. Their static properties are set once;
@@ -170,6 +370,9 @@ class _GraphPainter extends CustomPainter {
   final BufferList<Offset> pointBuffer;
   final _GraphPaints paints;
 
+  /// From here on the actions are only a preview, or null when none are.
+  final int? previewFrom;
+
   _GraphPainter({
     required this.actions,
     required this.videoPosition,
@@ -177,8 +380,10 @@ class _GraphPainter extends CustomPainter {
     required this.speeds,
     required this.pointBuffer,
     required this.paints,
+    this.previewFrom,
   });
 
+  static const double _previewOpacity = 0.35;
   static const double customMargin = 8.0;
 
   static Offset boundSize(
@@ -303,11 +508,13 @@ class _GraphPainter extends CustomPainter {
       );
       final double t = colorPosition - fromIndex;
 
+      final previewFrom = this.previewFrom;
+      final isPreview = previewFrom != null && a1.at >= previewFrom;
       linePaint.color = Color.lerp(
         heatmapGraphColors[fromIndex],
         heatmapGraphColors[toIndex],
         t,
-      )!;
+      )!.withAlphaF(isPreview ? _previewOpacity : 1);
 
       final p1 = boundSize(size, linePaint.strokeWidth * 2, rx1, ry1);
       final p2 = boundSize(size, linePaint.strokeWidth * 2, rx2, ry2);
@@ -319,6 +526,7 @@ class _GraphPainter extends CustomPainter {
 
       canvas.drawLine(p1, p2, linePaint);
 
+      if (isPreview) continue;
       if (!rx1Cliped) pointBuffer.add(p1);
       if (!rx2Cliped) pointBuffer.add(p2);
     }
@@ -361,6 +569,7 @@ class _GraphPainter extends CustomPainter {
     return oldDelegate.videoPosition != videoPosition ||
         oldDelegate.actions != actions ||
         oldDelegate.viewDuration != viewDuration ||
-        oldDelegate.speeds != speeds;
+        oldDelegate.speeds != speeds ||
+        oldDelegate.previewFrom != previewFrom;
   }
 }

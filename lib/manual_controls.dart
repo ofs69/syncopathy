@@ -41,7 +41,7 @@ class MotionSourceSwitch extends StatelessWidget {
           return IconButton(
             isSelected: active,
             icon: const Icon(Icons.swipe_vertical_outlined),
-            selectedIcon: Icon(Icons.swipe_vertical, color: manualColor),
+            selectedIcon: const Icon(Icons.swipe_vertical),
             tooltip: tooltip,
             onPressed: model.toggleManualControl,
           );
@@ -51,8 +51,6 @@ class MotionSourceSwitch extends StatelessWidget {
           style: SegmentedButton.styleFrom(
             visualDensity: VisualDensity.compact,
             side: BorderSide(color: Colors.white.withAlphaF(0.2)),
-            selectedForegroundColor: active ? Colors.black : null,
-            selectedBackgroundColor: active ? manualColor : null,
           ),
           segments: [
             ButtonSegment(
@@ -88,7 +86,8 @@ class ManualChip extends StatelessWidget {
     return SignalBuilder(
       builder: (context) => model.manual.active.value
           ? IconButton(
-              icon: Icon(Icons.swipe_vertical, color: manualColor),
+              // The green of the Home button beside it when that is on.
+              icon: Icon(Icons.swipe_vertical, color: successColor),
               tooltip: 'Manual control is on. Tap to return to the script.',
               onPressed: model.returnToScript,
             )
@@ -121,10 +120,6 @@ class ManualRunButton extends StatelessWidget {
               ? 'Pause the device ($key)'
               : 'Start moving the device ($key)',
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: manualColor,
-              foregroundColor: Colors.black,
-            ),
             icon: Icon(running ? Icons.pause : Icons.play_arrow),
             label: Text(running ? 'Pause' : 'Start'),
             onPressed: !connected
@@ -164,7 +159,6 @@ class ManualSpeedSlider extends StatelessWidget {
         child: Slider(
           value: manual.speedPercent.value.toDouble(),
           max: 100,
-          activeColor: manualColor,
           onChanged: (value) => manual.setSpeedPercent(value.round()),
         ),
       ),
@@ -173,7 +167,11 @@ class ManualSpeedSlider extends StatelessWidget {
 }
 
 class ManualZoneSlider extends StatelessWidget {
-  const ManualZoneSlider({super.key});
+  const ManualZoneSlider({super.key, this.showLabels = false});
+
+  /// Shows the values above the thumbs while they are dragged. Not for a
+  /// slider turned upright, which would turn them as well.
+  final bool showLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +184,8 @@ class ManualZoneSlider extends StatelessWidget {
           child: RangeSlider(
             values: RangeValues(low.toDouble(), high.toDouble()),
             max: 100,
-            activeColor: manualColor,
+            divisions: 100,
+            labels: showLabels ? RangeLabels('$low', '$high') : null,
             onChanged: (values) =>
                 manual.setZone(values.start.round(), values.end.round()),
           ),

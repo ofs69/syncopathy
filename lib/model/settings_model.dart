@@ -162,7 +162,8 @@ class SettingsModel {
       balance: inverted ? -balance : balance,
       holdLowMs: inverted ? holdHighMs : holdLowMs,
       holdHighMs: inverted ? holdLowMs : holdHighMs,
-      variation: manual.variation.value / 100,
+      lengthVariation: manual.lengthVariation.value / 100,
+      paceVariation: manual.paceVariation.value / 100,
     );
   });
 
@@ -272,8 +273,18 @@ class SettingsModel {
       () => _entity.manualHoldHighMs = manual.holdHighMs.value,
     ),
     EntityBinding(
-      () => manual.variation.value = _entity.manualVariation.clamp(0, 100),
-      () => _entity.manualVariation = manual.variation.value,
+      () => manual.lengthVariation.value = _entity.manualLengthVariation.clamp(
+        0,
+        100,
+      ),
+      () => _entity.manualLengthVariation = manual.lengthVariation.value,
+    ),
+    EntityBinding(
+      () => manual.paceVariation.value = _entity.manualPaceVariation.clamp(
+        0,
+        100,
+      ),
+      () => _entity.manualPaceVariation = manual.paceVariation.value,
     ),
     EntityBinding(
       () => manual.matchScriptSpeed.value = _entity.manualMatchScriptSpeed,

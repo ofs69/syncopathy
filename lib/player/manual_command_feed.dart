@@ -10,8 +10,12 @@ import 'package:syncopathy/player/manual_motion.dart';
 /// falls due. The device finishes the move it was given and then rests, so it
 /// comes to a stop by itself when the app goes away.
 class ManualCommandFeed {
-  ManualCommandFeed({required this.move, required ManualStroke stroke})
-    : _stroke = stroke;
+  ManualCommandFeed({
+    required this.move,
+    required ManualStroke stroke,
+    ManualMotion? motion,
+  }) : _stroke = stroke,
+       _motion = motion ?? ManualMotion();
 
   /// Sends the device to a 0-100 position over the given milliseconds.
   final void Function(int position, int durationMs) move;
@@ -24,16 +28,23 @@ class ManualCommandFeed {
   /// Shorter than this is no move but a jolt.
   static const int _shortestMoveMs = 20;
 
-  final ManualMotion _motion = ManualMotion();
+  final ManualMotion _motion;
   final Throttler _updates = Throttler(milliseconds: _updateIntervalMs);
   final Stopwatch _elapsed = clock.stopwatch()..start();
   ManualStroke _stroke;
   Timer? _next;
 
-  int get _nowMs => _elapsed.elapsedMilliseconds;
+  int get nowMs => _elapsed.elapsedMilliseconds;
+
+  List<FunscriptAction> get points => _motion.points;
+
+  ({int stroke, bool upward}) get next => _motion.next;
+
+  /// The number of the stroke under way.
+  int get strokeNow => _motion.strokeAt(nowMs);
 
   /// Where the device is, 0-100.
-  double get position => ManualMotion.positionAt(_motion.points, _nowMs);
+  double get position => ManualMotion.positionAt(points, nowMs);
 
   /// Starts from a device at rest at [position], or at an unknown position.
   void start(int? position) {
@@ -65,7 +76,7 @@ class ManualCommandFeed {
     if (stroke == _stroke) return;
     _stroke = stroke;
     _updates.run(() {
-      final now = _nowMs;
+      final now = nowMs;
       _motion.continueFrom(_motion.points, now, now);
       _step();
     });
@@ -74,7 +85,7 @@ class ManualCommandFeed {
   /// Sends the move that is under way at this moment and waits for its end.
   void _step() {
     _next?.cancel();
-    final now = _nowMs;
+    final now = nowMs;
     // A late timer goes on from the present instead of catching up.
     if (_motion.points.last.at < now - _settleMs) {
       _motion.continueFrom(_motion.points, now, now);

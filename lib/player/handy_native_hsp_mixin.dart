@@ -434,8 +434,11 @@ mixin HandyNativeHspMixin
   }
 
   void _cancelPendingCommands() {
-    _manualFeed?.dispose();
-    _manualFeed = null;
+    if (_manualFeed case final feed?) {
+      settingsModel.manual.trace.stop(feed.position, stroke: feed.strokeNow);
+      feed.dispose();
+      _manualFeed = null;
+    }
     _manualClockThrottle.cancel();
     _cancelSyncTimer();
     _internalHandyPlayStateDebouncer.cancel();
@@ -608,16 +611,22 @@ mixin HandyNativeHspMixin
     } else {
       hspSetup();
     }
+    final trace = settingsModel.manual.trace;
     final feed = _manualFeed = HspManualFeed(
       send: _sendManual,
       stroke: settingsModel.manualStroke.value,
       lead: manualLead,
       updateInterval: manualUpdateInterval,
       startMs: takeOver ? _scriptTimeMs : 0,
-      rate: takeOver && state!.playbackRate > 0 ? state.playbackRate : 1.0,
+      motion: ManualMotion(
+        rate: takeOver && state!.playbackRate > 0 ? state.playbackRate : 1.0,
+        drift: trace.drift,
+        firstStroke: trace.next.stroke,
+      ),
     );
     if (takeOver) {
       Logger.debug('Manual control takes over at ${feed.nowMs} ms');
+      trace.takeOver(actions, feed.nowMs, feed.rate);
       feed.takeOver(actions);
     } else {
       Logger.debug('Manual control starts from ${position ?? 'the low end'}');
@@ -633,7 +642,14 @@ mixin HandyNativeHspMixin
       tailPointThreshold: null,
     );
     final feed = _manualFeed;
-    if (!flush || feed == null) return;
+    if (feed == null) return;
+    settingsModel.manual.trace.plan(
+      feed.points,
+      feed.nowMs,
+      feed.rate,
+      next: feed.next,
+    );
+    if (!flush) return;
     // Never looping: the strokes have to run out if the app goes away.
     _playReplaced(startTime: feed.nowMs, rate: feed.rate, loop: false);
   }
@@ -643,6 +659,9 @@ mixin HandyNativeHspMixin
     _restingPosition = _whereDeviceRests();
     hspPause();
     _resetInternalState(true);
+    if (_restingPosition case final position?) {
+      settingsModel.manual.trace.stop(position);
+    }
   }
 
   /// Where the device is, or will stop when paused now.
@@ -694,6 +713,12 @@ mixin HandyNativeHspMixin
       '${drift < 0 ? 'back' : 'ahead'}, and is met at ${rejoin.resumeAfter} ms',
     );
     _bootstrapBuffer(actions, rejoin: rejoin);
+    settingsModel.manual.trace.handBack(
+      now: target,
+      rate: feed.rate,
+      path: rejoin.points,
+      resumeAfter: rejoin.resumeAfter,
+    );
     _playReplaced(
       startTime: target,
       rate: feed.rate,

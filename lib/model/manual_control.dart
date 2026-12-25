@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:signals/signals.dart';
+import 'package:syncopathy/model/manual_trace.dart';
 import 'package:syncopathy/funscript_algo.dart';
 
 /// Where the device's motion comes from.
@@ -27,11 +28,13 @@ class ManualStroke {
     this.balance = 0,
     this.holdLowMs = 0,
     this.holdHighMs = 0,
-    this.variation = 0,
+    this.lengthVariation = 0,
+    this.paceVariation = 0,
   }) : assert(low < high),
        assert(speed > 0),
        assert(balance > -1 && balance < 1),
-       assert(variation >= 0 && variation <= 1);
+       assert(lengthVariation >= 0 && lengthVariation <= 1),
+       assert(paceVariation >= 0 && paceVariation <= 1);
 
   final int low;
   final int high;
@@ -39,7 +42,8 @@ class ManualStroke {
   /// Positions per second, averaged over the way up and the way down.
   final double speed;
 
-  /// What neither way may exceed, whatever the [balance] and [variation] ask.
+  /// What neither way may exceed, whatever the [balance] and [paceVariation]
+  /// ask.
   final double speedLimit;
 
   /// How unevenly the time is shared: above 0 the way up is the slower one,
@@ -50,15 +54,24 @@ class ManualStroke {
   final int holdLowMs;
   final int holdHighMs;
 
-  /// How far strokes may differ from one another, from 0 to 1.
-  final double variation;
+  /// How far the strokes drift in length and in pace, from 0 to 1.
+  final double lengthVariation;
+  final double paceVariation;
+
+  /// By how much of the zone a stroke falls short at most.
+  static const double maxShortening = 0.5;
+
+  /// How much slower or quicker a stroke is at most.
+  static const double maxPaceChange = 0.3;
 
   int holdMs({required bool upper}) => upper ? holdHighMs : holdLowMs;
 
   /// How long the device needs to travel [distance]. Never less than the motor
   /// can do, so the rhythm shown is the rhythm felt.
   double secondsFor(num distance, {required bool upward, double pace = 1}) => [
-    distance / (speed * pace) * (upward ? 1 + balance : 1 - balance),
+    distance /
+        max(speed * pace, min(speed, ManualControl.minSpeed)) *
+        (upward ? 1 + balance : 1 - balance),
     distance / speedLimit,
     FunscriptAlgorithms.kinematicMinTime(distance.toDouble()),
   ].reduce(max);
@@ -72,8 +85,17 @@ class ManualStroke {
             (holdLowMs + holdHighMs) / 1000);
   }
 
-  Object get _values =>
-      (low, high, speed, speedLimit, balance, holdLowMs, holdHighMs, variation);
+  Object get _values => (
+    low,
+    high,
+    speed,
+    speedLimit,
+    balance,
+    holdLowMs,
+    holdHighMs,
+    lengthVariation,
+    paceVariation,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -132,7 +154,8 @@ class ManualControl {
   final Signal<int> holdHighMs = signal(0);
 
   /// How much strokes vary in length and pace, 0-100.
-  final Signal<int> variation = signal(0);
+  final Signal<int> lengthVariation = signal(0);
+  final Signal<int> paceVariation = signal(0);
 
   /// Whether taking over from a playing script keeps its speed. Otherwise the
   /// strokes go straight to the speed that is set.
@@ -140,6 +163,9 @@ class ManualControl {
 
   /// Whether opening another video hands the device back to the script.
   final Signal<bool> returnOnNewMedia = signal(false);
+
+  /// The strokes as they are made, for the graph.
+  final ManualTrace trace = ManualTrace();
 
   late final ReadonlySignal<bool> active = computed(
     () => source.value == MotionSource.manual,
@@ -184,6 +210,7 @@ class ManualControl {
     balance.value = 0;
     holdLowMs.value = 0;
     holdHighMs.value = 0;
-    variation.value = 0;
+    lengthVariation.value = 0;
+    paceVariation.value = 0;
   });
 }

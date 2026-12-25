@@ -20,6 +20,7 @@ import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/video_player.dart';
+import 'package:syncopathy/scrolling_graph.dart';
 import 'package:syncopathy/simple/file_status.dart';
 import 'package:syncopathy/video_player_page.dart';
 
@@ -261,6 +262,54 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('the graph shows the strokes while they are in control', (
+    tester,
+  ) async {
+    app.settings.funscriptGraphEnabled.value = true;
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    await app.show(tester, const VideoPlayerPage());
+    expect(find.byType(ScrollingGraph), findsOneWidget);
+    expect(find.byType(ManualGraph), findsNothing);
+
+    app.model.takeManualControl();
+    await tester.pump();
+    expect(find.byType(ScrollingGraph), findsNothing);
+    expect(find.byType(ManualGraph), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse, reason: 'stands still');
+    app.model.startManual();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isTrue);
+    app.model.pauseManual();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isFalse);
+    app.model.returnToScript();
+    await tester.pump();
+    expect(find.byType(ScrollingGraph), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the strokes before a hand-over leave the script\'s graph', (
+    tester,
+  ) async {
+    app.settings.funscriptGraphEnabled.value = true;
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    app.player.rawPosition.value = 20;
+    await app.show(tester, const VideoPlayerPage());
+    final handover = app.manual.trace.handover;
+    handover.value = (at: 20000, path: const [], resumeAfter: 20000);
+    app.player.rawPosition.value = 23;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(handover.value, isNotNull);
+    app.player.rawPosition.value = 27;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(handover.value, isNull);
+    await close(tester);
+  });
+
   testWidgets('cannot be started without a device', (tester) async {
     await app.show(tester, const ManualPage());
     app.backend.connected.value = false;
@@ -279,20 +328,22 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextField, '64'), findsOneWidget);
 
-    await tester.enterText(find.widgetWithText(TextField, 'High'), '70');
-    await tester.enterText(find.widgetWithText(TextField, 'Low'), '65');
+    await tester.enterText(find.widgetWithText(TextField, 'Max'), '70');
+    await tester.enterText(find.widgetWithText(TextField, 'Min'), '65');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     expect(app.manual.zone.value, (low: 60, high: 70));
     expect(find.widgetWithText(TextField, '60'), findsOneWidget);
 
-    app.manual.variation.value = 40;
+    app.manual.lengthVariation.value = 40;
+    app.manual.paceVariation.value = 40;
     app.manual.balance.value = 30;
     await tester.pump();
     expect(find.textContaining('65% of the time'), findsOneWidget);
     await tester.tap(find.text('Reset'));
     await tester.pump();
-    expect(app.manual.variation.value, 0);
+    expect(app.manual.lengthVariation.value, 0);
+    expect(app.manual.paceVariation.value, 0);
     expect(app.manual.balance.value, 0);
     expect(app.manual.speedPercent.value, 64);
     await close(tester);
@@ -305,7 +356,7 @@ void main() {
     await app.show(tester, const ManualPage());
     app.model.takeManualControl();
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextField, 'High'));
+    await tester.tap(find.widgetWithText(TextField, 'Max'));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyM);

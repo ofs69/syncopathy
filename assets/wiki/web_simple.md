@@ -16,8 +16,9 @@
 # Manual control
   - Use the hand icon next to the play button to move the device yourself. The video keeps playing, and the device carries on from where it is.
   - Taking over from a playing script keeps its speed. If the device was standing still, it waits until you press **Start**.
-  - Set the speed and depth in the panel beside the video. The **Manual** tab has the same controls and more: how evenly the strokes go up and down, rests at either end, and variation.
-  - Tap the script icon beside it to switch back at any time, or tap the orange hand icon in the top bar. The device rejoins the video at its current position.
+  - Set the speed and depth in the panel beside the video. The **Manual** tab has the same controls and more: how evenly the strokes go up and down, rests at either end, and how far their length and pace drift.
+  - Tap the script icon beside it to switch back at any time, or tap the green hand icon in the top bar. The device rejoins the video at its current position.
+  - The funscript graph shows your strokes while you are in control, even without a script. The fainter part is what comes next with the current settings.
   - Press **M** to switch, **S** to start or pause, **Up** and **Down** for speed, and **Left** and **Right** to move the depth. You can change these shortcuts in Settings.
   - Without a video, select **Control manually** on the empty player.
   - The device never starts by itself after it reconnects or after a restart.

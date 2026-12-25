@@ -34,7 +34,8 @@ class Settings {
   int manualBalance;
   int manualHoldLowMs;
   int manualHoldHighMs;
-  int manualVariation;
+  int manualLengthVariation;
+  int manualPaceVariation;
   bool manualMatchScriptSpeed;
   bool manualReturnOnNewMedia;
   bool funscriptGraphEnabled;
@@ -93,7 +94,8 @@ class Settings {
     this.manualBalance = 0,
     this.manualHoldLowMs = 0,
     this.manualHoldHighMs = 0,
-    this.manualVariation = 0,
+    this.manualLengthVariation = 0,
+    this.manualPaceVariation = 0,
     this.manualMatchScriptSpeed = true,
     this.manualReturnOnNewMedia = false,
     this.funscriptGraphEnabled = true,

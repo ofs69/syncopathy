@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:syncopathy/funscript_algo.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/model/manual_control.dart';
+import 'package:syncopathy/model/manual_drift.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/manual_motion.dart';
 
@@ -98,24 +99,127 @@ void main() {
       expect(resting.strokesPerMinute, closeTo(60 / 0.7, 0.1));
     });
 
-    test('variation differs from stroke to stroke, inside the zone', () {
+    test('length drifts from stroke to stroke, inside the zone', () {
       const varied = ManualStroke(
         low: 20,
         high: 80,
         speed: 200,
-        speedLimit: 250,
-        variation: 1,
+        lengthVariation: 1,
       );
-      final motion = ManualMotion(random: Random(1))..start(20);
-      motion.extendTo(100000, varied);
-      final positions = motion.points.skip(1).map((p) => p.pos).toList();
-      expect(positions.toSet().length, greaterThan(10));
-      expect(positions.every((p) => p >= 20 && p <= 80), isTrue);
-      expect(_topSpeed(motion.points), lessThanOrEqualTo(250));
-      for (var i = 1; i < positions.length; i++) {
-        expect((positions[i] - positions[i - 1]).abs(), greaterThan(15));
+      for (var seed = 0; seed < 20; seed++) {
+        final motion = ManualMotion(drift: ManualDrift(Random(seed)))
+          ..start(20);
+        while (motion.points.last.at < 100000) {
+          motion.extendTo(100000, varied);
+        }
+        final positions = motion.points.skip(1).map((p) => p.pos).toList();
+        expect(positions.every((p) => p >= 20 && p <= 80), isTrue);
+        final lengths = [
+          for (var i = 1; i < positions.length; i++)
+            (positions[i] - positions[i - 1]).abs(),
+        ];
+        // Down to about half, and up to nearly all of it.
+        expect(lengths.reduce(min), inInclusiveRange(20, 36));
+        expect(lengths.reduce(max), greaterThan(45));
+        // A drift: one stroke is much like the last in the same direction.
+        for (var i = 2; i < positions.length; i++) {
+          expect((positions[i] - positions[i - 2]).abs(), lessThan(20));
+        }
       }
     });
+
+    test('pace drifts from stroke to stroke, within the limit', () {
+      const varied = ManualStroke(
+        low: 0,
+        high: 100,
+        speed: 200,
+        speedLimit: 250,
+        paceVariation: 1,
+      );
+      final motion = ManualMotion(drift: ManualDrift(Random(1)))..start(0);
+      motion.extendTo(100000, varied);
+      final times = [
+        for (var i = 1; i < motion.points.length; i++)
+          motion.points[i].at - motion.points[i - 1].at,
+      ];
+      expect(_topSpeed(motion.points), lessThanOrEqualTo(250));
+      expect(times.reduce(max), inInclusiveRange(600, 715));
+      expect(times.reduce(min), inInclusiveRange(385, 430));
+      for (var i = 1; i < times.length; i++) {
+        expect((times[i] - times[i - 1]).abs(), lessThan(150));
+      }
+    });
+
+    test('a narrow zone does not shrink to a buzz', () {
+      const narrow = ManualStroke(
+        low: 40,
+        high: 50,
+        speed: 100,
+        lengthVariation: 1,
+      );
+      final motion = ManualMotion()..start(40);
+      motion.extendTo(5000, narrow);
+      expect(motion.points.map((p) => p.pos).toSet(), {40, 50});
+    });
+
+    for (final restMs in [0, 100]) {
+      test('strokes planned anew keep their place in the drift, resting '
+          '$restMs ms', () {
+        final varied = ManualStroke(
+          low: 0,
+          high: 100,
+          speed: 200,
+          holdHighMs: restMs,
+          lengthVariation: 1,
+          paceVariation: 1,
+        );
+        List<FunscriptAction> turnsAfter(
+          List<FunscriptAction> points,
+          int cut,
+        ) => [
+          for (var i = 1; i < points.length; i++)
+            if (points[i].at > cut && points[i].pos != points[i - 1].pos)
+              points[i],
+        ];
+        final drift = ManualDrift(Random(1));
+        final motion = ManualMotion(drift: drift)
+          ..start(0)
+          ..extendTo(20000, varied);
+        final undisturbed = ManualMotion(drift: drift)..start(0);
+        while (undisturbed.points.last.at < 40000) {
+          undisturbed.extendTo(40000, varied);
+        }
+        final all = turnsAfter(
+          undisturbed.points,
+          0,
+        ).map((p) => p.pos).toList();
+        expect(all.toSet().length, greaterThan(10));
+        // Again and again, wherever the device is: on the way or at rest.
+        for (var now = 1000; now < 14000; now += 370) {
+          final was = turnsAfter(motion.points, now + 250);
+          motion
+            ..continueFrom(motion.points, now, now + 250)
+            ..extendTo(20000, varied);
+          final after = turnsAfter(motion.points, now + 250);
+          final positions = after.map((p) => p.pos).take(8).toList();
+          // Exactly the strokes that were to come, none skipped or repeated.
+          expect(all.join(' '), contains(positions.join(' ')));
+          if (restMs > 0) continue; // What is left of a rest is dropped.
+          // A turn that is as good as reached counts as made.
+          final same = was.firstWhere((p) => p.pos == after.first.pos);
+          // In the time it had left, unless the motor needs longer for a move
+          // that short.
+          final cut = now + 250;
+          final left =
+              after.first.pos - ManualMotion.positionAt(motion.points, cut);
+          final least = FunscriptAlgorithms.kinematicMinTime(left.abs()) * 1000;
+          final planned = same.at - cut;
+          expect(after.first.at - cut, lessThan(max(planned, least) + 8));
+          // A little sooner when the change before had stretched this stroke.
+          expect(after.first.at - cut, greaterThan(planned - 40));
+        }
+      });
+    }
 
     test('bounds how many strokes one call adds', () {
       final motion = ManualMotion()..start(20);

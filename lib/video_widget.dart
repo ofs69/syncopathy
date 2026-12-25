@@ -345,13 +345,24 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     return Container(
       padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 0.0),
       decoration: stdBoxShadow(),
-      child: ScrollingGraph(
-        currentlyOpen: currentlyOpen,
-        videoPosition: session.smoothPosition,
-        viewDuration: settings.funscriptGraphViewDuration,
-        playbackRate: session.playbackSpeed,
-        strokeRange: settings.minMaxRange,
-      ),
+      child: settings.manual.active.value
+          ? GraphZoom(
+              viewDuration: settings.funscriptGraphViewDuration,
+              child: ManualGraph(
+                manual: settings.manual,
+                stroke: settings.manualStroke,
+                strokeRange: settings.minMaxRange,
+                viewDuration: settings.funscriptGraphViewDuration,
+              ),
+            )
+          : ScrollingGraph(
+              currentlyOpen: currentlyOpen,
+              videoPosition: session.smoothPosition,
+              viewDuration: settings.funscriptGraphViewDuration,
+              playbackRate: session.playbackSpeed,
+              strokeRange: settings.minMaxRange,
+              handover: settings.manual.trace.handover,
+            ),
     );
   }
 

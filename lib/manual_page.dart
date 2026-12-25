@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
-import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
+import 'package:syncopathy/scrolling_graph.dart';
 
 /// Everything about manual control in one place. The panel beside the video
 /// works on the same state, so the two always agree.
@@ -30,6 +30,8 @@ class ManualPage extends StatelessWidget {
       child: Column(
         children: [
           const SizedBox(width: double.infinity, child: _StatusCard()),
+          SizedBox(height: gap),
+          const _GraphCard(),
           SizedBox(height: gap),
           MasonryGridView.count(
             physics: const NeverScrollableScrollPhysics(),
@@ -163,7 +165,9 @@ class _StatusCard extends StatelessWidget {
                     Icon(
                       icon,
                       size: 32,
-                      color: model.manual.active.value ? manualColor : null,
+                      color: model.manual.active.value
+                          ? theme.colorScheme.primary
+                          : null,
                     ),
                     const SizedBox(width: 16),
                     Flexible(
@@ -186,6 +190,43 @@ class _StatusCard extends StatelessWidget {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// The strokes as the settings below shape them, moving along while they are
+/// made. The graph over the video is out of sight on this tab.
+class _GraphCard extends StatelessWidget {
+  const _GraphCard();
+
+  static const double _height = 130;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.read<SettingsModel>();
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        child: Column(
+          children: [
+            SizedBox(
+              height: _height,
+              child: ManualGraph(
+                manual: settings.manual,
+                stroke: settings.manualStroke,
+                strokeRange: settings.minMaxRange,
+                viewDuration: settings.funscriptGraphViewDuration,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The fainter part is what comes next with the settings below.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
       ),
     );
@@ -225,28 +266,42 @@ class _StrokesCard extends StatelessWidget {
         SignalBuilder(
           builder: (context) {
             final (:low, :high) = manual.zone.value;
+            // Laid out like the stroke range in the player's settings, which it
+            // is a part of.
             return _ValueRow(
               icon: Icons.height,
               title: 'Depth',
-              slider: const ManualZoneSlider(),
-              fields: [
-                FocusNumericInput(
-                  label: 'Low',
-                  value: low.toDouble(),
-                  min: 0,
-                  max: 100,
-                  onChanged: (value) =>
-                      manual.setZone(value.round(), manual.zone.value.high),
+              slider: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  valueIndicatorColor: Theme.of(context).colorScheme.primary,
                 ),
-                FocusNumericInput(
-                  label: 'High',
-                  value: high.toDouble(),
-                  min: 0,
-                  max: 100,
-                  onChanged: (value) =>
-                      manual.setZone(manual.zone.value.low, value.round()),
-                ),
-              ],
+                child: const ManualZoneSlider(showLabels: true),
+              ),
+              below: Row(
+                children: [
+                  Expanded(
+                    child: FocusNumericInput(
+                      label: 'Min',
+                      value: low.toDouble(),
+                      min: 0,
+                      max: 100,
+                      onChanged: (value) =>
+                          manual.setZone(value.round(), manual.zone.value.high),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FocusNumericInput(
+                      label: 'Max',
+                      value: high.toDouble(),
+                      min: 0,
+                      max: 100,
+                      onChanged: (value) =>
+                          manual.setZone(manual.zone.value.low, value.round()),
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -293,8 +348,8 @@ class _ShapeCard extends StatelessWidget {
             // Neutral in the middle, so neither side is the filled one.
             activeColor: min < 0
                 ? Theme.of(context).colorScheme.surfaceContainerHighest
-                : manualColor,
-            thumbColor: manualColor,
+                : null,
+            thumbColor: Theme.of(context).colorScheme.primary,
             onChanged: (v) => value.value = v.round(),
           ),
         ),
@@ -336,13 +391,25 @@ class _ShapeCard extends StatelessWidget {
         ),
         slider(
           icon: Icons.shuffle,
-          title: 'Variation',
-          value: manual.variation,
+          title: 'Length variation',
+          value: manual.lengthVariation,
           describe: (value) => value == 0
-              ? 'Every stroke is the same.'
-              : 'Length and pace differ from stroke to stroke, by $value%.',
+              ? 'All the same length.'
+              : 'Up to ${(value * ManualStroke.maxShortening).round()}% '
+                    'shorter.',
           max: 100,
-          step: 5,
+          step: 10,
+        ),
+        slider(
+          icon: Icons.waves,
+          title: 'Pace variation',
+          value: manual.paceVariation,
+          describe: (value) => value == 0
+              ? 'A steady pace.'
+              : 'Up to ${(value * ManualStroke.maxPaceChange).round()}% '
+                    'slower or faster.',
+          max: 100,
+          step: 10,
         ),
       ],
     );
@@ -425,6 +492,7 @@ class _ValueRow extends StatelessWidget {
     this.subtitle,
     required this.slider,
     this.fields = const [],
+    this.below,
   });
 
   final IconData icon;
@@ -432,6 +500,7 @@ class _ValueRow extends StatelessWidget {
   final String? subtitle;
   final Widget slider;
   final List<Widget> fields;
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -465,6 +534,7 @@ class _ValueRow extends StatelessWidget {
               ],
             ],
           ),
+          ?below,
         ],
       ),
     );

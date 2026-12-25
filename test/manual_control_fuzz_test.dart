@@ -47,7 +47,9 @@ void main() {
               ..setSpeedPercent(r.nextInt(101))
               ..setZone(r.nextInt(60), 50 + r.nextInt(51))
               ..balance.value = r.nextInt(121) - 60
-              ..holdLowMs.value = r.nextBool() ? 0 : r.nextInt(1000);
+              ..holdLowMs.value = r.nextBool() ? 0 : r.nextInt(1000)
+              ..lengthVariation.value = r.nextBool() ? 0 : r.nextInt(101)
+              ..paceVariation.value = r.nextBool() ? 0 : r.nextInt(101);
           case 9:
             script = [...scripts[r.nextInt(2)]];
             rig.open(script);

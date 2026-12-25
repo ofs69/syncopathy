@@ -167,8 +167,11 @@ mixin CommandPacketBackend on ICommandBackendBase {
     }),
     _scriptEffect(timesource, settingsModel, currentActions),
     () {
-      _manualFeed?.dispose();
-      _manualFeed = null;
+      if (_manualFeed case final feed?) {
+        settingsModel.manual.trace.stop(feed.position, stroke: feed.strokeNow);
+        feed.dispose();
+        _manualFeed = null;
+      }
     },
   ];
 
@@ -177,6 +180,7 @@ mixin CommandPacketBackend on ICommandBackendBase {
     SettingsModel settingsModel,
     ReadonlySignal<List<FunscriptAction>?> currentActions,
   ) {
+    final trace = settingsModel.manual.trace;
     var previous = DeviceDriver.script;
     int? restingPosition;
 
@@ -205,6 +209,7 @@ mixin CommandPacketBackend on ICommandBackendBase {
 
         if (_manualFeed case final feed?) {
           restingPosition = feed.position.round();
+          trace.stop(restingPosition!, stroke: feed.strokeNow);
           feed.dispose();
           _manualFeed = null;
           // There is no command to stop, but a move to where it already is
@@ -213,6 +218,14 @@ mixin CommandPacketBackend on ICommandBackendBase {
               script == null ||
               timesource.paused.value) {
             move(restingPosition!, _haltMs);
+          } else if (driver == DeviceDriver.script) {
+            // The script's next move sets off from where the last one ended.
+            trace.handBack(
+              now: scriptTime,
+              rate: timesource.playbackSpeed.value,
+              path: const [],
+              resumeAfter: scriptTime,
+            );
           }
         } else if (scriptPlaying) {
           restingPosition = ManualMotion.positionAt(script, scriptTime).round();
@@ -225,12 +238,26 @@ mixin CommandPacketBackend on ICommandBackendBase {
 
         if (running) {
           final feed = _manualFeed = ManualCommandFeed(
-            move: move,
+            move: (position, durationMs) {
+              move(position, durationMs);
+              if (_manualFeed case final feed?) {
+                trace.plan(feed.points, feed.nowMs, 1, next: feed.next);
+              }
+            },
             stroke: settingsModel.manualStroke.value,
+            motion: ManualMotion(
+              drift: trace.drift,
+              firstStroke: trace.next.stroke,
+            ),
           );
-          scriptPlaying
-              ? feed.takeOver(script, scriptTime)
-              : feed.start(restingPosition);
+          if (scriptPlaying) {
+            trace.takeOver(script, scriptTime, timesource.playbackSpeed.value);
+            feed.takeOver(script, scriptTime);
+          } else {
+            feed.start(restingPosition);
+          }
+        } else if (driver == DeviceDriver.manual && restingPosition != null) {
+          trace.stop(restingPosition!);
         }
         previous = driver;
       });
