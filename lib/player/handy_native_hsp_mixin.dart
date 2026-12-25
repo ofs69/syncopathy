@@ -1236,7 +1236,9 @@ mixin HandyNativeHspMixin
   }
 
   void handleThresholdReached(bool starving) {
-    if (_driver == DeviceDriver.manual) return;
+    // Script points sent now would get in the way of manual strokes, or of the
+    // move that parks the device.
+    if (_driver != DeviceDriver.script) return;
     if (kDebugMode) debugPrint("Handy threshold reached. Starving: $starving");
 
     final actions = currentActions.value;
