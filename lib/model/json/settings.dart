@@ -1,14 +1,14 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/model/home_target.dart';
-import 'package:syncopathy/model/manual_control.dart';
+import 'package:syncopathy/model/json/manual_settings.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 
 part 'settings.g.dart';
 
-@JsonSerializable(createJsonSchema: true)
+@JsonSerializable(createJsonSchema: true, explicitToJson: true)
 class Settings {
   int min = 0;
   int max = 100;
@@ -28,14 +28,9 @@ class Settings {
   int homeMoveDurationMs;
 
   /// How manual strokes feel. That they were being made is never stored.
-  int manualSpeedPercent;
-  int manualZoneLow;
-  int manualZoneHigh;
-  int manualBalance;
-  int manualHoldLowMs;
-  int manualHoldHighMs;
-  int manualLengthVariation;
-  int manualPaceVariation;
+  ManualSettings manual;
+  List<ManualPreset> manualPresets;
+  String? manualPresetId;
   bool manualMatchScriptSpeed;
   bool manualReturnOnNewMedia;
   bool funscriptGraphEnabled;
@@ -88,14 +83,9 @@ class Settings {
     this.autoReconnect = false,
     this.autoHomeOnPause = false,
     this.homeMoveDurationMs = HomeTarget.defaultMoveDurationMs,
-    this.manualSpeedPercent = ManualControl.defaultSpeedPercent,
-    this.manualZoneLow = 0,
-    this.manualZoneHigh = 100,
-    this.manualBalance = 0,
-    this.manualHoldLowMs = 0,
-    this.manualHoldHighMs = 0,
-    this.manualLengthVariation = 0,
-    this.manualPaceVariation = 0,
+    this.manual = const ManualSettings(),
+    this.manualPresets = const [],
+    this.manualPresetId,
     this.manualMatchScriptSpeed = true,
     this.manualReturnOnNewMedia = false,
     this.funscriptGraphEnabled = true,

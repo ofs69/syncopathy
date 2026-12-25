@@ -13,29 +13,44 @@ class ManualDrift {
   ManualDrift._(Random random)
     : _high = _Wave(random),
       _low = _Wave(random),
-      _pace = _Wave(random);
+      _pace = _Wave(random),
+      _balance = _Wave(random),
+      _holdHigh = _Wave(random),
+      _holdLow = _Wave(random);
 
   final _Wave _high;
   final _Wave _low;
   final _Wave _pace;
+  final _Wave _balance;
+  final _Wave _holdHigh;
+  final _Wave _holdLow;
 
-  /// How far the zone closes in from either end, in shares that add up to no
-  /// more than 1.
-  ({double high, double low}) shortfallOf(int stroke) {
-    final high = _high.at(stroke);
-    final low = _low.at(stroke);
-    final scale = 1 / max(1, high + low);
-    return (high: high * scale, low: low * scale);
+  /// How far short of the end of the zone a stroke stops, from 0 to 1. For one
+  /// stroke and the next, which goes the other way, that adds up to no more
+  /// than 1, so the two ends never meet.
+  double shortfallOf(int stroke, {required bool upward}) {
+    final (own, other) = upward ? (_high, _low) : (_low, _high);
+    final shortfall = own.at(stroke);
+    final most = max(other.at(stroke - 1), other.at(stroke + 1));
+    return shortfall / max(1, shortfall + most);
   }
 
   /// From -1 for the slowest to 1 for the quickest.
-  double paceOf(int stroke) => 2 * _pace.at(stroke) - 1;
+  double paceOf(int stroke) => _pace.around(stroke);
+
+  /// From -1 for the most time spent on the way down to 1 for the way up.
+  double balanceOf(int stroke) => _balance.around(stroke);
+
+  /// From -1 for the shortest rest after a stroke to 1 for the longest.
+  double holdOf(int stroke, {required bool upper}) =>
+      (upper ? _holdHigh : _holdLow).around(stroke);
 }
 
 /// Swings between 0 and 1, never quite as far or as long as the time before.
 class _Wave {
   _Wave(this._random) : _up = _random.nextBool() {
-    _add(-_random.nextInt(_shortest));
+    // The first stroke is 0, and looks back at the one before it.
+    _add(-1 - _random.nextInt(_shortest));
   }
 
   /// Up and down strokes from one turn to the next, which makes six to ten
@@ -55,6 +70,9 @@ class _Wave {
     _turns.add((stroke: stroke, value: _up ? 1 - short : short));
     _up = !_up;
   }
+
+  /// The same swing, between -1 and 1.
+  double around(int stroke) => 2 * at(stroke) - 1;
 
   double at(int stroke) {
     while (_turns.last.stroke <= stroke) {

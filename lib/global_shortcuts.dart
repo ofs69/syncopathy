@@ -47,6 +47,13 @@ class AdjustManualIntent extends Intent {
   final int zone;
 }
 
+/// Goes a number of presets on.
+class StepManualPresetIntent extends Intent {
+  const StepManualPresetIntent(this.by);
+
+  final int by;
+}
+
 class GlobalShortcutManager extends ShortcutManager {
   bool _isTextInputFocused() {
     final focus = FocusManager.instance.primaryFocus;
@@ -218,6 +225,8 @@ class _ManualShortcutsState extends State<ManualShortcuts> {
     ShortcutDefinitions.manualSlower: AdjustManualIntent(speed: -1),
     ShortcutDefinitions.manualZoneUp: AdjustManualIntent(zone: 1),
     ShortcutDefinitions.manualZoneDown: AdjustManualIntent(zone: -1),
+    ShortcutDefinitions.nextManualPreset: StepManualPresetIntent(1),
+    ShortcutDefinitions.previousManualPreset: StepManualPresetIntent(-1),
   };
 
   @override
@@ -242,14 +251,22 @@ class _ManualShortcutsState extends State<ManualShortcuts> {
           if (enabled)
             for (final MapEntry(key: shortcut, value: intent)
                 in _intents.entries)
-              (custom[shortcut.id] ?? shortcut.defaultBinding).toActivator():
-                  intent,
+              // Held down, the arrows go on, but presets would race past.
+              (custom[shortcut.id] ?? shortcut.defaultBinding).toActivator(
+                repeats: intent is AdjustManualIntent,
+              ): intent,
         };
 
         return Shortcuts.manager(
           manager: _shortcutManager,
           child: Actions(
             actions: {
+              StepManualPresetIntent: CallbackAction<StepManualPresetIntent>(
+                onInvoke: (intent) {
+                  manual.presets.step(intent.by);
+                  return null;
+                },
+              ),
               AdjustManualIntent: CallbackAction<AdjustManualIntent>(
                 onInvoke: (intent) {
                   manual

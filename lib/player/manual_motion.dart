@@ -142,14 +142,11 @@ class ManualMotion {
         _turn();
         target = _targetOf(stroke);
       }
-      final seconds = stroke.secondsFor(
+      final seconds = stroke.secondsOf(
+        _nextStroke,
+        _drift,
         (target - last.pos).abs(),
         upward: _upward,
-        pace:
-            1 +
-            stroke.paceVariation *
-                ManualStroke.maxPaceChange *
-                _drift.paceOf(_nextStroke),
       );
       added.add(
         FunscriptAction(
@@ -157,7 +154,7 @@ class ManualMotion {
           pos: target,
         ),
       );
-      final holdMs = stroke.holdMs(upper: _upward);
+      final holdMs = stroke.holdMsOf(_nextStroke, _drift, upper: _upward);
       if (holdMs > 0) {
         added.add(
           FunscriptAction(
@@ -190,11 +187,13 @@ class ManualMotion {
         width - ManualControl.minZoneWidth,
       ),
     );
-    final shortfall = _drift.shortfallOf(_nextStroke);
-    final scale = most * stroke.lengthVariation;
+    final shortfall =
+        most *
+        stroke.lengthVariation *
+        _drift.shortfallOf(_nextStroke, upward: _upward);
     return _upward
-        ? (stroke.high - shortfall.high * scale).round()
-        : (stroke.low + shortfall.low * scale).round();
+        ? (stroke.high - shortfall).round()
+        : (stroke.low + shortfall).round();
   }
 
   /// Drops points a device at [now] has long passed.

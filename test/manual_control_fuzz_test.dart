@@ -49,7 +49,9 @@ void main() {
               ..balance.value = r.nextInt(121) - 60
               ..holdLowMs.value = r.nextBool() ? 0 : r.nextInt(1000)
               ..lengthVariation.value = r.nextBool() ? 0 : r.nextInt(101)
-              ..paceVariation.value = r.nextBool() ? 0 : r.nextInt(101);
+              ..paceVariation.value = r.nextBool() ? 0 : r.nextInt(101)
+              ..balanceVariation.value = r.nextBool() ? 0 : r.nextInt(101)
+              ..holdVariation.value = r.nextBool() ? 0 : r.nextInt(101);
           case 9:
             script = [...scripts[r.nextInt(2)]];
             rig.open(script);

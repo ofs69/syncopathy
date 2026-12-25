@@ -118,12 +118,12 @@ void main() {
           for (var i = 1; i < positions.length; i++)
             (positions[i] - positions[i - 1]).abs(),
         ];
-        // Down to about half, and up to nearly all of it.
-        expect(lengths.reduce(min), inInclusiveRange(20, 36));
-        expect(lengths.reduce(max), greaterThan(45));
+        // Down to a fifth and never to nothing, and up to most of it.
+        expect(lengths.reduce(min), inInclusiveRange(11, 25));
+        expect(lengths.reduce(max), greaterThan(35));
         // A drift: one stroke is much like the last in the same direction.
         for (var i = 2; i < positions.length; i++) {
-          expect((positions[i] - positions[i - 2]).abs(), lessThan(20));
+          expect((positions[i] - positions[i - 2]).abs(), lessThan(30));
         }
       }
     });
@@ -143,10 +143,10 @@ void main() {
           motion.points[i].at - motion.points[i - 1].at,
       ];
       expect(_topSpeed(motion.points), lessThanOrEqualTo(250));
-      expect(times.reduce(max), inInclusiveRange(600, 715));
-      expect(times.reduce(min), inInclusiveRange(385, 430));
+      expect(times.reduce(max), inInclusiveRange(750, 1251));
+      expect(times.reduce(min), inInclusiveRange(400, 430));
       for (var i = 1; i < times.length; i++) {
-        expect((times[i] - times[i - 1]).abs(), lessThan(150));
+        expect((times[i] - times[i - 1]).abs(), lessThan(420));
       }
     });
 

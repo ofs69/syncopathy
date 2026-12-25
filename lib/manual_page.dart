@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/focus_numeric_input.dart';
 import 'package:syncopathy/manual_controls.dart';
+import 'package:syncopathy/manual_presets_card.dart';
 import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -23,6 +24,7 @@ class ManualPage extends StatelessWidget {
     final cards = [
       const _StrokesCard(),
       const _ShapeCard(),
+      const _VariationCard(),
       const _SwitchingCard(),
     ];
     return SingleChildScrollView(
@@ -32,6 +34,15 @@ class ManualPage extends StatelessWidget {
           const SizedBox(width: double.infinity, child: _StatusCard()),
           SizedBox(height: gap),
           const _GraphCard(),
+          SizedBox(height: gap),
+          const SizedBox(
+            width: double.infinity,
+            child: _Card(
+              title: 'Presets',
+              action: ManualPresetActions(),
+              children: [ManualPresetChips()],
+            ),
+          ),
           SizedBox(height: gap),
           MasonryGridView.count(
             physics: const NeverScrollableScrollPhysics(),
@@ -330,38 +341,6 @@ class _ShapeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manual = context.read<SettingsModel>().manual;
-
-    Widget slider({
-      required IconData icon,
-      required String title,
-      required Signal<int> value,
-      required String Function(int) describe,
-      int min = 0,
-      required int max,
-      required int step,
-    }) => SignalBuilder(
-      builder: (context) => _ValueRow(
-        icon: icon,
-        title: title,
-        subtitle: describe(value.value),
-        slider: NamedSlider(
-          name: title,
-          child: Slider(
-            value: value.value.toDouble(),
-            min: min.toDouble(),
-            max: max.toDouble(),
-            divisions: (max - min) ~/ step,
-            // Neutral in the middle, so neither side is the filled one.
-            activeColor: min < 0
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
-                : null,
-            thumbColor: Theme.of(context).colorScheme.primary,
-            onChanged: (v) => value.value = v.round(),
-          ),
-        ),
-      ),
-    );
-
     return _Card(
       title: 'Shape',
       subtitle: 'Gives the strokes a character of their own.',
@@ -370,7 +349,7 @@ class _ShapeCard extends StatelessWidget {
         child: const Text('Reset'),
       ),
       children: [
-        slider(
+        _ShapeSlider(
           icon: Icons.balance,
           title: 'Up and down balance',
           value: manual.balance,
@@ -379,7 +358,7 @@ class _ShapeCard extends StatelessWidget {
           max: ManualControl.maxBalance,
           step: 5,
         ),
-        slider(
+        _ShapeSlider(
           icon: Icons.vertical_align_top,
           title: 'Rest at the top',
           value: manual.holdHighMs,
@@ -387,7 +366,7 @@ class _ShapeCard extends StatelessWidget {
           max: ManualControl.maxHoldMs,
           step: 50,
         ),
-        slider(
+        _ShapeSlider(
           icon: Icons.vertical_align_bottom,
           title: 'Rest at the bottom',
           value: manual.holdLowMs,
@@ -395,31 +374,120 @@ class _ShapeCard extends StatelessWidget {
           max: ManualControl.maxHoldMs,
           step: 50,
         ),
-        slider(
-          icon: Icons.shuffle,
-          title: 'Length variation',
+      ],
+    );
+  }
+}
+
+class _VariationCard extends StatelessWidget {
+  const _VariationCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final manual = context.read<SettingsModel>().manual;
+    return _Card(
+      title: 'Variation',
+      subtitle:
+          'Lets the strokes drift there and back over several of them, so they '
+          'do not all feel the same.',
+      action: TextButton(
+        onPressed: manual.resetVariation,
+        child: const Text('Reset'),
+      ),
+      children: [
+        _ShapeSlider(
+          icon: Icons.expand,
+          title: 'Length',
+          name: 'Length variation',
           value: manual.lengthVariation,
           describe: (value) => value == 0
               ? 'All the same length.'
               : 'Up to ${(value * ManualStroke.maxShortening).round()}% '
                     'shorter.',
-          max: 100,
-          step: 10,
         ),
-        slider(
+        _ShapeSlider(
           icon: Icons.waves,
-          title: 'Pace variation',
+          title: 'Pace',
+          name: 'Pace variation',
           value: manual.paceVariation,
           describe: (value) => value == 0
               ? 'A steady pace.'
               : 'Up to ${(value * ManualStroke.maxPaceChange).round()}% '
                     'slower or faster.',
-          max: 100,
-          step: 10,
+        ),
+        _ShapeSlider(
+          icon: Icons.balance,
+          title: 'Balance',
+          name: 'Balance variation',
+          value: manual.balanceVariation,
+          describe: (value) => value == 0
+              ? 'The same every time.'
+              : 'Shifts up to '
+                    '${value * ManualControl.maxBalance ~/ 200}% of the time.',
+        ),
+        _ShapeSlider(
+          icon: Icons.hourglass_bottom,
+          title: 'Rests',
+          name: 'Rest variation',
+          value: manual.holdVariation,
+          describe: (value) =>
+              manual.holdLowMs.value == 0 && manual.holdHighMs.value == 0
+              ? 'Set a rest under Shape first.'
+              : value == 0
+              ? 'The same every time.'
+              : 'Up to $value% shorter or longer.',
         ),
       ],
     );
   }
+}
+
+class _ShapeSlider extends StatelessWidget {
+  const _ShapeSlider({
+    required this.icon,
+    required this.title,
+    String? name,
+    required this.value,
+    required this.describe,
+    this.min = 0,
+    this.max = 100,
+    this.step = 10,
+  }) : name = name ?? title;
+
+  final IconData icon;
+  final String title;
+
+  /// For screen readers, which do not see the card the slider is on.
+  final String name;
+  final Signal<int> value;
+  final String Function(int) describe;
+  final int min;
+  final int max;
+  final int step;
+
+  @override
+  Widget build(BuildContext context) => SignalBuilder(
+    builder: (context) => _ValueRow(
+      icon: icon,
+      title: title,
+      subtitle: describe(value.value),
+      slider: NamedSlider(
+        name: name,
+        child: Slider(
+          value: value.value.toDouble(),
+          min: min.toDouble(),
+          max: max.toDouble(),
+          divisions: (max - min) ~/ step,
+          // Neutral in the middle, so neither side is the filled one.
+          activeColor: min < 0
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
+              : null,
+          thumbColor: Theme.of(context).colorScheme.primary,
+          onChanged: (v) => value.value = v.round(),
+        ),
+      ),
+    ),
+  );
 }
 
 class _SwitchingCard extends StatelessWidget {

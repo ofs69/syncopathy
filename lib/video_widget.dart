@@ -76,8 +76,8 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     return effect(() {
       settings.manual.source.value;
       settings.manual.moving.value;
-      settings.manual.speedPercent.value;
-      settings.manual.zone.value;
+      settings.manual.settings.value;
+      settings.manual.presets.activeId.value;
       if (!first) untracked(_onPointerActivity);
       first = false;
     });

@@ -182,6 +182,20 @@ class ShortcutDefinitions {
     defaultActivator: SingleActivator(LogicalKeyboardKey.arrowLeft),
   );
 
+  static const nextManualPreset = AppShortcut(
+    id: 'nextManualPreset',
+    name: 'Manual: Next Preset',
+    description: 'Switch to the next manual preset',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyE),
+  );
+
+  static const previousManualPreset = AppShortcut(
+    id: 'previousManualPreset',
+    name: 'Manual: Previous Preset',
+    description: 'Switch to the previous manual preset',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyQ),
+  );
+
   static const manual = [
     toggleManual,
     startOrPauseManual,
@@ -189,6 +203,8 @@ class ShortcutDefinitions {
     manualSlower,
     manualZoneUp,
     manualZoneDown,
+    nextManualPreset,
+    previousManualPreset,
   ];
 
   static List<AppShortcut> forMode({required bool simple}) => [

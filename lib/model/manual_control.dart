@@ -1,6 +1,9 @@
 import 'dart:math';
 
 import 'package:signals/signals.dart';
+import 'package:syncopathy/model/json/manual_settings.dart';
+import 'package:syncopathy/model/manual_drift.dart';
+import 'package:syncopathy/model/manual_presets.dart';
 import 'package:syncopathy/model/manual_trace.dart';
 import 'package:syncopathy/funscript_algo.dart';
 
@@ -30,11 +33,15 @@ class ManualStroke {
     this.holdHighMs = 0,
     this.lengthVariation = 0,
     this.paceVariation = 0,
+    this.balanceVariation = 0,
+    this.holdVariation = 0,
   }) : assert(low < high),
        assert(speed > 0),
        assert(balance > -1 && balance < 1),
        assert(lengthVariation >= 0 && lengthVariation <= 1),
-       assert(paceVariation >= 0 && paceVariation <= 1);
+       assert(paceVariation >= 0 && paceVariation <= 1),
+       assert(balanceVariation >= 0 && balanceVariation <= 1),
+       assert(holdVariation >= 0 && holdVariation <= 1);
 
   final int low;
   final int high;
@@ -54,27 +61,60 @@ class ManualStroke {
   final int holdLowMs;
   final int holdHighMs;
 
-  /// How far the strokes drift in length and in pace, from 0 to 1.
+  /// How far the strokes drift in length, in pace, in [balance] and in their
+  /// rests, from 0 to 1.
   final double lengthVariation;
   final double paceVariation;
+  final double balanceVariation;
+  final double holdVariation;
 
   /// By how much of the zone a stroke falls short at most.
-  static const double maxShortening = 0.5;
+  static const double maxShortening = 0.8;
 
   /// How much slower or quicker a stroke is at most.
-  static const double maxPaceChange = 0.3;
+  static const double maxPaceChange = 0.6;
 
-  int holdMs({required bool upper}) => upper ? holdHighMs : holdLowMs;
+  /// How long to rest after [stroke] in the [drift].
+  int holdMsOf(int stroke, ManualDrift drift, {required bool upper}) {
+    final holdMs = upper ? holdHighMs : holdLowMs;
+    final change = holdVariation * drift.holdOf(stroke, upper: upper);
+    return (holdMs * (1 + change)).round();
+  }
+
+  /// How long [stroke] in the [drift] takes to travel [distance].
+  double secondsOf(
+    int stroke,
+    ManualDrift drift,
+    num distance, {
+    required bool upward,
+  }) {
+    const most = ManualControl.maxBalance / 100;
+    return secondsFor(
+      distance,
+      upward: upward,
+      pace: 1 + paceVariation * maxPaceChange * drift.paceOf(stroke),
+      balance: (balance + balanceVariation * most * drift.balanceOf(stroke))
+          .clamp(-most, most),
+    );
+  }
 
   /// How long the device needs to travel [distance]. Never less than the motor
   /// can do, so the rhythm shown is the rhythm felt.
-  double secondsFor(num distance, {required bool upward, double pace = 1}) => [
-    distance /
-        max(speed * pace, min(speed, ManualControl.minSpeed)) *
-        (upward ? 1 + balance : 1 - balance),
-    distance / speedLimit,
-    FunscriptAlgorithms.kinematicMinTime(distance.toDouble()),
-  ].reduce(max);
+  double secondsFor(
+    num distance, {
+    required bool upward,
+    double pace = 1,
+    double? balance,
+  }) {
+    balance ??= this.balance;
+    return [
+      distance /
+          max(speed * pace, min(speed, ManualControl.minSpeed)) *
+          (upward ? 1 + balance : 1 - balance),
+      distance / speedLimit,
+      FunscriptAlgorithms.kinematicMinTime(distance.toDouble()),
+    ].reduce(max);
+  }
 
   /// Full up-and-down strokes per minute.
   double get strokesPerMinute {
@@ -95,6 +135,8 @@ class ManualStroke {
     holdHighMs,
     lengthVariation,
     paceVariation,
+    balanceVariation,
+    holdVariation,
   );
 
   @override
@@ -129,9 +171,10 @@ class ManualControl {
 
   static const int defaultSpeedPercent = 20;
 
-  /// Bounds of [balance]. Beyond this the quick way hits the motor's limits
-  /// long before the slow one gets interesting.
-  static const int maxBalance = 60;
+  /// Bounds of [balance]: the slow way gets up to nine times as long as the
+  /// quick one. Further than that the motor could not keep up at any speed
+  /// worth having.
+  static const int maxBalance = 80;
   static const int maxHoldMs = 1000;
 
   final Signal<MotionSource> source = signal(MotionSource.script);
@@ -163,9 +206,44 @@ class ManualControl {
   final Signal<int> holdLowMs = signal(0);
   final Signal<int> holdHighMs = signal(0);
 
-  /// How much strokes vary in length and pace, 0-100.
+  /// How much strokes vary in length, in pace, in [balance] and in their rests,
+  /// 0-100.
   final Signal<int> lengthVariation = signal(0);
   final Signal<int> paceVariation = signal(0);
+  final Signal<int> balanceVariation = signal(0);
+  final Signal<int> holdVariation = signal(0);
+
+  /// All of the above.
+  late final ReadonlySignal<ManualSettings> settings = computed(() {
+    final (:low, :high) = zone.value;
+    return ManualSettings(
+      speedPercent: speedPercent.value,
+      zoneLow: low,
+      zoneHigh: high,
+      balance: balance.value,
+      holdLowMs: holdLowMs.value,
+      holdHighMs: holdHighMs.value,
+      lengthVariation: lengthVariation.value,
+      paceVariation: paceVariation.value,
+      balanceVariation: balanceVariation.value,
+      holdVariation: holdVariation.value,
+    );
+  });
+
+  /// Changes everything at once, which the device takes as a single change.
+  void apply(ManualSettings settings) => batch(() {
+    setSpeedPercent(settings.speedPercent);
+    setZone(settings.zoneLow, settings.zoneHigh);
+    balance.value = settings.balance.clamp(-maxBalance, maxBalance);
+    holdLowMs.value = settings.holdLowMs.clamp(0, maxHoldMs);
+    holdHighMs.value = settings.holdHighMs.clamp(0, maxHoldMs);
+    lengthVariation.value = settings.lengthVariation.clamp(0, 100);
+    paceVariation.value = settings.paceVariation.clamp(0, 100);
+    balanceVariation.value = settings.balanceVariation.clamp(0, 100);
+    holdVariation.value = settings.holdVariation.clamp(0, 100);
+  });
+
+  late final ManualPresets presets = ManualPresets(this);
 
   /// Whether taking over from a playing script keeps its speed. Otherwise the
   /// strokes go straight to the speed that is set.
@@ -220,7 +298,13 @@ class ManualControl {
     balance.value = 0;
     holdLowMs.value = 0;
     holdHighMs.value = 0;
+  });
+
+  /// Makes every stroke the same again.
+  void resetVariation() => batch(() {
     lengthVariation.value = 0;
     paceVariation.value = 0;
+    balanceVariation.value = 0;
+    holdVariation.value = 0;
   });
 }

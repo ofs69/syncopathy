@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/manual_presets_card.dart';
 import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -203,6 +204,7 @@ class ManualPanel extends StatelessWidget {
   final bool showDetailsButton;
 
   static const double _sliderLength = 190;
+  static const double _columnWidth = 72;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +235,7 @@ class ManualPanel extends StatelessWidget {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      const ManualPresetPicker(width: 2 * _columnWidth),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -284,7 +287,7 @@ class ManualPanel extends StatelessWidget {
   }
 
   Widget _upright(String label, Widget slider, String value) => SizedBox(
-    width: 72,
+    width: _columnWidth,
     child: Column(
       children: [
         Text(label),

@@ -353,12 +353,63 @@ void main() {
     app.manual.balance.value = 30;
     await tester.pump();
     expect(find.textContaining('65% of the time'), findsOneWidget);
-    await tester.tap(find.text('Reset'));
+    expect(find.text('Reset'), findsNWidgets(2));
+    app.manual
+      ..resetShape()
+      ..resetVariation();
     await tester.pump();
     expect(app.manual.lengthVariation.value, 0);
     expect(app.manual.paceVariation.value, 0);
     expect(app.manual.balance.value, 0);
     expect(app.manual.speedPercent.value, 64);
+    await close(tester);
+  });
+
+  testWidgets('presets are saved, swapped and deleted', (tester) async {
+    await app.show(tester, const ManualPage(), size: const Size(1280, 1400));
+    app.model.takeManualControl();
+    final presets = app.manual.presets;
+    Future<void> save(String name) async {
+      await tester.tap(find.text('Save as new'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Preset name'),
+        name,
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+
+    app.manual.setSpeedPercent(10);
+    await save('Slow');
+    app.manual
+      ..setSpeedPercent(70)
+      ..holdVariation.value = 50;
+    await tester.pump();
+    expect(find.text('Slow (modified)'), findsOneWidget);
+    await save('Fast');
+    expect(presets.modified.value, isFalse);
+
+    await tester.tap(find.text('Slow'));
+    await tester.pump();
+    expect(app.manual.speedPercent.value, 10);
+    expect(app.manual.holdVariation.value, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    expect(presets.active.value?.name, 'Fast');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    expect(presets.active.value?.name, 'Slow');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    expect(app.manual.speedPercent.value, 70);
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete preset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(presets.all.value.map((p) => p.name), ['Slow']);
+    expect(app.manual.speedPercent.value, 70, reason: 'left as it is');
     await close(tester);
   });
 

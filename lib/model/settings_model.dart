@@ -164,6 +164,8 @@ class SettingsModel {
       holdHighMs: inverted ? holdLowMs : holdHighMs,
       lengthVariation: manual.lengthVariation.value / 100,
       paceVariation: manual.paceVariation.value / 100,
+      balanceVariation: manual.balanceVariation.value / 100,
+      holdVariation: manual.holdVariation.value / 100,
     );
   });
 
@@ -240,51 +242,16 @@ class SettingsModel {
       () => _entity.homeMoveDurationMs = homeMoveDurationMs.value,
     ),
     EntityBinding(
-      () => manual.setSpeedPercent(_entity.manualSpeedPercent),
-      () => _entity.manualSpeedPercent = manual.speedPercent.value,
+      () => manual.apply(_entity.manual),
+      () => _entity.manual = manual.settings.value,
     ),
     EntityBinding(
-      () => manual.setZone(_entity.manualZoneLow, _entity.manualZoneHigh),
-      () {
-        final (:low, :high) = manual.zone.value;
-        _entity.manualZoneLow = low;
-        _entity.manualZoneHigh = high;
-      },
+      () => manual.presets.all.value = _entity.manualPresets,
+      () => _entity.manualPresets = manual.presets.all.value,
     ),
     EntityBinding(
-      () => manual.balance.value = _entity.manualBalance.clamp(
-        -ManualControl.maxBalance,
-        ManualControl.maxBalance,
-      ),
-      () => _entity.manualBalance = manual.balance.value,
-    ),
-    EntityBinding(
-      () => manual.holdLowMs.value = _entity.manualHoldLowMs.clamp(
-        0,
-        ManualControl.maxHoldMs,
-      ),
-      () => _entity.manualHoldLowMs = manual.holdLowMs.value,
-    ),
-    EntityBinding(
-      () => manual.holdHighMs.value = _entity.manualHoldHighMs.clamp(
-        0,
-        ManualControl.maxHoldMs,
-      ),
-      () => _entity.manualHoldHighMs = manual.holdHighMs.value,
-    ),
-    EntityBinding(
-      () => manual.lengthVariation.value = _entity.manualLengthVariation.clamp(
-        0,
-        100,
-      ),
-      () => _entity.manualLengthVariation = manual.lengthVariation.value,
-    ),
-    EntityBinding(
-      () => manual.paceVariation.value = _entity.manualPaceVariation.clamp(
-        0,
-        100,
-      ),
-      () => _entity.manualPaceVariation = manual.paceVariation.value,
+      () => manual.presets.activeId.value = _entity.manualPresetId,
+      () => _entity.manualPresetId = manual.presets.activeId.value,
     ),
     EntityBinding(
       () => manual.matchScriptSpeed.value = _entity.manualMatchScriptSpeed,
