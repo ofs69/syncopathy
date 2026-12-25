@@ -13,6 +13,15 @@
   - Playback uses the browser’s built-in player. If a format will not play, try the desktop app from **Settings → Web version**. The media library is available on desktop.
   - Settings are saved in this browser when storage is available. If storage is blocked, they last only until you reload or close the tab. Reopen your files after a reload.
 
+# Manual control
+  - Use the hand icon next to the play button to move the device yourself. The video keeps playing, and the device carries on from where it is.
+  - Taking over from a playing script keeps its speed. If the device was standing still, it waits until you press **Start**.
+  - Set the speed and depth in the panel beside the video. The **Manual** tab has the same controls and more: how evenly the strokes go up and down, rests at either end, and variation.
+  - Tap the script icon beside it to switch back at any time, or tap the orange hand icon in the top bar. The device rejoins the video at its current position.
+  - Press **M** to switch, **S** to start or pause, **Up** and **Down** for speed, and **Left** and **Right** to move the depth. You can change these shortcuts in Settings.
+  - Without a video, select **Control manually** on the empty player.
+  - The device never starts by itself after it reconnects or after a restart.
+
 # Connecting your device
   - Select a connection under **Settings → Player Backend**. You can play media without connecting a device.
   - **Handy HSP Bluetooth** and **Handy HDSP** require Web Bluetooth and compatible hardware. Try Chrome or Edge. Use exclusive Bluetooth mode, tap **Connect** and choose the device in the browser prompt. If the connection drops, tap **Connect** again.

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals.dart';
 import 'package:syncopathy/custom_app_bar.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/playlist_model.dart';
@@ -155,6 +156,16 @@ void main() {
           tester.getCenter(find.byTooltip('Mute')).dy,
         );
       }
+      // Manual control adds a panel, a switch and a chip to all of this.
+      model.takeManualControl();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+      final start = find.byType(ManualRunButton);
+      expect(start.hitTestable(), findsOneWidget);
+      expect(tester.getRect(start).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(start).right, lessThanOrEqualTo(width));
+      model.returnToScript();
+      await tester.pump(const Duration(milliseconds: 350));
       if (kIsWeb) {
         expect(
           find.byIcon(Icons.open_in_browser).hitTestable(),

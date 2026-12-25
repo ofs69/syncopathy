@@ -66,6 +66,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         !hasMedia &&
         player.currentPlaylist.value.entries.isNotEmpty;
 
+    // Under manual control the player has a purpose without any media, and the
+    // cards about missing media would only be in the way of the panel.
+    final manual = settingsModel.manual.active.value;
+
     return Stack(
       children: [
         // No Hero: the controls' OverlayPortal-backed Tooltips can't survive a
@@ -80,7 +84,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 500),
-          child: hasMedia
+          child: hasMedia || manual
               ? const SizedBox.shrink(key: ValueKey("no_loading_overlay"))
               : syncopathySimpleMode
               ? const SimpleEmptyPlayer()
@@ -113,6 +117,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
                     const Text(
                       'Pick something from your library to begin.',
                       textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: playerModel.takeManualControl,
+                      icon: const Icon(Icons.swipe_vertical),
+                      label: const Text('Control manually'),
                     ),
                   ],
                 ),

@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/model/home_target.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
@@ -25,6 +26,17 @@ class Settings {
   bool autoReconnect;
   bool autoHomeOnPause;
   int homeMoveDurationMs;
+
+  /// How manual strokes feel. That they were being made is never stored.
+  int manualSpeedPercent;
+  int manualZoneLow;
+  int manualZoneHigh;
+  int manualBalance;
+  int manualHoldLowMs;
+  int manualHoldHighMs;
+  int manualVariation;
+  bool manualMatchScriptSpeed;
+  bool manualReturnOnNewMedia;
   bool funscriptGraphEnabled;
   @JsonKey(unknownEnumValue: HwdecMode.autoCopy)
   HwdecMode hwdecMode;
@@ -75,6 +87,15 @@ class Settings {
     this.autoReconnect = false,
     this.autoHomeOnPause = false,
     this.homeMoveDurationMs = HomeTarget.defaultMoveDurationMs,
+    this.manualSpeedPercent = ManualControl.defaultSpeedPercent,
+    this.manualZoneLow = 0,
+    this.manualZoneHigh = 100,
+    this.manualBalance = 0,
+    this.manualHoldLowMs = 0,
+    this.manualHoldHighMs = 0,
+    this.manualVariation = 0,
+    this.manualMatchScriptSpeed = true,
+    this.manualReturnOnNewMedia = false,
     this.funscriptGraphEnabled = true,
     HwdecMode? hwdecMode,
     Map<String, ShortcutBinding> customShortcuts = const {},

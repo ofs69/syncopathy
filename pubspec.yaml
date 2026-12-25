@@ -84,6 +84,7 @@ dependencies:
   objectbox_flutter_libs: any
   get_it: ^9.2.1
   rxdart: ^0.28.0
+  clock: ^1.1.2
 
 dependency_overrides:
   media_kit:

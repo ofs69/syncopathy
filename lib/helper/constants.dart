@@ -27,6 +27,10 @@ Color get successColor => Colors.green.shade500;
 /// tone so it never reads as the deliberate green of a park the user chose.
 Color get autoHomeColor => Colors.lightBlue.shade400;
 
+/// Manual control has the device. Warm, against the blues and greens of what
+/// happens by itself, because it means the user is the one moving it.
+Color get manualColor => Colors.orange.shade400;
+
 BoxDecoration stdBoxShadow() => BoxDecoration(
   color: Colors.transparent,
   boxShadow: [

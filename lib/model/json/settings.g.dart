@@ -35,6 +35,17 @@ Settings _$SettingsFromJson(Map<String, dynamic> json) => Settings(
   homeMoveDurationMs:
       (json['homeMoveDurationMs'] as num?)?.toInt() ??
       HomeTarget.defaultMoveDurationMs,
+  manualSpeedPercent:
+      (json['manualSpeedPercent'] as num?)?.toInt() ??
+      ManualControl.defaultSpeedPercent,
+  manualZoneLow: (json['manualZoneLow'] as num?)?.toInt() ?? 0,
+  manualZoneHigh: (json['manualZoneHigh'] as num?)?.toInt() ?? 100,
+  manualBalance: (json['manualBalance'] as num?)?.toInt() ?? 0,
+  manualHoldLowMs: (json['manualHoldLowMs'] as num?)?.toInt() ?? 0,
+  manualHoldHighMs: (json['manualHoldHighMs'] as num?)?.toInt() ?? 0,
+  manualVariation: (json['manualVariation'] as num?)?.toInt() ?? 0,
+  manualMatchScriptSpeed: json['manualMatchScriptSpeed'] as bool? ?? true,
+  manualReturnOnNewMedia: json['manualReturnOnNewMedia'] as bool? ?? false,
   funscriptGraphEnabled: json['funscriptGraphEnabled'] as bool? ?? true,
   hwdecMode: $enumDecodeNullable(
     _$HwdecModeEnumMap,
@@ -87,6 +98,15 @@ Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
   'autoReconnect': instance.autoReconnect,
   'autoHomeOnPause': instance.autoHomeOnPause,
   'homeMoveDurationMs': instance.homeMoveDurationMs,
+  'manualSpeedPercent': instance.manualSpeedPercent,
+  'manualZoneLow': instance.manualZoneLow,
+  'manualZoneHigh': instance.manualZoneHigh,
+  'manualBalance': instance.manualBalance,
+  'manualHoldLowMs': instance.manualHoldLowMs,
+  'manualHoldHighMs': instance.manualHoldHighMs,
+  'manualVariation': instance.manualVariation,
+  'manualMatchScriptSpeed': instance.manualMatchScriptSpeed,
+  'manualReturnOnNewMedia': instance.manualReturnOnNewMedia,
   'funscriptGraphEnabled': instance.funscriptGraphEnabled,
   'hwdecMode': _$HwdecModeEnumMap[instance.hwdecMode]!,
   'customShortcuts': instance.customShortcuts,
@@ -136,6 +156,20 @@ const _$SettingsJsonSchema = {
     'autoReconnect': {'type': 'boolean', 'default': false},
     'autoHomeOnPause': {'type': 'boolean', 'default': false},
     'homeMoveDurationMs': {'type': 'integer', 'default': 600},
+    'manualSpeedPercent': {
+      'type': 'integer',
+      'description':
+          'How manual strokes feel. That they were being made is never stored.',
+      'default': 20,
+    },
+    'manualZoneLow': {'type': 'integer', 'default': 0},
+    'manualZoneHigh': {'type': 'integer', 'default': 100},
+    'manualBalance': {'type': 'integer', 'default': 0},
+    'manualHoldLowMs': {'type': 'integer', 'default': 0},
+    'manualHoldHighMs': {'type': 'integer', 'default': 0},
+    'manualVariation': {'type': 'integer', 'default': 0},
+    'manualMatchScriptSpeed': {'type': 'boolean', 'default': true},
+    'manualReturnOnNewMedia': {'type': 'boolean', 'default': false},
     'funscriptGraphEnabled': {'type': 'boolean', 'default': true},
     'hwdecMode': {
       'enum': ['autoCopy', 'autoSafe', 'none'],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/model/home_target.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/json/settings.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 
@@ -120,6 +122,50 @@ class SettingsModel {
   /// [homeDeviceEnabled] itself — a fresh start comes up at [HomeTarget.low].
   final Signal<HomeTarget> homeTarget = signal(HomeTarget.low);
 
+  /// Manual control of the device, an alternative to the script. The settings
+  /// of its strokes persist, but a fresh start always follows the script.
+  final ManualControl manual = ManualControl();
+
+  /// What commands the device right now. Home Mode overrides both sources, and
+  /// releasing it hands the device back to whichever was chosen.
+  late final ReadonlySignal<DeviceDriver> deviceDriver = computed(
+    () => homeDeviceEnabled.value
+        ? DeviceDriver.home
+        : manual.active.value
+        ? DeviceDriver.manual
+        : DeviceDriver.script,
+  );
+
+  /// The strokes manual control sends: the panel's settings held to the slew
+  /// rate limit and turned over by [invert], as a processed script would be.
+  late final ReadonlySignal<ManualStroke> manualStroke = computed(() {
+    final (:low, :high) = manual.zone.value;
+    final inverted = invert.value;
+    final slewLimit = slewMaxRateOfChange.value;
+    var speedLimit = ManualControl.maxSpeed;
+    if (slewLimit > 0) {
+      // The limit is of the whole slide, the speed of the stroke range on it.
+      final range = math.max(1, (max.value - min.value).abs()) / 100;
+      speedLimit = math.min(speedLimit, slewLimit / range);
+    }
+    final balance = manual.balance.value / 100;
+    final holdLowMs = manual.holdLowMs.value;
+    final holdHighMs = manual.holdHighMs.value;
+    return ManualStroke(
+      low: inverted ? 100 - high : low,
+      high: inverted ? 100 - low : high,
+      speed: math.min(
+        speedLimit,
+        ManualControl.speedAt(manual.speedPercent.value),
+      ),
+      speedLimit: speedLimit,
+      balance: inverted ? -balance : balance,
+      holdLowMs: inverted ? holdHighMs : holdLowMs,
+      holdHighMs: inverted ? holdLowMs : holdHighMs,
+      variation: manual.variation.value / 100,
+    );
+  });
+
   VoidCallback? _saveEffectDispose;
 
   /// The single source of truth for which fields persist: each binding copies
@@ -191,6 +237,51 @@ class SettingsModel {
         HomeTarget.maxMoveDurationMs,
       ),
       () => _entity.homeMoveDurationMs = homeMoveDurationMs.value,
+    ),
+    EntityBinding(
+      () => manual.setSpeedPercent(_entity.manualSpeedPercent),
+      () => _entity.manualSpeedPercent = manual.speedPercent.value,
+    ),
+    EntityBinding(
+      () => manual.setZone(_entity.manualZoneLow, _entity.manualZoneHigh),
+      () {
+        final (:low, :high) = manual.zone.value;
+        _entity.manualZoneLow = low;
+        _entity.manualZoneHigh = high;
+      },
+    ),
+    EntityBinding(
+      () => manual.balance.value = _entity.manualBalance.clamp(
+        -ManualControl.maxBalance,
+        ManualControl.maxBalance,
+      ),
+      () => _entity.manualBalance = manual.balance.value,
+    ),
+    EntityBinding(
+      () => manual.holdLowMs.value = _entity.manualHoldLowMs.clamp(
+        0,
+        ManualControl.maxHoldMs,
+      ),
+      () => _entity.manualHoldLowMs = manual.holdLowMs.value,
+    ),
+    EntityBinding(
+      () => manual.holdHighMs.value = _entity.manualHoldHighMs.clamp(
+        0,
+        ManualControl.maxHoldMs,
+      ),
+      () => _entity.manualHoldHighMs = manual.holdHighMs.value,
+    ),
+    EntityBinding(
+      () => manual.variation.value = _entity.manualVariation.clamp(0, 100),
+      () => _entity.manualVariation = manual.variation.value,
+    ),
+    EntityBinding(
+      () => manual.matchScriptSpeed.value = _entity.manualMatchScriptSpeed,
+      () => _entity.manualMatchScriptSpeed = manual.matchScriptSpeed.value,
+    ),
+    EntityBinding(
+      () => manual.returnOnNewMedia.value = _entity.manualReturnOnNewMedia,
+      () => _entity.manualReturnOnNewMedia = manual.returnOnNewMedia.value,
     ),
     EntityBinding(
       () => funscriptGraphEnabled.value = _entity.funscriptGraphEnabled,

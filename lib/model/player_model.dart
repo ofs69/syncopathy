@@ -13,6 +13,7 @@ import 'package:syncopathy/model/funscript.dart';
 import 'package:syncopathy/model/json/buttplug_backend_settings.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/model/json/handy_native_web_backend_settings.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
@@ -24,6 +25,7 @@ import 'package:syncopathy/player/handy_native_hsp_web_backend.dart';
 import 'package:syncopathy/player/lan/handy_lan_stub.dart'
     if (dart.library.io) 'package:syncopathy/player/lan/handy_lan_backend.dart'
     as lan;
+import 'package:syncopathy/player/manual_motion.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/player_backend.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
@@ -140,7 +142,95 @@ class PlayerModel with EffectDispose {
         untracked(() async => await _updateBackend(backendType, _batteryModel));
       }),
       _autoHomeOnPauseEffect(),
+      _returnOnNewMediaEffect(),
+      effect(() {
+        // A device that comes back must not start moving by itself.
+        if (!deviceConnected.value) {
+          untracked(() => manual.running.value = false);
+        }
+      }),
     ]);
+  }
+
+  VoidCallback _returnOnNewMediaEffect() {
+    String? previous;
+    return effect(() {
+      final path = _session.value.currentMedia.value?.mediaPath;
+      if (path == null || path == previous) return;
+      previous = path;
+      untracked(() {
+        if (manual.returnOnNewMedia.value) returnToScript();
+      });
+    });
+  }
+
+  ManualControl get manual => _settings.manual;
+
+  late final ReadonlySignal<bool> deviceConnected = computed(
+    () => playerBackend.value?.connected.value ?? false,
+  );
+
+  /// How fast the script has been moving the device over the last few seconds,
+  /// or null when the device is idle.
+  double? _scriptSpeed() {
+    final script = currentlyOpen.value?.funscript.processedActions.value;
+    if (script == null ||
+        timeSource.paused.value ||
+        !deviceConnected.value ||
+        _settings.deviceDriver.value != DeviceDriver.script) {
+      return null;
+    }
+    return ManualMotion.recentSpeed(
+      script,
+      timeSource.currentSmoothMs + _settings.offsetMs.value,
+      timeSource.playbackSpeed.value,
+    );
+  }
+
+  /// Puts the device under manual control. While a script is moving it, the
+  /// strokes carry on at the script's speed; an idle device waits for
+  /// [startManual].
+  void takeManualControl() => untracked(() {
+    if (manual.active.value) return;
+    final speed = _scriptSpeed();
+    batch(() {
+      if (speed != null && manual.matchScriptSpeed.value) {
+        manual.matchSpeed(speed);
+      }
+      manual.running.value = speed != null;
+      manual.source.value = MotionSource.manual;
+    });
+  });
+
+  /// Gives the device back to the script.
+  void returnToScript() => batch(() {
+    manual.source.value = MotionSource.script;
+    manual.running.value = false;
+  });
+
+  void toggleManualControl() =>
+      manual.active.peek() ? returnToScript() : takeManualControl();
+
+  /// Sets the strokes going, releasing a device that Home Mode has parked.
+  void startManual() => untracked(() {
+    if (!deviceConnected.value) return;
+    batch(() {
+      manual.source.value = MotionSource.manual;
+      manual.running.value = true;
+      _settings.homeDeviceEnabled.value = false;
+    });
+  });
+
+  void pauseManual() => manual.running.value = false;
+
+  /// Only while manual control is on, so that a stray key press cannot set the
+  /// device moving.
+  void startOrPauseManual() {
+    if (!manual.active.peek()) return;
+    final moving =
+        manual.running.peek() &&
+        _settings.deviceDriver.peek() == DeviceDriver.manual;
+    moving ? pauseManual() : startManual();
   }
 
   /// Parks the device while playback is paused and releases it on resume, as
@@ -154,7 +244,9 @@ class PlayerModel with EffectDispose {
   VoidCallback _autoHomeOnPauseEffect() {
     return effect(() {
       final autoHomeOnPause = _settings.autoHomeOnPause.value;
-      final paused = timeSource.paused.value;
+      // Under manual control the device does not stand still with the video, so
+      // there is nothing to park.
+      final paused = timeSource.paused.value && !manual.active.value;
       final homeEnabled = _settings.homeDeviceEnabled.value;
 
       untracked(() {

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -28,6 +29,22 @@ class PreviousTrackIntent extends Intent {
 
 class ToggleHomeModeIntent extends Intent {
   const ToggleHomeModeIntent();
+}
+
+class ToggleManualIntent extends Intent {
+  const ToggleManualIntent();
+}
+
+class StartOrPauseManualIntent extends Intent {
+  const StartOrPauseManualIntent();
+}
+
+/// Moves the speed and the zone of manual strokes by a number of steps.
+class AdjustManualIntent extends Intent {
+  const AdjustManualIntent({this.speed = 0, this.zone = 0});
+
+  final int speed;
+  final int zone;
 }
 
 class GlobalShortcutManager extends ShortcutManager {
@@ -83,14 +100,18 @@ class _GlobalShortcutsState extends State<GlobalShortcuts> {
     final videoPlayer = context.read<VideoPlayer>();
     final activeSession = context.read<ActivePlaybackSession>();
     final settingsModel = context.read<SettingsModel>();
+    final playerModel = context.read<PlayerModel>();
 
     return SignalBuilder(
       builder: (context) {
         final customShortcuts = settingsModel.customShortcuts.value;
 
-        ShortcutActivator getActivator(AppShortcut shortcut) {
+        ShortcutActivator getActivator(
+          AppShortcut shortcut, {
+          bool repeats = true,
+        }) {
           return (customShortcuts[shortcut.id] ?? shortcut.defaultBinding)
-              .toActivator();
+              .toActivator(repeats: repeats);
         }
 
         _shortcutManager.shortcuts = <ShortcutActivator, Intent>{
@@ -106,6 +127,11 @@ class _GlobalShortcutsState extends State<GlobalShortcuts> {
           },
           getActivator(ShortcutDefinitions.toggleHomeMode):
               const ToggleHomeModeIntent(),
+          // Holding these down must not switch the device back and forth.
+          getActivator(ShortcutDefinitions.toggleManual, repeats: false):
+              const ToggleManualIntent(),
+          getActivator(ShortcutDefinitions.startOrPauseManual, repeats: false):
+              const StartOrPauseManualIntent(),
         };
 
         return Shortcuts.manager(
@@ -146,6 +172,94 @@ class _GlobalShortcutsState extends State<GlobalShortcuts> {
               ToggleHomeModeIntent: CallbackAction<ToggleHomeModeIntent>(
                 onInvoke: (intent) => settingsModel.homeDeviceEnabled.value =
                     !settingsModel.homeDeviceEnabled.value,
+              ),
+              ToggleManualIntent: CallbackAction<ToggleManualIntent>(
+                onInvoke: (intent) {
+                  playerModel.toggleManualControl();
+                  return null;
+                },
+              ),
+              StartOrPauseManualIntent:
+                  CallbackAction<StartOrPauseManualIntent>(
+                    onInvoke: (intent) {
+                      playerModel.startOrPauseManual();
+                      return null;
+                    },
+                  ),
+            },
+            child: widget.child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The keys that steer manual strokes.
+///
+/// Apart from [GlobalShortcuts] because they are arrow keys, which the app
+/// itself uses to move the focus. These have to sit below it to be asked first,
+/// and only exist while they have something to steer: under manual control, on
+/// the pages that show it.
+class ManualShortcuts extends StatefulWidget {
+  const ManualShortcuts({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ManualShortcuts> createState() => _ManualShortcutsState();
+}
+
+class _ManualShortcutsState extends State<ManualShortcuts> {
+  final GlobalShortcutManager _shortcutManager = GlobalShortcutManager();
+
+  static const Map<AppShortcut, Intent> _intents = {
+    ShortcutDefinitions.manualFaster: AdjustManualIntent(speed: 1),
+    ShortcutDefinitions.manualSlower: AdjustManualIntent(speed: -1),
+    ShortcutDefinitions.manualZoneUp: AdjustManualIntent(zone: 1),
+    ShortcutDefinitions.manualZoneDown: AdjustManualIntent(zone: -1),
+  };
+
+  @override
+  void dispose() {
+    _shortcutManager.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.read<SettingsModel>();
+    final manual = settings.manual;
+
+    return SignalBuilder(
+      builder: (context) {
+        final page = activePageIndex.value;
+        final custom = settings.customShortcuts.value;
+        final enabled =
+            manual.active.value &&
+            (page == playerPageIndex || page == manualPageIndex);
+        _shortcutManager.shortcuts = {
+          if (enabled)
+            for (final MapEntry(key: shortcut, value: intent)
+                in _intents.entries)
+              (custom[shortcut.id] ?? shortcut.defaultBinding).toActivator():
+                  intent,
+        };
+
+        return Shortcuts.manager(
+          manager: _shortcutManager,
+          child: Actions(
+            actions: {
+              AdjustManualIntent: CallbackAction<AdjustManualIntent>(
+                onInvoke: (intent) {
+                  manual
+                    ..setSpeedPercent(
+                      manual.speedPercent.value +
+                          intent.speed * ManualControl.step,
+                    )
+                    ..shiftZone(intent.zone * ManualControl.step);
+                  return null;
+                },
               ),
             },
             child: widget.child,

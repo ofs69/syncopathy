@@ -12,6 +12,16 @@
   - External mode is the default. It opens `mpv` in a separate window that you can move freely.
   - Embedded mode shows the `mpv` video inside the `Video Player` tab instead of opening a separate window.
 
+# Manual control
+  - Use the hand icon next to the play button to move the device yourself. The video keeps playing, and the device carries on from where it is.
+  - Taking over from a playing script keeps its speed. If the device was standing still, it waits until you press **Start**.
+  - Set the speed and depth in the panel beside the video. The **Manual** tab has the same controls and more: how evenly the strokes go up and down, rests at either end, and variation.
+  - Tap the script icon beside it to switch back at any time, or tap the orange hand icon in the top bar. The device rejoins the video at its current position.
+  - Press **M** to switch, **S** to start or pause, **Up** and **Down** for speed, and **Left** and **Right** to move the depth. You can change these shortcuts in Settings.
+  - The keys work while the Syncopathy window has the focus. With the external player, click back into Syncopathy first.
+  - Without a video, select **Control manually** on the empty player.
+  - The device never starts by itself after it reconnects or after a restart.
+
 # Connecting your device
   - Choose one of four device backends.
   - If you use The Handy, choose Handy HSP (Bluetooth or Web).

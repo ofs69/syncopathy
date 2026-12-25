@@ -1,0 +1,359 @@
+import 'dart:math';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:signals/signals.dart';
+import 'package:syncopathy/custom_app_bar.dart';
+import 'package:syncopathy/global_shortcuts.dart';
+import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
+import 'package:syncopathy/manual_page.dart';
+import 'package:syncopathy/model/battery_model.dart';
+import 'package:syncopathy/model/manual_control.dart';
+import 'package:syncopathy/model/player_model.dart';
+import 'package:syncopathy/model/playlist_model.dart';
+import 'package:syncopathy/model/settings_model.dart';
+import 'package:syncopathy/model/timesource_model.dart';
+import 'package:syncopathy/notification_feed.dart';
+import 'package:syncopathy/player/playback_session.dart';
+import 'package:syncopathy/player/video_player.dart';
+import 'package:syncopathy/simple/file_status.dart';
+import 'package:syncopathy/video_player_page.dart';
+
+import 'support/fake_hsp_device.dart';
+import 'support/fake_playback_session.dart';
+import 'support/hsp_rig.dart' show mediaNamed;
+
+class _Player extends FakePlaybackSession implements VideoPlayer {
+  @override
+  final Signal<PlaylistModel> currentPlaylist = signal(PlaylistModel([]));
+  @override
+  final Signal<double> volume = signal(50.0);
+  @override
+  bool get embeddedPlayer => true;
+  @override
+  bool get ownsPlayback => true;
+  @override
+  Widget buildVideoSurface() => const SizedBox.expand();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The shell of the app around one page, with a connected device.
+class _App {
+  _App() {
+    getIt.registerSingleton<VideoPlayer>(player);
+    active = ActivePlaybackSession(player);
+    model = PlayerModel(
+      settings,
+      TimesourceModel.fromSession(active.session),
+      active.session,
+      battery,
+    );
+  }
+
+  final player = _Player();
+  final settings = SettingsModel()..embeddedVideoPlayer.value = true;
+  final battery = BatteryModel();
+  late final ActivePlaybackSession active;
+  late final PlayerModel model;
+  late FakeHspBackend backend;
+
+  ManualControl get manual => settings.manual;
+
+  Future<void> show(
+    WidgetTester tester,
+    Widget page, {
+    Size size = const Size(1280, 800),
+  }) async {
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<VideoPlayer>.value(value: player),
+          Provider.value(value: active),
+          Provider.value(value: settings),
+          Provider.value(value: model),
+          Provider.value(value: battery),
+          ChangeNotifierProvider(create: (_) => AlertManager()),
+        ],
+        child: GlobalShortcuts(
+          child: MaterialApp(
+            theme: ThemeData(brightness: Brightness.dark),
+            builder: (context, child) => ManualShortcuts(child: child!),
+            home: Scaffold(
+              appBar: const CustomAppBar(widgetTitle: 'Syncopathy'),
+              body: page,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // In place of the unconnected backend the model has made for itself.
+    backend = FakeHspBackend(
+      device: FakeHspDevice(random: Random(1)),
+      timesource: model.timeSource,
+      currentlyOpen: model.currentlyOpen,
+      settingsModel: settings,
+    );
+    model.playerBackend.value = backend;
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+}
+
+void main() {
+  late _App app;
+
+  setUp(() {
+    syncopathySimpleMode = true;
+    activePageIndex.value = playerPageIndex;
+    app = _App();
+  });
+
+  tearDown(() async {
+    app.model.dispose();
+    await getIt.reset();
+    syncopathySimpleMode = false;
+    activePageIndex.value = mediaPageIndex;
+  });
+
+  Future<void> close(WidgetTester tester) async {
+    app.manual.running.value = false;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  }
+
+  testWidgets('is reachable without any media', (tester) async {
+    await app.show(tester, const VideoPlayerPage());
+    await tester.tap(find.text('Control manually'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleEmptyPlayer), findsNothing);
+    expect(find.byType(ManualPanel).hitTestable(), findsOneWidget);
+    expect(app.manual.running.value, isFalse, reason: 'waits to be started');
+
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(app.manual.running.value, isTrue);
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(app.manual.running.value, isFalse);
+
+    // Without a video there is nothing to clear the view of.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Start').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byType(ManualChip));
+    await tester.pumpAndSettle();
+    expect(app.manual.active.value, isFalse);
+    expect(find.byType(ManualPanel), findsNothing);
+    expect(find.byType(SimpleEmptyPlayer), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the switch swaps sources and the panel sets the strokes', (
+    tester,
+  ) async {
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    await app.show(tester, const VideoPlayerPage());
+    await tester.tap(find.byTooltip('Take manual control (M)'));
+    await tester.pumpAndSettle();
+    expect(app.manual.source.value, MotionSource.manual);
+
+    // Upright sliders: up is more.
+    final before = app.manual.speedPercent.value;
+    final speed = find.descendant(
+      of: find.byType(ManualPanel),
+      matching: find.byType(Slider),
+    );
+    await tester.dragFrom(
+      tester.getCenter(speed) + const Offset(0, 40),
+      const Offset(0, -80),
+    );
+    await tester.pump();
+    expect(app.manual.speedPercent.value, greaterThan(before));
+
+    final zone = tester.getRect(
+      find.descendant(
+        of: find.byType(ManualPanel),
+        matching: find.byType(RangeSlider),
+      ),
+    );
+    await tester.dragFrom(
+      zone.topCenter + const Offset(0, 24),
+      const Offset(0, 60),
+    );
+    await tester.pump();
+    expect(app.manual.zone.value.low, 0);
+    expect(app.manual.zone.value.high, lessThan(80));
+
+    await tester.tap(find.byTooltip('Return to the script (M)'));
+    await tester.pumpAndSettle();
+    expect(app.manual.source.value, MotionSource.script);
+    await close(tester);
+  });
+
+  testWidgets('a tap on the panel is not a tap on the video', (tester) async {
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    await app.show(tester, const VideoPlayerPage());
+    app.model.takeManualControl();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Depth'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Depth').hitTestable(), findsOneWidget);
+
+    // It leaves with the other controls, and a shortcut brings it back.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Depth').hitTestable(), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Depth').hitTestable(), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('keys steer manual control, and only then', (tester) async {
+    await app.show(tester, const VideoPlayerPage());
+    final manual = app.manual..setZone(20, 60);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.keyS);
+    expect(manual.speedPercent.value, ManualControl.defaultSpeedPercent);
+    expect(manual.running.value, isFalse);
+
+    await press(LogicalKeyboardKey.keyM);
+    expect(manual.active.value, isTrue);
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.arrowUp);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(manual.speedPercent.value, ManualControl.defaultSpeedPercent + 5);
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(manual.zone.value, (low: 25, high: 65));
+    await press(LogicalKeyboardKey.keyS);
+    expect(manual.running.value, isTrue);
+    await press(LogicalKeyboardKey.keyS);
+    expect(manual.running.value, isFalse);
+
+    // On other pages the arrows are the app's own again; M works everywhere.
+    activePageIndex.value = manualPageIndex + 1;
+    await tester.pump();
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(manual.speedPercent.value, ManualControl.defaultSpeedPercent + 5);
+
+    // Holding M is one press.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyM);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyM);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyM);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyM);
+    expect(manual.active.value, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('cannot be started without a device', (tester) async {
+    await app.show(tester, const ManualPage());
+    app.backend.connected.value = false;
+    app.model.takeManualControl();
+    await tester.pumpAndSettle();
+    expect(find.text('No device connected'), findsOneWidget);
+    await tester.tap(find.text('Start'), warnIfMissed: false);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    expect(app.manual.running.value, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('the tab and the panel show the same settings', (tester) async {
+    await app.show(tester, const ManualPage());
+    app.manual.setSpeedPercent(64);
+    await tester.pump();
+    expect(find.widgetWithText(TextField, '64'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'High'), '70');
+    await tester.enterText(find.widgetWithText(TextField, 'Low'), '65');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(app.manual.zone.value, (low: 60, high: 70));
+    expect(find.widgetWithText(TextField, '60'), findsOneWidget);
+
+    app.manual.variation.value = 40;
+    app.manual.balance.value = 30;
+    await tester.pump();
+    expect(find.textContaining('65% of the time'), findsOneWidget);
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    expect(app.manual.variation.value, 0);
+    expect(app.manual.balance.value, 0);
+    expect(app.manual.speedPercent.value, 64);
+    await close(tester);
+  });
+
+  testWidgets('arrow keys stay with a text field that has the focus', (
+    tester,
+  ) async {
+    activePageIndex.value = manualPageIndex;
+    await app.show(tester, const ManualPage());
+    app.model.takeManualControl();
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextField, 'High'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    expect(app.manual.zone.value, (low: 0, high: 100));
+    expect(app.manual.active.value, isTrue);
+    await close(tester);
+  });
+
+  // From the smallest the desktop window can be. Phones only get the web
+  // version, which has its own test of the controls.
+  for (final size in const [
+    Size(1920, 1080),
+    Size(1280, 720),
+    Size(800, 600),
+  ]) {
+    testWidgets('fits a window of $size', (tester) async {
+      app.player.currentMedia.value = mediaNamed('clip');
+      app.player.duration.value = 60;
+      app.model.takeManualControl();
+      await app.show(tester, const VideoPlayerPage(), size: size);
+      expect(tester.takeException(), isNull);
+      final start = tester.getRect(find.byType(ManualRunButton));
+      expect((Offset.zero & size).contains(start.topLeft), isTrue);
+      expect((Offset.zero & size).contains(start.bottomRight), isTrue);
+      expect(find.text('Start').hitTestable(), findsOneWidget);
+
+      await app.show(tester, const ManualPage(), size: size);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  }
+
+  testWidgets('moving the mouse over the panel keeps it up', (tester) async {
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    await app.show(tester, const VideoPlayerPage());
+    app.model.takeManualControl();
+    await tester.pump(const Duration(milliseconds: 300));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    final centre = tester.getCenter(find.byType(ManualPanel));
+    await mouse.addPointer(location: centre);
+    for (var i = 0; i < 8; i++) {
+      await mouse.moveTo(centre + Offset(i.isEven ? 3 : 0, 0));
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Depth').hitTestable(), findsOneWidget);
+    await close(tester);
+  });
+}

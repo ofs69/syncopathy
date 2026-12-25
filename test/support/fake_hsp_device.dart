@@ -21,11 +21,18 @@ class FakeHspDevice implements IHspCommands {
     required this.random,
     this.minLatencyMs = 20,
     this.maxLatencyMs = 150,
+    this.compensatesLatency = false,
   });
 
   final Random random;
   final int minLatencyMs;
   final int maxLatencyMs;
+
+  /// Whether the clock allows for the time a command took to arrive, as the
+  /// Handy does with the server time sent along. Off, it lags by that much.
+  final bool compensatesLatency;
+
+  int _delaySince(int sentAt) => compensatesLatency ? _nowMs - sentAt : 0;
 
   /// What the backend reads as `hspStateAdapter`.
   final Signal<HspStateAdapter?> reported = signal(null);
@@ -166,7 +173,14 @@ class FakeHspDevice implements IHspCommands {
     _send(
       'add(${copy.length}, flush: $flush, ${copy.first.at}..${copy.last.at})',
       () {
-        if (flush) this.points.clear();
+        if (flush) {
+          this.points.clear();
+          // Seen on a real Handy: replacing the points stops playback, and it
+          // takes another play command to go on.
+          if (playState == HspStateAdapterPlayState.hspStatePlaying) {
+            playState = HspStateAdapterPlayState.hspStateStopped;
+          }
+        }
         this.points.addAll(copy);
         _tail = tailPointStreamIndex ?? this.points.length - 1;
         _threshold = tailPointThreshold ?? 0;
@@ -184,15 +198,18 @@ class FakeHspDevice implements IHspCommands {
     required double playbackRate,
     required bool loop,
     required bool pauseOnStarving,
-  }) => _send('play($startTime)', () {
-    if (playState == HspStateAdapterPlayState.hspStateNotInitialized) return;
-    playState = HspStateAdapterPlayState.hspStatePlaying;
-    currentTime = startTime;
-    _fractionalMs = 0;
-    this.playbackRate = playbackRate;
-    this.loop = loop;
-    this.pauseOnStarving = pauseOnStarving;
-  });
+  }) {
+    final sentAt = _nowMs;
+    _send('play($startTime)', () {
+      if (playState == HspStateAdapterPlayState.hspStateNotInitialized) return;
+      playState = HspStateAdapterPlayState.hspStatePlaying;
+      currentTime = startTime + (_delaySince(sentAt) * playbackRate).round();
+      _fractionalMs = 0;
+      this.playbackRate = playbackRate;
+      this.loop = loop;
+      this.pauseOnStarving = pauseOnStarving;
+    });
+  }
 
   @override
   void hspResume() => _send('resume', () {
@@ -207,12 +224,15 @@ class FakeHspDevice implements IHspCommands {
   });
 
   @override
-  void hspCurrentTimeSet({required int currentTime, required double filter}) =>
-      _send('timeSet($currentTime)', () {
-        // Firmware 4.4 treats zero as the default half correction.
-        final weight = filter == 0 ? 0.5 : filter;
-        this.currentTime += ((currentTime - this.currentTime) * weight).round();
-      });
+  void hspCurrentTimeSet({required int currentTime, required double filter}) {
+    final sentAt = _nowMs;
+    _send('timeSet($currentTime)', () {
+      // Firmware 4.4 treats zero as the default half correction.
+      final weight = filter == 0 ? 0.5 : filter;
+      final target = currentTime + (_delaySince(sentAt) * playbackRate).round();
+      this.currentTime += ((target - this.currentTime) * weight).round();
+    });
+  }
 
   @override
   void hspStop() => _send('stop', () {

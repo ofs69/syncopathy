@@ -1,0 +1,189 @@
+import 'dart:math';
+
+import 'package:signals/signals.dart';
+import 'package:syncopathy/funscript_algo.dart';
+
+/// Where the device's motion comes from.
+enum MotionSource {
+  /// The funscript of the open media, on the media's clock.
+  script,
+
+  /// Up-and-down strokes the user steers by hand, on a clock of their own.
+  manual,
+}
+
+/// What is commanding the device right now: the chosen [MotionSource], unless
+/// Home Mode has parked the device over the top of it.
+enum DeviceDriver { script, manual, home }
+
+/// The strokes manual control asks for, in the same 0-100 positions a processed
+/// funscript uses.
+class ManualStroke {
+  const ManualStroke({
+    required this.low,
+    required this.high,
+    required this.speed,
+    this.speedLimit = ManualControl.maxSpeed,
+    this.balance = 0,
+    this.holdLowMs = 0,
+    this.holdHighMs = 0,
+    this.variation = 0,
+  }) : assert(low < high),
+       assert(speed > 0),
+       assert(balance > -1 && balance < 1),
+       assert(variation >= 0 && variation <= 1);
+
+  final int low;
+  final int high;
+
+  /// Positions per second, averaged over the way up and the way down.
+  final double speed;
+
+  /// What neither way may exceed, whatever the [balance] and [variation] ask.
+  final double speedLimit;
+
+  /// How unevenly the time is shared: above 0 the way up is the slower one,
+  /// below 0 the way down.
+  final double balance;
+
+  /// How long to rest at either end.
+  final int holdLowMs;
+  final int holdHighMs;
+
+  /// How far strokes may differ from one another, from 0 to 1.
+  final double variation;
+
+  int holdMs({required bool upper}) => upper ? holdHighMs : holdLowMs;
+
+  /// How long the device needs to travel [distance]. Never less than the motor
+  /// can do, so the rhythm shown is the rhythm felt.
+  double secondsFor(num distance, {required bool upward, double pace = 1}) => [
+    distance / (speed * pace) * (upward ? 1 + balance : 1 - balance),
+    distance / speedLimit,
+    FunscriptAlgorithms.kinematicMinTime(distance.toDouble()),
+  ].reduce(max);
+
+  /// Full up-and-down strokes per minute.
+  double get strokesPerMinute {
+    final distance = high - low;
+    return 60 /
+        (secondsFor(distance, upward: true) +
+            secondsFor(distance, upward: false) +
+            (holdLowMs + holdHighMs) / 1000);
+  }
+
+  Object get _values =>
+      (low, high, speed, speedLimit, balance, holdLowMs, holdHighMs, variation);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ManualStroke && other._values == _values;
+
+  @override
+  int get hashCode => _values.hashCode;
+
+  @override
+  String toString() => 'ManualStroke$_values';
+}
+
+/// The state behind the manual control panel, the Manual tab, the shortcuts and
+/// the device backends.
+///
+/// How the strokes feel is stored with the settings. Whether they are being
+/// made is not: neither a restart nor a reconnect may set the device moving, so
+/// [source] and [running] live for the session only, and [running] is cleared
+/// whenever the connection is lost.
+class ManualControl {
+  /// The slowest motion the motor can sustain and the fastest manual control
+  /// asks for, in positions per second: the ends of the speed slider.
+  static const double minSpeed = FunscriptAlgorithms.minSpeed;
+  static const double maxSpeed = 500;
+
+  /// Narrower than this is a buzz rather than a stroke.
+  static const int minZoneWidth = 10;
+
+  /// How far one key press moves the speed or the zone.
+  static const int step = 5;
+
+  static const int defaultSpeedPercent = 20;
+
+  /// Bounds of [balance]. Beyond this the quick way hits the motor's limits
+  /// long before the slow one gets interesting.
+  static const int maxBalance = 60;
+  static const int maxHoldMs = 1000;
+
+  final Signal<MotionSource> source = signal(MotionSource.script);
+
+  /// Whether manual strokes are being sent. Only meaningful while [active].
+  final Signal<bool> running = signal(false);
+
+  /// Position of the speed slider, 0-100.
+  final Signal<int> speedPercent = signal(defaultSpeedPercent);
+
+  /// The part of the stroke range to move in.
+  final Signal<({int low, int high})> zone = signal((low: 0, high: 100));
+
+  /// How the time is shared between the two ways, in percent: above 0 the way up
+  /// is slower, below 0 the way down.
+  final Signal<int> balance = signal(0);
+
+  /// How long to rest at either end of the zone, in milliseconds.
+  final Signal<int> holdLowMs = signal(0);
+  final Signal<int> holdHighMs = signal(0);
+
+  /// How much strokes vary in length and pace, 0-100.
+  final Signal<int> variation = signal(0);
+
+  /// Whether taking over from a playing script keeps its speed. Otherwise the
+  /// strokes go straight to the speed that is set.
+  final Signal<bool> matchScriptSpeed = signal(true);
+
+  /// Whether opening another video hands the device back to the script.
+  final Signal<bool> returnOnNewMedia = signal(false);
+
+  late final ReadonlySignal<bool> active = computed(
+    () => source.value == MotionSource.manual,
+  );
+
+  static double speedAt(int percent) =>
+      minSpeed + (maxSpeed - minSpeed) * percent / 100;
+
+  void setSpeedPercent(int percent) =>
+      speedPercent.value = percent.clamp(0, 100);
+
+  /// Moves the slider to where it asks for [speed].
+  void matchSpeed(double speed) => setSpeedPercent(
+    ((speed - minSpeed) / (maxSpeed - minSpeed) * 100).round(),
+  );
+
+  /// Sets both ends of the zone. When they come closer than [minZoneWidth], the
+  /// end that moved is the one that stops.
+  void setZone(int low, int high) {
+    final previous = zone.value;
+    low = low.clamp(0, 100 - minZoneWidth);
+    high = high.clamp(minZoneWidth, 100);
+    if (high - low < minZoneWidth) {
+      if (high == previous.high) {
+        low = high - minZoneWidth;
+      } else {
+        high = low + minZoneWidth;
+      }
+    }
+    zone.value = (low: low, high: high);
+  }
+
+  /// Slides the zone along the stroke range, keeping its width.
+  void shiftZone(int offset) {
+    final (:low, :high) = zone.value;
+    final shift = offset.clamp(-low, 100 - high);
+    zone.value = (low: low + shift, high: high + shift);
+  }
+
+  /// Back to plain, even strokes, leaving speed and zone as they are.
+  void resetShape() => batch(() {
+    balance.value = 0;
+    holdLowMs.value = 0;
+    holdHighMs.value = 0;
+    variation.value = 0;
+  });
+}
