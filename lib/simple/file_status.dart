@@ -85,6 +85,12 @@ class SimpleEmptyPlayer extends StatelessWidget {
                       icon: const Icon(Icons.folder_open),
                       label: const Text('Open files'),
                     ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: model.takeManualControl,
+                      icon: const Icon(Icons.swipe_vertical),
+                      label: const Text('Control manually'),
+                    ),
                     if (script != null) ...[
                       const SizedBox(height: 8),
                       TextButton(

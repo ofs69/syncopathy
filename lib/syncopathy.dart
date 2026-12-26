@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/custom_app_bar.dart';
+import 'package:syncopathy/global_shortcuts.dart';
 import 'package:syncopathy/help_page.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
+import 'package:syncopathy/manual_page.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store_web.dart';
@@ -36,6 +39,7 @@ class Syncopathy extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
+      builder: (context, child) => ManualShortcuts(child: child!),
       home: const SyncopathyHomePage(title: 'Syncopathy'),
     );
   }
@@ -176,6 +180,12 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       mediaOnly: false,
     ),
     _NavItem(
+      icon: Icons.swipe_vertical_outlined,
+      selectedIcon: Icons.swipe_vertical,
+      label: 'Manual',
+      mediaOnly: false,
+    ),
+    _NavItem(
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings,
       label: 'Settings',
@@ -278,10 +288,16 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
             Expanded(
               child: Stack(
                 children: [
-                  PageContent(
-                    selectedIndex: selectedIndex,
-                    onPageChanged: (index) => _selectedIndex = index,
-                    pageController: _pageController,
+                  NotificationListener<OpenManualTab>(
+                    onNotification: (_) {
+                      _onTabChanged(manualPageIndex);
+                      return true;
+                    },
+                    child: PageContent(
+                      selectedIndex: selectedIndex,
+                      onPageChanged: (index) => _selectedIndex = index,
+                      pageController: _pageController,
+                    ),
                   ),
                   // Portrait has no rail to host the trailing status, so float
                   // the thumbnail-generation indicator over the page instead.
@@ -366,6 +382,7 @@ class _PageContentState extends State<PageContent> {
     final List<Widget> pages = [
       if (withMedia) media_library.mediaPage(),
       const VideoPlayerPage(),
+      const ManualPage(),
       const SettingsPage(),
       const HelpPage(),
     ];

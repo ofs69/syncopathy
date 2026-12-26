@@ -13,6 +13,7 @@ import 'package:syncopathy/model/funscript.dart';
 import 'package:syncopathy/model/json/buttplug_backend_settings.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
 import 'package:syncopathy/model/json/handy_native_web_backend_settings.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/timesource_model.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
@@ -24,6 +25,8 @@ import 'package:syncopathy/player/handy_native_hsp_web_backend.dart';
 import 'package:syncopathy/player/lan/handy_lan_stub.dart'
     if (dart.library.io) 'package:syncopathy/player/lan/handy_lan_backend.dart'
     as lan;
+import 'package:syncopathy/player/manual_motion.dart';
+import 'package:syncopathy/player/manual_rehearsal.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/player_backend.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
@@ -140,7 +143,114 @@ class PlayerModel with EffectDispose {
         untracked(() async => await _updateBackend(backendType, _batteryModel));
       }),
       _autoHomeOnPauseEffect(),
+      _returnOnNewMediaEffect(),
+      effect(() {
+        // A device that comes back must not start moving by itself, and one
+        // that connects while there was none has yet to be started.
+        final connected = deviceConnected.value;
+        untracked(() {
+          if (connected) {
+            manual.rehearsing.value = false;
+            manual.trace.clear();
+          } else {
+            manual.running.value = false;
+          }
+        });
+      }),
+      ...ManualRehearsal(
+        settings: _settings,
+        timesource: timeSource,
+        script: () => currentlyOpen.value?.funscript.processedActions.value,
+        deviceConnected: deviceConnected,
+      ).effects(),
     ]);
+  }
+
+  VoidCallback _returnOnNewMediaEffect() {
+    String? previous;
+    return effect(() {
+      final path = _session.value.currentMedia.value?.mediaPath;
+      if (path == null || path == previous) return;
+      previous = path;
+      untracked(() {
+        if (manual.returnOnNewMedia.value) returnToScript();
+      });
+    });
+  }
+
+  ManualControl get manual => _settings.manual;
+
+  late final ReadonlySignal<bool> deviceConnected = computed(
+    () => playerBackend.value?.connected.value ?? false,
+  );
+
+  /// How fast the script has been moving the device over the last few seconds,
+  /// or null when it is not. Without a device, how fast it would have.
+  double? _scriptSpeed() {
+    final script = currentlyOpen.value?.funscript.processedActions.value;
+    if (script == null ||
+        timeSource.paused.value ||
+        _settings.deviceDriver.value != DeviceDriver.script) {
+      return null;
+    }
+    return ManualMotion.recentSpeed(
+      script,
+      timeSource.currentSmoothMs + _settings.offsetMs.value,
+      timeSource.playbackSpeed.value,
+    );
+  }
+
+  /// Puts the device under manual control. While a script is moving it, the
+  /// strokes carry on at the script's speed; an idle device waits for
+  /// [startManual].
+  void takeManualControl() => untracked(() {
+    if (manual.active.value) return;
+    final speed = _scriptSpeed();
+    manual.trace.clear();
+    batch(() {
+      if (speed != null && manual.matchScriptSpeed.value) {
+        manual.matchSpeed(speed);
+      }
+      if (speed != null) _setMoving();
+      manual.source.value = MotionSource.manual;
+    });
+  });
+
+  /// Gives the device back to the script.
+  void returnToScript() => batch(() {
+    manual.source.value = MotionSource.script;
+    pauseManual();
+  });
+
+  void toggleManualControl() =>
+      manual.active.peek() ? returnToScript() : takeManualControl();
+
+  void _setMoving() =>
+      (deviceConnected.value ? manual.running : manual.rehearsing).value = true;
+
+  /// Sets the strokes going, releasing a device that Home Mode has parked.
+  /// Without a device they only show in the graph.
+  void startManual() => untracked(() {
+    batch(() {
+      manual.source.value = MotionSource.manual;
+      _setMoving();
+      _settings.homeDeviceEnabled.value = false;
+    });
+  });
+
+  void pauseManual() => batch(() {
+    manual.running.value = false;
+    manual.rehearsing.value = false;
+  });
+
+  /// Only while manual control is on, so that a stray key press cannot set the
+  /// device moving.
+  void startOrPauseManual() {
+    if (!manual.active.peek()) return;
+    final moving =
+        manual.moving.peek() &&
+        _settings.deviceDriver.peek() == DeviceDriver.manual;
+    moving ? pauseManual() : startManual();
   }
 
   /// Parks the device while playback is paused and releases it on resume, as
@@ -154,7 +264,9 @@ class PlayerModel with EffectDispose {
   VoidCallback _autoHomeOnPauseEffect() {
     return effect(() {
       final autoHomeOnPause = _settings.autoHomeOnPause.value;
-      final paused = timeSource.paused.value;
+      // Under manual control the device does not stand still with the video, so
+      // there is nothing to park.
+      final paused = timeSource.paused.value && !manual.active.value;
       final homeEnabled = _settings.homeDeviceEnabled.value;
 
       untracked(() {

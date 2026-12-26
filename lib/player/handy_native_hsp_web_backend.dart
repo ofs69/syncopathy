@@ -14,6 +14,13 @@ class HandyNativeHspWebBackend extends HandyWebBackendBase
     effectAdd(addEffects());
   }
 
+  // Every change is a request to a rate-limited server and takes longer to get
+  // to the device.
+  @override
+  Duration get manualUpdateInterval => const Duration(milliseconds: 500);
+  @override
+  Duration get manualLead => const Duration(milliseconds: 600);
+
   @override
   Future<void> tryConnect() async {
     await super.tryConnect();

@@ -35,6 +35,17 @@ Settings _$SettingsFromJson(Map<String, dynamic> json) => Settings(
   homeMoveDurationMs:
       (json['homeMoveDurationMs'] as num?)?.toInt() ??
       HomeTarget.defaultMoveDurationMs,
+  manual: json['manual'] == null
+      ? const ManualSettings()
+      : ManualSettings.fromJson(json['manual'] as Map<String, dynamic>),
+  manualPresets:
+      (json['manualPresets'] as List<dynamic>?)
+          ?.map((e) => ManualPreset.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+  manualPresetId: json['manualPresetId'] as String?,
+  manualMatchScriptSpeed: json['manualMatchScriptSpeed'] as bool? ?? true,
+  manualReturnOnNewMedia: json['manualReturnOnNewMedia'] as bool? ?? false,
   funscriptGraphEnabled: json['funscriptGraphEnabled'] as bool? ?? true,
   hwdecMode: $enumDecodeNullable(
     _$HwdecModeEnumMap,
@@ -87,9 +98,16 @@ Map<String, dynamic> _$SettingsToJson(Settings instance) => <String, dynamic>{
   'autoReconnect': instance.autoReconnect,
   'autoHomeOnPause': instance.autoHomeOnPause,
   'homeMoveDurationMs': instance.homeMoveDurationMs,
+  'manual': instance.manual.toJson(),
+  'manualPresets': instance.manualPresets.map((e) => e.toJson()).toList(),
+  'manualPresetId': instance.manualPresetId,
+  'manualMatchScriptSpeed': instance.manualMatchScriptSpeed,
+  'manualReturnOnNewMedia': instance.manualReturnOnNewMedia,
   'funscriptGraphEnabled': instance.funscriptGraphEnabled,
   'hwdecMode': _$HwdecModeEnumMap[instance.hwdecMode]!,
-  'customShortcuts': instance.customShortcuts,
+  'customShortcuts': instance.customShortcuts.map(
+    (k, e) => MapEntry(k, e.toJson()),
+  ),
   'hereSphereEnabled': instance.hereSphereEnabled,
   'hereSpherePort': instance.hereSpherePort,
   'hereSphereBindAddress': instance.hereSphereBindAddress,
@@ -136,6 +154,19 @@ const _$SettingsJsonSchema = {
     'autoReconnect': {'type': 'boolean', 'default': false},
     'autoHomeOnPause': {'type': 'boolean', 'default': false},
     'homeMoveDurationMs': {'type': 'integer', 'default': 600},
+    'manual': {
+      r'$ref': r'#/$defs/ManualSettings',
+      'description':
+          'How manual strokes feel. That they were being made is never stored.',
+    },
+    'manualPresets': {
+      'type': 'array',
+      'items': {r'$ref': r'#/$defs/ManualPreset'},
+      'default': [],
+    },
+    'manualPresetId': {'type': 'string'},
+    'manualMatchScriptSpeed': {'type': 'boolean', 'default': true},
+    'manualReturnOnNewMedia': {'type': 'boolean', 'default': false},
     'funscriptGraphEnabled': {'type': 'boolean', 'default': true},
     'hwdecMode': {
       'enum': ['autoCopy', 'autoSafe', 'none'],
@@ -181,6 +212,30 @@ const _$SettingsJsonSchema = {
     'hereSpherePasswordHash': {'type': 'string', 'default': ''},
   },
   r'$defs': {
+    'ManualSettings': {
+      'type': 'object',
+      'properties': {
+        'speedPercent': {'type': 'integer', 'default': 20},
+        'zoneLow': {'type': 'integer', 'default': 0},
+        'zoneHigh': {'type': 'integer', 'default': 100},
+        'balance': {'type': 'integer', 'default': 0},
+        'holdLowMs': {'type': 'integer', 'default': 0},
+        'holdHighMs': {'type': 'integer', 'default': 0},
+        'lengthVariation': {'type': 'integer', 'default': 0},
+        'paceVariation': {'type': 'integer', 'default': 0},
+        'balanceVariation': {'type': 'integer', 'default': 0},
+        'holdVariation': {'type': 'integer', 'default': 0},
+      },
+    },
+    'ManualPreset': {
+      'type': 'object',
+      'properties': {
+        'id': {'type': 'string'},
+        'name': {'type': 'string'},
+        'settings': {r'$ref': r'#/$defs/ManualSettings'},
+      },
+      'required': ['id', 'name', 'settings'],
+    },
     'ShortcutBinding': {
       'type': 'object',
       'properties': {

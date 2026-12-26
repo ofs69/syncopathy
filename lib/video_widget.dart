@@ -11,6 +11,7 @@ import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/helper/throttler.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -64,7 +65,22 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
           widget.showSettings.value = false;
         }
       }),
+      _showManualChangesEffect(context.read<SettingsModel>()),
     ]);
+  }
+
+  /// Brings the panel up when a shortcut changes something on it, which would
+  /// otherwise go unseen over a playing video.
+  VoidCallback _showManualChangesEffect(SettingsModel settings) {
+    var first = true;
+    return effect(() {
+      settings.manual.source.value;
+      settings.manual.moving.value;
+      settings.manual.settings.value;
+      settings.manual.presets.activeId.value;
+      if (!first) untracked(_onPointerActivity);
+      first = false;
+    });
   }
 
   @override
@@ -94,13 +110,18 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     return Material(
       child: SignalBuilder(
         builder: (context) {
+          final manual = settings.manual.active.value;
           final showControls =
               widget.showControls.value ||
               widget.showSettings.value ||
-              !settings.embeddedVideoPlayer.value;
+              !settings.embeddedVideoPlayer.value ||
+              // There is no video to clear the view of.
+              (manual && player.currentMedia.value == null);
           final showSettings = widget.showSettings.value;
           final empty =
-              syncopathySimpleMode && player.currentMedia.value == null;
+              syncopathySimpleMode &&
+              player.currentMedia.value == null &&
+              !manual;
           final expanded =
               widget.isFullscreen || WebPlayerLayout.isExpanded(context);
           final videoSurface = widget.player.buildVideoSurface();
@@ -169,6 +190,8 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                                   settings,
                                   showSettings: showSettings,
                                   showControls: showControls,
+                                  showManualPanel: manual && !showSettings,
+                                  expanded: expanded,
                                   displayWidth: display.width,
                                 ),
                               ),
@@ -211,15 +234,30 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     SettingsModel settings, {
     required bool showSettings,
     required bool showControls,
+    required bool showManualPanel,
+    required bool expanded,
     required double displayWidth,
   }) {
     return Column(
       children: [
         Expanded(
           flex: 10,
-          child: SettingsOverlay(
-            showSettings: showSettings,
-            child: ScriptPlayerSettings(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              SettingsOverlay(
+                showSettings: showSettings,
+                child: ScriptPlayerSettings(),
+              ),
+              if (showManualPanel)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _fading(
+                    visible: showControls,
+                    child: ManualPanel(showDetailsButton: !expanded),
+                  ),
+                ),
+            ],
           ),
         ),
         // A SignalBuilder rather than a plain read: this column is built from
@@ -249,25 +287,28 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                 )
               : const SizedBox.shrink(),
         ),
-        // Hidden only from sight and the mouse: a screen reader still finds and
-        // operates them.
-        AnimatedOpacity(
-          opacity: showControls ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 200),
-          alwaysIncludeSemantics: true,
-          child: _PointerTransparent(
-            transparent: !showControls,
-            child: VideoControls(
-              showFunscriptGraph: widget.showFunscriptGraph,
-              showSettings: widget.showSettings,
-              onFullscreenToggle: () =>
-                  _onFullscreenToggle(context, player, settings),
-            ),
+        _fading(
+          visible: showControls,
+          child: VideoControls(
+            showFunscriptGraph: widget.showFunscriptGraph,
+            showSettings: widget.showSettings,
+            onFullscreenToggle: () =>
+                _onFullscreenToggle(context, player, settings),
           ),
         ),
       ],
     );
   }
+
+  /// Hides [child] only from sight and the mouse: a screen reader still finds
+  /// and operates it.
+  Widget _fading({required bool visible, required Widget child}) =>
+      AnimatedOpacity(
+        opacity: visible ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 200),
+        alwaysIncludeSemantics: true,
+        child: _PointerTransparent(transparent: !visible, child: child),
+      );
 
   Future<void> _onFullscreenToggle(
     BuildContext context,
@@ -304,13 +345,24 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
     return Container(
       padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 0.0),
       decoration: stdBoxShadow(),
-      child: ScrollingGraph(
-        currentlyOpen: currentlyOpen,
-        videoPosition: session.smoothPosition,
-        viewDuration: settings.funscriptGraphViewDuration,
-        playbackRate: session.playbackSpeed,
-        strokeRange: settings.minMaxRange,
-      ),
+      child: settings.manual.active.value
+          ? GraphZoom(
+              viewDuration: settings.funscriptGraphViewDuration,
+              child: ManualGraph(
+                manual: settings.manual,
+                stroke: settings.manualStroke,
+                strokeRange: settings.minMaxRange,
+                viewDuration: settings.funscriptGraphViewDuration,
+              ),
+            )
+          : ScrollingGraph(
+              currentlyOpen: currentlyOpen,
+              videoPosition: session.smoothPosition,
+              viewDuration: settings.funscriptGraphViewDuration,
+              playbackRate: session.playbackSpeed,
+              strokeRange: settings.minMaxRange,
+              handover: settings.manual.trace.handover,
+            ),
     );
   }
 

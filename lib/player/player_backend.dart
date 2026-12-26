@@ -6,9 +6,12 @@ import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/funscript.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/timesource_model.dart';
+import 'package:syncopathy/player/manual_command_feed.dart';
+import 'package:syncopathy/player/manual_motion.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 
 class ActionBuffer {
@@ -123,18 +126,159 @@ class CommandPacket {
   final int deviceMaxPos;
   final int deviceMinPos;
 
-  int get logicalMoveToPos => actualMoveToPos.clamp(deviceMinPos, deviceMaxPos);
+  /// Sent as it is, because it was timed for this very moment. Script moves are
+  /// derived anew on every frame and go through a filter for repeats and moves
+  /// the motor cannot follow.
+  final bool immediate;
+
+  int get logicalMoveToPos => immediate
+      // The zone is a part of the stroke range, so it is scaled into it. Cutting
+      // it off would leave the device waiting at the edge of the range.
+      ? (deviceMinPos + actualMoveToPos * (deviceMaxPos - deviceMinPos) / 100)
+            .round()
+      : actualMoveToPos.clamp(deviceMinPos, deviceMaxPos);
 
   CommandPacket(
     this.actualMoveToPos,
     this.moveOverTimeMs,
     this.deviceMaxPos,
-    this.deviceMinPos,
-  );
+    this.deviceMinPos, {
+    this.immediate = false,
+  });
 }
 
 mixin CommandPacketBackend on ICommandBackendBase {
-  void Function() commandEffect(
+  /// How long the device takes to come to rest when manual control pauses.
+  static const int _haltMs = 100;
+
+  ReadonlySignal<bool> get connected;
+
+  ManualCommandFeed? _manualFeed;
+
+  /// Everything that moves the device: the script and Home Mode on one side,
+  /// manual control on the other.
+  List<void Function()> commandEffects(
+    TimesourceModel timesource,
+    SettingsModel settingsModel,
+    ReadonlySignal<List<FunscriptAction>?> currentActions,
+  ) => [
+    _manualEffect(timesource, settingsModel, currentActions),
+    effect(() {
+      final stroke = settingsModel.manualStroke.value;
+      untracked(() => _manualFeed?.update(stroke));
+    }),
+    _scriptEffect(timesource, settingsModel, currentActions),
+    () {
+      if (_manualFeed case final feed?) {
+        settingsModel.manual.trace.stop(feed.position, stroke: feed.strokeNow);
+        feed.dispose();
+        _manualFeed = null;
+      }
+    },
+  ];
+
+  void Function() _manualEffect(
+    TimesourceModel timesource,
+    SettingsModel settingsModel,
+    ReadonlySignal<List<FunscriptAction>?> currentActions,
+  ) {
+    final trace = settingsModel.manual.trace;
+    var previous = DeviceDriver.script;
+    int? restingPosition;
+
+    void move(int position, int durationMs) => updateCommand(
+      CommandPacket(
+        position,
+        durationMs,
+        settingsModel.max.value,
+        settingsModel.min.value,
+        immediate: true,
+      ),
+    );
+
+    return effect(() {
+      final driver = settingsModel.deviceDriver.value;
+      final running =
+          driver == DeviceDriver.manual && settingsModel.manual.running.value;
+      final isConnected = connected.value;
+      untracked(() {
+        if (!isConnected) {
+          if (_manualFeed case final feed?) {
+            trace.stop(feed.position, stroke: feed.strokeNow);
+            feed.dispose();
+            _manualFeed = null;
+          }
+          // Whatever connects next may be anywhere.
+          restingPosition = null;
+          previous = driver;
+          return;
+        }
+        final script = currentActions.value;
+        final scriptPlaying =
+            previous == DeviceDriver.script &&
+            script != null &&
+            !timesource.paused.value;
+        final scriptTime =
+            timesource.currentSmoothMs + settingsModel.offsetMs.value;
+
+        if (_manualFeed case final feed?) {
+          restingPosition = feed.position.round();
+          trace.stop(restingPosition!, stroke: feed.strokeNow);
+          feed.dispose();
+          _manualFeed = null;
+          // There is no command to stop, but a move to where it already is
+          // comes to the same thing. The script or Home Mode sends its own.
+          if (driver == DeviceDriver.manual ||
+              script == null ||
+              timesource.paused.value) {
+            move(restingPosition!, _haltMs);
+          } else if (driver == DeviceDriver.script) {
+            // The script's next move sets off from where the last one ended.
+            trace.handBack(
+              now: scriptTime,
+              rate: timesource.playbackSpeed.value,
+              path: const [],
+              resumeAfter: scriptTime,
+            );
+          }
+        } else if (scriptPlaying) {
+          restingPosition = ManualMotion.positionAt(script, scriptTime).round();
+          if (driver == DeviceDriver.manual && !running) {
+            move(restingPosition!, _haltMs);
+          }
+        } else if (previous == DeviceDriver.home) {
+          restingPosition = settingsModel.homeTarget.value.position;
+        }
+
+        if (running) {
+          final feed = _manualFeed = ManualCommandFeed(
+            move: (position, durationMs) {
+              move(position, durationMs);
+              if (_manualFeed case final feed?) {
+                trace.plan(feed.points, feed.nowMs, 1, next: feed.next);
+              }
+            },
+            stroke: settingsModel.manualStroke.value,
+            motion: ManualMotion(
+              drift: trace.drift,
+              firstStroke: trace.next.stroke,
+            ),
+          );
+          if (scriptPlaying) {
+            trace.takeOver(script, scriptTime, timesource.playbackSpeed.value);
+            feed.takeOver(script, scriptTime);
+          } else {
+            feed.start(restingPosition);
+          }
+        } else if (driver == DeviceDriver.manual && restingPosition != null) {
+          trace.stop(restingPosition!);
+        }
+        previous = driver;
+      });
+    });
+  }
+
+  void Function() _scriptEffect(
     TimesourceModel timesource,
     SettingsModel settingsModel,
     ReadonlySignal<List<FunscriptAction>?> currentActions,
@@ -146,10 +290,11 @@ mixin CommandPacketBackend on ICommandBackendBase {
       final actions = currentActions.value;
       final isPaused = timesource.paused.value;
       final playbackSpeed = timesource.playbackSpeed.value;
-      final homeMode = settingsModel.homeDeviceEnabled.value;
+      final driver = settingsModel.deviceDriver.value;
       final homeTarget = settingsModel.homeTarget.value;
 
-      if (homeMode) {
+      if (driver == DeviceDriver.manual) return;
+      if (driver == DeviceDriver.home) {
         untracked(() {
           updateCommand(
             CommandPacket(
@@ -189,6 +334,10 @@ mixin CommandPacketBackend on ICommandBackendBase {
 
   int _lastCommandPosition = -1;
 
+  /// Set after a manual move. The script's next one has to go out even when it
+  /// leads to the same place, because it gets there at a time of its own.
+  bool _repeatPosition = false;
+
   // Skip commands whose implied device speed (pos/s) exceeds this; the motor
   // cannot honour them and they only cause jitter.
   // TODO: make this a user setting.
@@ -204,8 +353,17 @@ mixin CommandPacketBackend on ICommandBackendBase {
     required bool shouldSend,
   }) {
     if (!shouldSend) return;
+    if (cmd.immediate) {
+      positionWithDuration(
+        (moveToPos / 100.0).clamp(0.0, 1.0),
+        cmd.moveOverTimeMs,
+      );
+      _lastCommandPosition = cmd.logicalMoveToPos;
+      _repeatPosition = true;
+      return;
+    }
     if (cmd.moveOverTimeMs > 0 &&
-        cmd.logicalMoveToPos != _lastCommandPosition) {
+        (_repeatPosition || cmd.logicalMoveToPos != _lastCommandPosition)) {
       final speed =
           (_lastCommandPosition - cmd.logicalMoveToPos).abs().toDouble() /
           (cmd.moveOverTimeMs / 1000.0);
@@ -215,6 +373,7 @@ mixin CommandPacketBackend on ICommandBackendBase {
         cmd.moveOverTimeMs,
       );
       _lastCommandPosition = cmd.logicalMoveToPos;
+      _repeatPosition = false;
     }
   }
 
