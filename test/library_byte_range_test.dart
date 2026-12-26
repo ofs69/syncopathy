@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:syncopathy/heresphere/byte_range.dart';
+import 'package:syncopathy/external_player/library/byte_range.dart';
 
 void main() {
   group('resolveRange', () {

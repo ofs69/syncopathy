@@ -133,6 +133,12 @@ class PlayerModel with EffectDispose {
             final actions = funscript.originalActions;
             if (actions.isNotEmpty) {
               final startTime = FunscriptAlgorithms.findFirstStroke(actions);
+              // Skipping ahead is the point. Someone already past the first
+              // stroke would be thrown back to it instead.
+              if (session.joinsMidPlayback &&
+                  session.rawPosition.value * 1000 >= startTime) {
+                return;
+              }
               session.seekTo(Duration(milliseconds: startTime));
             }
           }

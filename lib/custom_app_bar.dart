@@ -109,7 +109,7 @@ class CustomAppBarState extends State<CustomAppBar> {
           const SizedBox(width: 4),
         ],
         if (power != null) _buildPowerIndicator(context, power, compact),
-        if (!syncopathySimpleMode) media_library.hereSphereStatus(),
+        if (!syncopathySimpleMode) ...media_library.externalPlayerStatus(),
         if (!syncopathySimpleMode || power != null) const SizedBox(width: 4),
         ConnectionButton(compact: compact),
         if (!compact) const SizedBox(width: 4),

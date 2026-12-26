@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:signals/signals.dart';
-import 'package:syncopathy/heresphere/timestamp_protocol.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
 import 'package:syncopathy/logging.dart';
 
 /// How long the channel may go silent before its clock stops being trusted.
@@ -11,29 +11,33 @@ import 'package:syncopathy/logging.dart';
 /// reports before giving up. It is the fail-safe the device depends on: past
 /// this point nothing is correcting the extrapolated clock, and a stroker must
 /// not keep running on a guess.
-const Duration hereSphereStaleAfter = Duration(seconds: 4);
+const Duration deoVrStaleAfter = Duration(seconds: 4);
 
-/// Defaults for [HereSphereTimestampClient.initialReconnectDelay] and
-/// [HereSphereTimestampClient.maxReconnectDelay]: each failure doubles the gap
+/// Defaults for [DeoVrRemoteClient.initialReconnectDelay] and
+/// [DeoVrRemoteClient.maxReconnectDelay]: each failure doubles the gap
 /// up to the ceiling, so a headset that is asleep is not hammered.
 const Duration _initialReconnectDelay = Duration(seconds: 1);
 const Duration _maxReconnectDelay = Duration(seconds: 15);
 
 /// Shortest gap between two nudged retries.
 ///
-/// [HereSphereTimestampClient.retryNow] is called from the media server's
+/// [DeoVrRemoteClient.retryNow] is called from the media server's
 /// request path, which can be busy — a headset streaming video makes range
 /// requests throughout. This is what keeps a channel that cannot connect from
 /// being retried once per request.
 const Duration _nudgeFloor = Duration(seconds: 1);
 
-/// Client for HereSphere's DeoVR-compatible timestamp server.
+/// Client for the remote-control server DeoVR defined and other VR players
+/// implement, HereSphere among them.
 ///
 /// Supplies the periodic authoritative state that corrects the extrapolated
 /// clock, and — more importantly — the heartbeat that says the player is still
 /// there. Reconnects on its own, because a headset going to sleep and waking
 /// again is normal rather than an error.
-class HereSphereTimestampClient {
+class DeoVrRemoteClient {
+  /// What to call the player on the other end, in the log and in errors.
+  final String playerName;
+
   final Signal<bool> _socketConnected = signal(false);
 
   /// Whether a socket is currently open. Not the same as usable: a connection
@@ -56,13 +60,13 @@ class HereSphereTimestampClient {
   final Signal<String?> _lastError = signal(null);
   ReadonlySignal<String?> get lastError => _lastError;
 
-  final StreamController<HereSphereFrame> _frames =
-      StreamController<HereSphereFrame>.broadcast();
+  final StreamController<DeoVrFrame> _frames =
+      StreamController<DeoVrFrame>.broadcast();
 
   /// Decoded frames, in arrival order.
-  Stream<HereSphereFrame> get frames => _frames.stream;
+  Stream<DeoVrFrame> get frames => _frames.stream;
 
-  final HereSphereFrameDecoder _decoder = HereSphereFrameDecoder();
+  final DeoVrFrameDecoder _decoder = DeoVrFrameDecoder();
 
   /// Gap before the first reconnect, and the ceiling the doubling stops at.
   /// Injectable so a test can put a retry far enough out to prove that
@@ -70,7 +74,8 @@ class HereSphereTimestampClient {
   final Duration initialReconnectDelay;
   final Duration maxReconnectDelay;
 
-  HereSphereTimestampClient({
+  DeoVrRemoteClient({
+    required this.playerName,
     this.initialReconnectDelay = _initialReconnectDelay,
     this.maxReconnectDelay = _maxReconnectDelay,
   }) : _reconnectDelay = initialReconnectDelay;
@@ -83,7 +88,7 @@ class HereSphereTimestampClient {
   Duration _reconnectDelay;
 
   String? _host;
-  int _port = hereSphereDefaultTimestampPort;
+  int _port = deoVrRemoteDefaultPort;
 
   /// True between [start] and [stop]; a drop only reconnects while it is set.
   bool _wanted = false;
@@ -205,7 +210,7 @@ class HereSphereTimestampClient {
       _socketConnected.value = true;
       _lastError.value = null;
       _reconnectDelay = initialReconnectDelay;
-      Logger.info('HereSphere timestamp channel connected to $host:$_port');
+      Logger.info('$playerName timestamp channel connected to $host:$_port');
 
       _subscription = socket.listen(
         _onBytes,
@@ -215,7 +220,7 @@ class HereSphereTimestampClient {
       );
 
       _keepalive = Timer.periodic(
-        hereSphereKeepaliveInterval,
+        deoVrKeepaliveInterval,
         (_) => _sendKeepalive(),
       );
       _staleWatchdog = Timer.periodic(
@@ -245,7 +250,7 @@ class HereSphereTimestampClient {
       // No marker to resynchronise on, so the only safe move is to start the
       // connection over.
       Logger.warning(
-        'HereSphere timestamp channel desynchronised; reconnecting',
+        '$playerName timestamp channel desynchronised; reconnecting',
       );
       _onDisconnected('Malformed frame');
       return;
@@ -263,7 +268,7 @@ class HereSphereTimestampClient {
     final socket = _socket;
     if (socket == null) return;
     try {
-      socket.add(hereSphereKeepaliveFrame);
+      socket.add(deoVrKeepaliveFrame);
     } catch (e) {
       _onDisconnected('$e');
     }
@@ -278,7 +283,7 @@ class HereSphereTimestampClient {
     final socket = _socket;
     if (socket == null) return false;
     try {
-      socket.add(encodeHereSphereFrame(command));
+      socket.add(encodeDeoVrFrame(command));
       return true;
     } catch (e) {
       _onDisconnected('$e');
@@ -290,8 +295,8 @@ class HereSphereTimestampClient {
 
   bool setPaused(bool paused) => sendCommand({
     'playerState': paused
-        ? HereSpherePlayerState.paused.wireValue
-        : HereSpherePlayerState.playing.wireValue,
+        ? DeoVrPlayerState.paused.wireValue
+        : DeoVrPlayerState.playing.wireValue,
   });
 
   bool setSpeed(double speed) => sendCommand({'playbackSpeed': speed});
@@ -301,12 +306,12 @@ class HereSphereTimestampClient {
   void _checkFreshness() {
     final last = _lastFrameAt.value;
     final stale =
-        last == null || DateTime.now().difference(last) > hereSphereStaleAfter;
+        last == null || DateTime.now().difference(last) > deoVrStaleAfter;
     if (_fresh.value == !stale) return;
     _fresh.value = !stale;
     if (stale) {
       Logger.warning(
-        'HereSphere timestamp channel went quiet; the clock is no longer '
+        '$playerName timestamp channel went quiet; the clock is no longer '
         'trusted',
       );
     }
@@ -315,10 +320,10 @@ class HereSphereTimestampClient {
   void _onDisconnected(String? error) {
     if (_socket == null && !_socketConnected.value) return;
     if (error != null) {
-      Logger.warning('HereSphere timestamp channel lost: $error');
+      Logger.warning('$playerName timestamp channel lost: $error');
       _lastError.value = error;
     } else {
-      Logger.info('HereSphere timestamp channel closed by the player');
+      Logger.info('$playerName timestamp channel closed by the player');
     }
     _teardownConnection();
     _scheduleReconnect();
@@ -351,12 +356,12 @@ class HereSphereTimestampClient {
     _reconnectDelay = next > maxReconnectDelay ? maxReconnectDelay : next;
   }
 
-  static String _describe(Object error, String host, int port) {
+  String _describe(Object error, String host, int port) {
     if (error is SocketException) {
       if (_isRefused(error)) {
         // The one failure with a specific cause worth naming. Everything else
         // is a network problem; this one is almost always a switch that is off.
-        return 'Nothing is listening on $host:$port. HereSphere serves this '
+        return 'Nothing is listening on $host:$port. $playerName serves this '
             'connection itself, so its remote control has to be enabled in '
             'the headset — the address is right, the port is closed.';
       }

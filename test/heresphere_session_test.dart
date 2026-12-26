@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
 import 'package:syncopathy/heresphere/heresphere_event.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
+import 'package:syncopathy/external_player/library/published_library.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
 
 void main() {
@@ -139,7 +139,7 @@ void main() {
 
   group('HereSphereApi', () {
     const api = HereSphereApi('http://host:9678/hs/tok');
-    const entry = HereSphereEntry(
+    const entry = LibraryEntry(
       id: 'the-id',
       title: 'Clip',
       mediaPath: r'C:\media\secret folder\clip.mp4',
@@ -164,14 +164,14 @@ void main() {
     });
 
     test('identifiers are escaped into URLs', () {
-      const odd = HereSphereEntry(id: 'a/b c', title: 'x', mediaPath: 'x.mp4');
+      const odd = LibraryEntry(id: 'a/b c', title: 'x', mediaPath: 'x.mp4');
       expect(api.mediaUrl(odd.id), 'http://host:9678/hs/tok/media/a%2Fb%20c');
     });
 
     test('the index lists one URL per entry, per section', () {
       final body = api.index([
-        const HereSphereSection(name: 'Interactive', entries: [entry]),
-        const HereSphereSection(name: 'Empty', entries: []),
+        const LibrarySection(name: 'Interactive', entries: [entry]),
+        const LibrarySection(name: 'Empty', entries: []),
       ]);
       final sections = body['library'] as List;
       expect(sections, hasLength(2));

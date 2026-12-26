@@ -40,7 +40,7 @@ class Syncopathy extends StatelessWidget {
         ),
       ),
       builder: (context, child) => ManualShortcuts(child: child!),
-      home: const SyncopathyHomePage(title: 'Syncopathy'),
+      home: const AlertPopups(child: SyncopathyHomePage(title: 'Syncopathy')),
     );
   }
 }

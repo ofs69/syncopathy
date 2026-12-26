@@ -37,6 +37,10 @@ class Settings {
   @JsonKey(unknownEnumValue: HwdecMode.autoCopy)
   HwdecMode hwdecMode;
   Map<String, ShortcutBinding> customShortcuts = {};
+
+  /// At most one of this and [videoFrameVrEnabled] is on: `SettingsModel` holds
+  /// them as one choice. Stored apart so that an earlier version, which knows
+  /// only this one, still reads it.
   bool hereSphereEnabled;
   int hereSpherePort;
   String hereSphereBindAddress;
@@ -64,6 +68,17 @@ class Settings {
   /// and it travels in bug reports.
   String hereSphereUsername;
   String hereSpherePasswordHash;
+
+  bool videoFrameVrEnabled;
+  int videoFrameVrPort;
+  String videoFrameVrBindAddress;
+
+  /// The private part of the address VideoFrameVR opens the library at. Kept
+  /// readable, unlike [hereSpherePasswordHash], because the address has to be
+  /// shown again for every headset it is entered in.
+  String videoFrameVrAccessCode;
+  bool videoFrameVrAllowRemoteControl;
+  bool videoFrameVrDecorateThumbnails;
 
   static const String key = "MainAppSettings";
 
@@ -102,6 +117,12 @@ class Settings {
     this.hereSphereDecorateThumbnails = true,
     this.hereSphereUsername = 'syncopathy',
     this.hereSpherePasswordHash = '',
+    this.videoFrameVrEnabled = false,
+    this.videoFrameVrPort = 9679,
+    this.videoFrameVrBindAddress = '0.0.0.0',
+    this.videoFrameVrAccessCode = '',
+    this.videoFrameVrAllowRemoteControl = false,
+    this.videoFrameVrDecorateThumbnails = true,
   }) : hwdecMode = hwdecMode ?? HwdecMode.recommended,
        mediaPaths = List.of(mediaPaths),
        customShortcuts = Map.of(customShortcuts);

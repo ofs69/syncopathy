@@ -109,16 +109,16 @@ class _SettingsPageState extends State<SettingsPage> {
         title: 'Shortcuts',
         children: [_buildShortcutSettings(context)],
       ),
-      // Native only, and library only: it serves the indexed media library, so
-      // it has nothing to publish in simple mode.
+      // Native only, and library only: what plays in the headset is matched to
+      // the indexed media library, and simple mode has none.
       if (!kIsWeb && !syncopathySimpleMode)
         (context) => _buildSettingsCard(
           context,
-          title: 'HereSphere',
+          title: 'VR headset',
           subtitle:
-              'Stream this library to HereSphere while Syncopathy keeps '
-              'driving the device.',
-          children: [media_library.hereSphereSettings()],
+              'Watch in a headset while Syncopathy moves the device in time. '
+              '"Playing from" in the app bar shows which player it follows.',
+          children: [media_library.vrHeadsetSettings()],
         ),
       if (!kIsWeb)
         (context) => _buildSettingsCard(

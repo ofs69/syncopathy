@@ -32,7 +32,7 @@ void main() {
     local.currentMedia.value = media('two.mp4');
     expect(tab.value, 0);
     final remote = FakePlaybackSession();
-    active.takeOver(remote);
+    active.setClockOwner(remote);
     local.currentMedia.value = media('three.mp4');
     expect(tab.value, 0);
     remote.currentMedia.value = media('one.mp4');

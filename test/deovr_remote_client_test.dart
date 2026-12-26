@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:syncopathy/heresphere/timestamp_client.dart';
-import 'package:syncopathy/heresphere/timestamp_protocol.dart';
+import 'package:syncopathy/external_player/deovr_remote_client.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
 
 /// A stand-in for HereSphere's timestamp server: accepts one client, sends
 /// whatever the test tells it to, and records what came back.
@@ -40,7 +40,7 @@ class _FakePlayer {
   Future<Socket> get firstConnection => _connected.future;
 
   void send(Socket socket, Map<String, Object?> state) =>
-      socket.add(encodeHereSphereFrame(state));
+      socket.add(encodeDeoVrFrame(state));
 
   Future<void> close() async {
     for (final socket in connections) {
@@ -64,11 +64,11 @@ Future<void> waitFor(
 
 void main() {
   late _FakePlayer player;
-  late HereSphereTimestampClient client;
+  late DeoVrRemoteClient client;
 
   setUp(() async {
     player = await _FakePlayer.bind();
-    client = HereSphereTimestampClient();
+    client = DeoVrRemoteClient(playerName: 'HereSphere');
   });
 
   tearDown(() async {
@@ -77,7 +77,7 @@ void main() {
   });
 
   test('connects and reports state frames', () async {
-    final frames = <HereSphereFrame>[];
+    final frames = <DeoVrFrame>[];
     client.frames.listen(frames.add);
 
     client.start(host: '127.0.0.1', port: player.port);
@@ -91,7 +91,7 @@ void main() {
     });
     await waitFor(() => frames.isNotEmpty);
 
-    final snapshot = (frames.single as HereSphereStateFrame).snapshot;
+    final snapshot = (frames.single as DeoVrStateFrame).snapshot;
     expect(snapshot.currentTime, 42.0);
     expect(snapshot.isPlaying, isTrue);
     expect(client.healthy.value, isTrue);
@@ -147,7 +147,8 @@ void main() {
     // A backoff far longer than the test, so a connection arriving can only be
     // the nudge's doing and never a retry that happened to come due.
     await client.dispose();
-    client = HereSphereTimestampClient(
+    client = DeoVrRemoteClient(
+      playerName: 'HereSphere',
       initialReconnectDelay: const Duration(minutes: 5),
       maxReconnectDelay: const Duration(minutes: 5),
     );
@@ -207,7 +208,7 @@ void main() {
     // fail-safe exists for — an extrapolated clock with nothing correcting it.
     await waitFor(
       () => !client.healthy.value,
-      timeout: hereSphereStaleAfter + const Duration(seconds: 3),
+      timeout: deoVrStaleAfter + const Duration(seconds: 3),
     );
     expect(client.healthy.value, isFalse);
     expect(client.socketConnected.value, isTrue);
@@ -302,9 +303,9 @@ void main() {
       expect(client.seekTo(30.5), isTrue);
       await waitFor(() => player.received.length > 4);
 
-      final frames = HereSphereFrameDecoder().add(player.received);
+      final frames = DeoVrFrameDecoder().add(player.received);
       // Keepalives may be mixed in; the command is the one carrying state.
-      final states = frames.whereType<HereSphereStateFrame>().toList();
+      final states = frames.whereType<DeoVrStateFrame>().toList();
       expect(states, isNotEmpty);
       expect(states.first.snapshot.currentTime, 30.5);
     });
@@ -323,7 +324,7 @@ void main() {
     final closedPort = probe.port;
     await probe.close();
 
-    final client = HereSphereTimestampClient();
+    final client = DeoVrRemoteClient(playerName: 'HereSphere');
     addTearDown(client.dispose);
     client.start(host: '127.0.0.1', port: closedPort);
 
