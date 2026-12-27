@@ -134,8 +134,7 @@ class CommandPacket {
   int get logicalMoveToPos => immediate
       // The zone is a part of the stroke range, so it is scaled into it. Cutting
       // it off would leave the device waiting at the edge of the range.
-      ? (deviceMinPos + actualMoveToPos * (deviceMaxPos - deviceMinPos) / 100)
-            .round()
+      ? ManualStroke.devicePosition(actualMoveToPos, deviceMinPos, deviceMaxPos)
       : actualMoveToPos.clamp(deviceMinPos, deviceMaxPos);
 
   CommandPacket(

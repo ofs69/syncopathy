@@ -10,6 +10,7 @@ class ManualSettings {
     this.speedPercent = ManualControl.defaultSpeedPercent,
     this.zoneLow = 0,
     this.zoneHigh = 100,
+    this.smoothReversals = false,
     this.balance = 0,
     this.holdLowMs = 0,
     this.holdHighMs = 0,
@@ -25,6 +26,7 @@ class ManualSettings {
   final int speedPercent;
   final int zoneLow;
   final int zoneHigh;
+  final bool smoothReversals;
   final int balance;
   final int holdLowMs;
   final int holdHighMs;
@@ -39,6 +41,7 @@ class ManualSettings {
     speedPercent,
     zoneLow,
     zoneHigh,
+    smoothReversals,
     balance,
     holdLowMs,
     holdHighMs,

@@ -218,6 +218,7 @@ const _$SettingsJsonSchema = {
         'speedPercent': {'type': 'integer', 'default': 20},
         'zoneLow': {'type': 'integer', 'default': 0},
         'zoneHigh': {'type': 'integer', 'default': 100},
+        'smoothReversals': {'type': 'boolean', 'default': false},
         'balance': {'type': 'integer', 'default': 0},
         'holdLowMs': {'type': 'integer', 'default': 0},
         'holdHighMs': {'type': 'integer', 'default': 0},

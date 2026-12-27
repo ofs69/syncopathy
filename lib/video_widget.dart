@@ -254,7 +254,11 @@ class _VideoWidgetState extends State<VideoWidget> with EffectDispose {
                   alignment: Alignment.centerRight,
                   child: _fading(
                     visible: showControls,
-                    child: ManualPanel(showDetailsButton: !expanded),
+                    // Keep the panel's accessible hints without covering the video.
+                    child: TooltipVisibility(
+                      visible: false,
+                      child: ManualPanel(showDetailsButton: !expanded),
+                    ),
                   ),
                 ),
             ],

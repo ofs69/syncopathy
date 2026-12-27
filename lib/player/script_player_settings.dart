@@ -8,6 +8,7 @@ import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/handy_native_hsp_mixin.dart';
 import 'package:syncopathy/player/playback_session.dart';
+import 'package:syncopathy/player/shared_motion_settings.dart';
 import 'package:syncopathy/settings_overlay.dart';
 
 class ScriptPlayerSettings extends StatefulWidget {
@@ -20,6 +21,7 @@ class ScriptPlayerSettings extends StatefulWidget {
 class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
   @override
   Widget build(BuildContext context) {
+    final settings = context.read<SettingsModel>();
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: ConstrainedBox(
@@ -43,11 +45,11 @@ class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
                   title: 'Funscript',
                   children: [
                     _buildRdpEpsilonSettings(context),
-                    _buildSlewRateSettings(context),
+                    SlewRateEditor(settings: settings),
                     _buildFunscriptStats(context),
                     _buildIntensitySettings(context),
                     _buildPchipSmoothSettings(context),
-                    _buildInvertSettings(context),
+                    InvertEditor(settings: settings),
                     _buildRemapFullRangeSettings(context),
                   ],
                 );
@@ -55,7 +57,12 @@ class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
                 return SettingsOverlay.settingsCard(
                   width: 450,
                   title: 'Stroke Range',
-                  children: [_buildMinMaxSettings(context)],
+                  children: [
+                    const Text(
+                      'This range applies to both script playback and manual control.',
+                    ),
+                    StrokeRangeEditor(settings: settings),
+                  ],
                 );
               case 2:
                 return SettingsOverlay.settingsCard(
@@ -185,58 +192,6 @@ class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
     );
   }
 
-  Widget _buildSlewRateSettings(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-    return SignalBuilder(
-      builder: (context) {
-        final slewMaxRateOfChange = settings.slewMaxRateOfChange.value;
-        return Column(
-          children: [
-            SwitchListTile(
-              title: const Text('Slew Rate Limit'),
-              subtitle: const Text(
-                'Modify the funscript limiting the rate of change, preventing jerky movements. Measured in percent per second.',
-              ),
-              value: slewMaxRateOfChange >= 0,
-              onChanged: (value) {
-                settings.slewMaxRateOfChange.value = value ? 400 : -1;
-              },
-              secondary: const Icon(Icons.speed),
-              isThreeLine: true,
-            ),
-            if (slewMaxRateOfChange >= 0)
-              _buildSliderWithNumericInput(
-                context,
-                value: slewMaxRateOfChange,
-                min: 100,
-                max: 1000,
-                divisions: 90,
-                onChanged: (value) {
-                  settings.slewMaxRateOfChange.value = value;
-                },
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildInvertSettings(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-    return SignalBuilder(
-      builder: (context) => SwitchListTile(
-        title: const Text('Invert'),
-        subtitle: const Text('Inverts the funscript actions.'),
-        value: settings.invert.value,
-        onChanged: (value) {
-          settings.invert.value = value;
-        },
-        secondary: const Icon(Icons.swap_vert),
-        isThreeLine: true,
-      ),
-    );
-  }
-
   Widget _buildRemapFullRangeSettings(BuildContext context) {
     final settings = context.read<SettingsModel>();
     return SignalBuilder(
@@ -310,73 +265,6 @@ class _ScriptPlayerSettingsState extends State<ScriptPlayerSettings> {
                   settings.intensity.value = value / 100.0;
                 },
               ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildMinMaxSettings(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-
-    return SignalBuilder(
-      builder: (context) {
-        final currentRange = settings.minMaxRange.value;
-        return Column(
-          children: [
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                valueIndicatorColor: Theme.of(context).colorScheme.primary,
-              ),
-              child: RangeSlider(
-                values: currentRange,
-                min: 0,
-                max: 100,
-                divisions: 100,
-                labels: RangeLabels(
-                  settings.min.value.round().toString(),
-                  settings.max.value.round().toString(),
-                ),
-                onChanged: (values) {
-                  settings.min.value = values.start.toInt();
-                  settings.max.value = values.end.toInt();
-                },
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                Expanded(
-                  child: FocusNumericInput(
-                    label: 'Min',
-                    value: settings.min.value.toDouble(),
-                    min: 0,
-                    max: 100,
-                    onChanged: (value) {
-                      settings.min.value = value.toInt();
-                      if (settings.min.value > settings.max.value) {
-                        settings.max.value = settings.min.value;
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: FocusNumericInput(
-                    label: 'Max',
-                    value: settings.max.value.toDouble(),
-                    min: 0,
-                    max: 100,
-                    onChanged: (value) {
-                      settings.max.value = value.toInt();
-                      if (settings.max.value < settings.min.value) {
-                        settings.min.value = settings.max.value;
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
           ],
         );
       },

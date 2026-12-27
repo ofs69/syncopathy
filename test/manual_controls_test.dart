@@ -335,6 +335,214 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('the panel edits the shared range without changing depth', (
+    tester,
+  ) async {
+    app.settings.min.value = 20;
+    app.settings.max.value = 80;
+    app.model.takeManualControl();
+    await app.show(tester, const VideoPlayerPage());
+    await tester.tap(find.text('Device travel 20–80%'));
+    await tester.pumpAndSettle();
+    final dialog = find.widgetWithText(AlertDialog, 'Device limits');
+    expect(dialog, findsOneWidget);
+    for (final title in ['Stroke Range', 'Slew Rate Limit', 'Invert']) {
+      expect(
+        find.descendant(of: dialog, matching: find.text(title)),
+        findsOneWidget,
+      );
+    }
+    await tester.enterText(
+      find.descendant(
+        of: dialog,
+        matching: find.widgetWithText(TextField, 'Max'),
+      ),
+      '60',
+    );
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Done')));
+    await tester.pumpAndSettle();
+    expect(app.settings.max.value, 60);
+    expect(app.manual.zone.value, (low: 0, high: 100));
+    expect(find.text('Device travel 20–60%'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the Manual tab edits the shared slew limit and inversion', (
+    tester,
+  ) async {
+    app.manual
+      ..setZone(0, 60)
+      ..setSpeedPercent(100);
+    await app.show(tester, const ManualPage(), size: const Size(1280, 1100));
+    expect(find.textContaining('Device travel'), findsNothing);
+    expect(find.textContaining('Motor limit'), findsOneWidget);
+    await tester.tap(find.text('Device limits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Slew Rate Limit'));
+    await tester.pumpAndSettle();
+    expect(app.settings.manualStroke.value.speed, 400);
+    await tester.enterText(find.widgetWithText(TextField, '%/s'), '250');
+    await tester.pump();
+    await tester.tap(find.text('Invert'));
+    await tester.pumpAndSettle();
+    expect(app.settings.slewMaxRateOfChange.value, 250);
+    expect(app.settings.invert.value, isTrue);
+    expect(app.settings.manualStroke.value.speed, 250);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Device travel 40–100%'), findsOneWidget);
+    expect(find.textContaining('Slew limit'), findsOneWidget);
+    expect(app.manual.zone.value, (low: 0, high: 60));
+    expect(app.manual.speedPercent.value, 100);
+
+    await tester.tap(find.text('Device limits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Slew Rate Limit'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '%/s'), findsNothing);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    app.settings.invert.value = false;
+    await tester.pump();
+    expect(find.textContaining('Slew limit'), findsNothing);
+    expect(find.textContaining('Device travel'), findsNothing);
+    expect(app.settings.manualStroke.value.speed, 600);
+    await close(tester);
+  });
+
+  testWidgets('shared settings fit a narrow player with the limit on', (
+    tester,
+  ) async {
+    // Measure wrapping with the same proportional typeface as the app.
+    await tester.runAsync(() async {
+      final loader = FontLoader('Roboto')
+        ..addFont(rootBundle.load('assets/fonts/Roboto.ttf'));
+      await loader.load();
+    });
+    app.settings.slewMaxRateOfChange.value = 1000;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 480);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider.value(value: app.settings),
+          Provider.value(value: app.model),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(fontFamily: 'Roboto'),
+          home: const Scaffold(
+            body: Center(child: ManualMotionSettingsButton()),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Device limits'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invert').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Invert'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(app.settings.invert.value, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('manual travel tracks depth, range and inversion', (
+    tester,
+  ) async {
+    await app.show(tester, const ManualPage());
+    expect(find.textContaining('Device travel'), findsNothing);
+    app.settings.min.value = 20;
+    app.settings.max.value = 80;
+    app.manual.setZone(0, 50);
+    await tester.pump();
+    expect(find.textContaining('Stroke range'), findsNothing);
+    expect(find.text('Device travel 20–50%'), findsOneWidget);
+    app.settings.invert.value = true;
+    await tester.pump();
+    expect(find.text('Device travel 50–80%'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Pause stays accessible while editing a limit', (tester) async {
+    app.settings.slewMaxRateOfChange.value = 400;
+    app.model.takeManualControl();
+    await app.show(tester, const VideoPlayerPage(), size: const Size(800, 600));
+    app.model.startManual();
+    await tester.pump();
+    await tester.tap(find.byType(ManualMotionSettingsButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final dialog = find.byType(AlertDialog);
+    await tester.tap(
+      find.descendant(
+        of: dialog,
+        matching: find.widgetWithText(TextField, '%/s'),
+      ),
+    );
+    await tester.pump();
+    expect(app.manual.running.value, isTrue);
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Pause')));
+    await tester.pump();
+    expect(app.manual.running.value, isFalse);
+    expect(dialog, findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(app.manual.running.value, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('the overlay explains the speed plateau only when limited', (
+    tester,
+  ) async {
+    app.settings.slewMaxRateOfChange.value = 400;
+    app.model.takeManualControl();
+    await app.show(tester, const VideoPlayerPage());
+    expect(find.text('43 strokes/min'), findsOneWidget);
+    for (final speed in [65, 100]) {
+      app.manual.setSpeedPercent(speed);
+      await tester.pump();
+      expect(find.text('120/min · Slew limit'), findsOneWidget);
+    }
+    app.settings.slewMaxRateOfChange.value = -1;
+    await tester.pump();
+    expect(find.text('124/min · Motor limit'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets(
+    'smooth reversals and boosted variation reset and recall together',
+    (tester) async {
+      await app.show(tester, const ManualPage(), size: const Size(1920, 1300));
+      expect(app.settings.manualStroke.value.smoothReversals, isFalse);
+      await tester.tap(find.text('Smooth reversals'));
+      await tester.pump();
+      expect(app.settings.manualStroke.value.smoothReversals, isTrue);
+      final sliders = tester
+          .widgetList<Slider>(find.byType(Slider))
+          .where((slider) => slider.max == 150);
+      expect(sliders, hasLength(4));
+      for (final slider in sliders) {
+        slider.onChanged!(150);
+      }
+      await tester.pump();
+      final stroke = app.settings.manualStroke.value;
+      expect(stroke.lengthVariation, 1.5);
+      expect(stroke.paceVariation, 1.5);
+      expect(stroke.balanceVariation, 1.5);
+      expect(stroke.holdVariation, 1.5);
+      expect(find.text('Up to 90% shorter.'), findsOneWidget);
+      app.manual.presets.add('Smooth');
+      app.manual.resetShape();
+      app.manual.resetVariation();
+      expect(app.manual.presets.modified.value, isTrue);
+      expect(app.settings.manualStroke.value.smoothReversals, isFalse);
+      app.manual.presets.choose(app.manual.presets.all.value.single);
+      expect(app.settings.manualStroke.value, stroke);
+      await close(tester);
+    },
+  );
+
   testWidgets('the tab and the panel show the same settings', (tester) async {
     await app.show(tester, const ManualPage());
     app.manual.setSpeedPercent(64);
@@ -453,6 +661,42 @@ void main() {
       await close(tester);
     });
   }
+
+  testWidgets('hovering over manual controls leaves the video clear', (
+    tester,
+  ) async {
+    app.player.currentMedia.value = mediaNamed('clip');
+    app.player.duration.value = 60;
+    app.manual.presets.add('Slow');
+    app.model.takeManualControl();
+    await app.show(tester, const VideoPlayerPage());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer();
+
+    Future<void> hover(Finder control) async {
+      await mouse.moveTo(tester.getCenter(control));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+
+    for (final (control, hint) in [
+      (find.text('Slow'), 'Choose a preset'),
+      (
+        find.text('Device limits'),
+        'Edit stroke range, slew rate limit and direction',
+      ),
+      (find.text('Start'), 'Start moving the device (S)'),
+      (find.byIcon(Icons.arrow_forward), 'More manual settings'),
+    ]) {
+      await hover(control);
+      expect(find.text(hint, findRichText: true), findsNothing);
+    }
+    const shortcut = 'Return to the script (M)';
+    await hover(find.byTooltip(shortcut));
+    expect(find.text(shortcut, findRichText: true), findsOneWidget);
+    await close(tester);
+  });
 
   testWidgets('moving the mouse over the panel keeps it up', (tester) async {
     app.player.currentMedia.value = mediaNamed('clip');

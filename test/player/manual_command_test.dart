@@ -156,6 +156,22 @@ void main() {
     });
   });
 
+  test('smooth reversals send intermediate moves and reach both ends', () {
+    withRig((async, rig) {
+      rig.manual
+        ..setZone(10, 90)
+        ..smoothReversals.value = true
+        ..setSpeedPercent(100);
+      rig.settings.slewMaxRateOfChange.value = 300;
+      rig.swap(MotionSource.manual, running: true);
+      rig.run(async, 3000);
+      final moves = rig.device.moves.skip(1);
+      expect(moves.first.pos, inExclusiveRange(10, 50));
+      expect(moves.map((move) => move.pos), containsAllInOrder([90, 10, 90]));
+      expect(moves.every((move) => move.ms >= 20), isTrue);
+    });
+  });
+
   test('is scaled into the stroke range instead of cut off by it', () {
     withRig((async, rig) {
       rig.settings.min.value = 20;

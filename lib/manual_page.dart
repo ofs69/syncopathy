@@ -259,15 +259,13 @@ class _StrokesCard extends StatelessWidget {
     final manual = settings.manual;
     return _Card(
       title: 'Strokes',
-      subtitle:
-          'Depth is a part of the stroke range set for the device. The slew '
-          'rate limit applies here too.',
-      action: ManualRhythm(style: Theme.of(context).textTheme.titleMedium),
+      action: const ManualMotionSettingsButton(),
       children: [
         SignalBuilder(
           builder: (context) => _ValueRow(
             icon: Icons.speed,
             title: 'Speed',
+            subtitle: manualRhythm(settings),
             slider: const ManualSpeedSlider(),
             fields: [
               FocusNumericInput(
@@ -283,11 +281,10 @@ class _StrokesCard extends StatelessWidget {
         SignalBuilder(
           builder: (context) {
             final (:low, :high) = manual.zone.value;
-            // Laid out like the stroke range in the player's settings, which it
-            // is a part of.
             return _ValueRow(
               icon: Icons.height,
               title: 'Depth',
+              subtitle: manualTravelLabel(settings),
               slider: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   valueIndicatorColor: Theme.of(context).colorScheme.primary,
@@ -343,12 +340,21 @@ class _ShapeCard extends StatelessWidget {
     final manual = context.read<SettingsModel>().manual;
     return _Card(
       title: 'Shape',
-      subtitle: 'Gives the strokes a character of their own.',
       action: TextButton(
         onPressed: manual.resetShape,
         child: const Text('Reset'),
       ),
       children: [
+        SignalBuilder(
+          builder: (context) => SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.rounded_corner, size: 20),
+            title: const Text('Smooth reversals'),
+            subtitle: const Text('Ease into and out of each turn.'),
+            value: manual.smoothReversals.value,
+            onChanged: (value) => manual.smoothReversals.value = value,
+          ),
+        ),
         _ShapeSlider(
           icon: Icons.balance,
           title: 'Up and down balance',
@@ -388,8 +394,8 @@ class _VariationCard extends StatelessWidget {
     return _Card(
       title: 'Variation',
       subtitle:
-          'Lets the strokes drift there and back over several of them, so they '
-          'do not all feel the same.',
+          'Gradual changes over several strokes. Each slider goes to '
+          '${ManualControl.maxVariationPercent}%.',
       action: TextButton(
         onPressed: manual.resetVariation,
         child: const Text('Reset'),
@@ -398,17 +404,21 @@ class _VariationCard extends StatelessWidget {
         _ShapeSlider(
           icon: Icons.expand,
           title: 'Length',
-          name: 'Length variation',
+          variationName: 'Length variation',
           value: manual.lengthVariation,
-          describe: (value) => value == 0
-              ? 'All the same length.'
-              : 'Up to ${(value * ManualStroke.maxShortening).round()}% '
-                    'shorter.',
+          describe: (value) {
+            if (value == 0) return 'All the same length.';
+            final (:low, :high) = manual.zone.value;
+            final width = high - low;
+            final shortfall = ManualStroke.maxShortfall(width, value / 100);
+            if (shortfall == 0) return 'Increase depth to vary length.';
+            return 'Up to ${(100 * shortfall / width).round()}% shorter.';
+          },
         ),
         _ShapeSlider(
           icon: Icons.waves,
           title: 'Pace',
-          name: 'Pace variation',
+          variationName: 'Pace variation',
           value: manual.paceVariation,
           describe: (value) => value == 0
               ? 'A steady pace.'
@@ -418,23 +428,30 @@ class _VariationCard extends StatelessWidget {
         _ShapeSlider(
           icon: Icons.balance,
           title: 'Balance',
-          name: 'Balance variation',
+          variationName: 'Balance variation',
           value: manual.balanceVariation,
-          describe: (value) => value == 0
-              ? 'The same every time.'
-              : 'Shifts up to '
-                    '${value * ManualControl.maxBalance ~/ 200}% of the time.',
+          describe: (value) {
+            if (value == 0) return 'The same every time.';
+            const most = ManualControl.maxBalance;
+            final shift = (value * most ~/ 100).clamp(
+              0,
+              most + manual.balance.value.abs(),
+            );
+            return 'Shifts up to ${shift ~/ 2}% of the time.';
+          },
         ),
         _ShapeSlider(
           icon: Icons.hourglass_bottom,
           title: 'Rests',
-          name: 'Rest variation',
+          variationName: 'Rest variation',
           value: manual.holdVariation,
           describe: (value) =>
               manual.holdLowMs.value == 0 && manual.holdHighMs.value == 0
               ? 'Set a rest under Shape first.'
               : value == 0
               ? 'The same every time.'
+              : value > 100
+              ? 'From no rest to $value% longer.'
               : 'Up to $value% shorter or longer.',
         ),
       ],
@@ -446,19 +463,19 @@ class _ShapeSlider extends StatelessWidget {
   const _ShapeSlider({
     required this.icon,
     required this.title,
-    String? name,
+    this.variationName,
     required this.value,
     required this.describe,
     this.min = 0,
-    this.max = 100,
+    this.max = ManualControl.maxVariationPercent,
     this.step = 10,
-  }) : name = name ?? title;
+  });
 
   final IconData icon;
   final String title;
 
   /// For screen readers, which do not see the card the slider is on.
-  final String name;
+  final String? variationName;
   final Signal<int> value;
   final String Function(int) describe;
   final int min;
@@ -471,13 +488,18 @@ class _ShapeSlider extends StatelessWidget {
       icon: icon,
       title: title,
       subtitle: describe(value.value),
+      subtitleAlign: TextAlign.end,
       slider: NamedSlider(
-        name: name,
+        name: variationName ?? title,
         child: Slider(
           value: value.value.toDouble(),
           min: min.toDouble(),
           max: max.toDouble(),
           divisions: (max - min) ~/ step,
+          label: variationName == null ? null : '${value.value}%',
+          semanticFormatterCallback: variationName == null
+              ? null
+              : (v) => '${v.round()}%',
           // Neutral in the middle, so neither side is the filled one.
           activeColor: min < 0
               ? Theme.of(context).colorScheme.surfaceContainerHighest
@@ -564,6 +586,7 @@ class _ValueRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.subtitleAlign = TextAlign.start,
     required this.slider,
     this.fields = const [],
     this.below,
@@ -572,6 +595,7 @@ class _ValueRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final TextAlign subtitleAlign;
   final Widget slider;
   final List<Widget> fields;
   final Widget? below;
@@ -593,7 +617,7 @@ class _ValueRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     subtitle,
-                    textAlign: TextAlign.end,
+                    textAlign: subtitleAlign,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

@@ -25,7 +25,7 @@ class ManualMotion {
   /// 0.75x keeps running at that rate, so its strokes are laid out to match.
   final double rate;
 
-  /// The most strokes one [extendTo] adds, which bounds the size of a message.
+  /// Point budget for one [extendTo]. Always finish a stroke and its hold.
   static const int maxStrokes = 50;
 
   /// How far behind the playhead a cut keeps the path it came from, in real
@@ -142,19 +142,18 @@ class ManualMotion {
         _turn();
         target = _targetOf(stroke);
       }
+      final distance = (target - last.pos).abs();
       final seconds = stroke.secondsOf(
         _nextStroke,
         _drift,
-        (target - last.pos).abs(),
+        distance,
         upward: _upward,
       );
-      added.add(
-        FunscriptAction(
-          at: last.at + (seconds * 1000 * rate).ceil(),
-          pos: target,
-        ),
-      );
       final holdMs = stroke.holdMsOf(_nextStroke, _drift, upper: _upward);
+      final steps = stroke.smoothReversals ? _easeSteps(distance, seconds) : 1;
+      final first = added.length;
+      if (first + steps + (holdMs > 0 ? 1 : 0) > maxStrokes) break;
+      _appendMove(added, last, target, seconds, steps, stroke.speedLimit);
       if (holdMs > 0) {
         added.add(
           FunscriptAction(
@@ -163,11 +162,52 @@ class ManualMotion {
           ),
         );
       }
-      _points.addAll(added.skip(added.length - (holdMs > 0 ? 2 : 1)));
+      _points.addAll(added.skip(first));
       _strokeEnds.add(_points.last.at);
       _turn();
     }
     return added;
+  }
+
+  /// Aim for 40 ms between commands, with at most seven segments. A short
+  /// move after a cut may lack enough distinct positions for an eased turn.
+  static int _easeSteps(int distance, double seconds) {
+    final available = sqrt(distance).floor();
+    return available < 3
+        ? 1
+        : min((seconds * 25).floor().clamp(3, 7), available);
+  }
+
+  /// Only the endpoint counts as a reversal for drift, replanning and holds.
+  void _appendMove(
+    List<FunscriptAction> added,
+    FunscriptAction start,
+    int target,
+    double seconds,
+    int steps,
+    double speedLimit,
+  ) {
+    final delta = target - start.pos;
+    final duration = seconds * 1000 * rate;
+    if (steps == 1) {
+      added.add(FunscriptAction(at: start.at + duration.ceil(), pos: target));
+      return;
+    }
+
+    var previous = start;
+    for (var i = 1; i <= steps; i++) {
+      final t = i / steps;
+      final fraction = t * t * (3 - 2 * t);
+      final pos = start.pos + (delta * fraction).round();
+      // Rounding a position can otherwise push a segment over the slew limit.
+      final minimum = (pos - previous.pos).abs() * 1000 * rate / speedLimit;
+      final at = max(
+        start.at + (duration * t).ceil(),
+        previous.at + minimum.ceil(),
+      );
+      previous = FunscriptAction(at: at, pos: pos);
+      added.add(previous);
+    }
   }
 
   void _turn() {
@@ -179,18 +219,8 @@ class ManualMotion {
   /// strokes are to vary in length.
   int _targetOf(ManualStroke stroke) {
     final width = stroke.high - stroke.low;
-    // However short, still a stroke and not a buzz.
-    final most = max(
-      0,
-      min(
-        width * ManualStroke.maxShortening,
-        width - ManualControl.minZoneWidth,
-      ),
-    );
-    final shortfall =
-        most *
-        stroke.lengthVariation *
-        _drift.shortfallOf(_nextStroke, upward: _upward);
+    final most = ManualStroke.maxShortfall(width, stroke.lengthVariation);
+    final shortfall = most * _drift.shortfallOf(_nextStroke, upward: _upward);
     return _upward
         ? (stroke.high - shortfall).round()
         : (stroke.low + shortfall).round();
