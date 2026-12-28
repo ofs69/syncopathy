@@ -3,8 +3,11 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:signals/signals.dart';
 import 'package:syncopathy/custom_app_bar.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
 import 'package:syncopathy/global_shortcuts.dart';
+import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/funscript.dart';
@@ -16,8 +19,10 @@ import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/player/playback_session.dart';
 import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/syncopathy.dart';
+import 'package:syncopathy/videoframevr/videoframevr_controller.dart';
 
 import 'fake_hsp_device.dart';
+import 'fake_library.dart';
 import 'fake_video_player.dart';
 
 /// Real player model, app bar and controls with no decoder, files or device.
@@ -35,9 +40,11 @@ class PlayerHarness {
       syncopathySimpleMode = oldMode;
       activePageIndex.value = oldPage;
     });
+    getIt.pushNewScope();
+    addTearDown(getIt.popScope);
     getIt.registerSingleton<VideoPlayer>(player);
-    addTearDown(() => getIt.unregister<VideoPlayer>());
     active = ActivePlaybackSession(player);
+    if (!simpleMode) _registerHeadsetPlayers();
     model = PlayerModel(
       settings,
       TimesourceModel.fromSession(active.session),
@@ -56,6 +63,33 @@ class PlayerHarness {
   late FakeHspBackend backend;
 
   ManualControl get manual => settings.manual;
+
+  // The regular toolbar looks up both players even when neither is enabled.
+  void _registerHeadsetPlayers() {
+    final coordinator = ExternalPlayerCoordinator(active);
+    final library = FakeLibrary({});
+    getIt.registerSingleton(settings);
+    getIt.registerSingleton(active);
+    getIt.registerSingleton(
+      HereSphereController(
+        settings,
+        library,
+        coordinator: coordinator,
+        resolveMedia: (_, _) => null,
+      ),
+      dispose: (controller) => controller.dispose(),
+    );
+    getIt.registerSingleton(
+      VideoFrameVrController(
+        settings,
+        library,
+        coordinator: coordinator,
+        resolveMedia: (_) => null,
+        media: signal([]),
+      ),
+      dispose: (controller) => controller.dispose(),
+    );
+  }
 
   Future<void> show(
     WidgetTester tester,
