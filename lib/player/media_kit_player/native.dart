@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -5,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart' hide Video;
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/player/media_kit_player/media_kit_video_player.dart';
 import 'package:syncopathy/player/media_kit_player/viewport_video_texture.dart';
 
@@ -15,6 +17,40 @@ ReadonlySignal<bool> nativePlaybackPaused(
   ReadonlySignal<String> loadedPath,
   ReadonlySignal<bool> mpvPaused,
 ) => computed(() => loadedPath.value.isEmpty || mpvPaused.value);
+
+/// Renderer selection happens once, while the decoder can change during playback.
+class EmbeddedVideoDiagnostics {
+  String? _lastDecoder;
+
+  Future<void> logRenderer(Future<PlatformVideoController> platform) async {
+    VideoRendererInfo? info;
+    try {
+      info = (await platform).rendererInfo;
+    } catch (_) {
+      Logger.warning('Embedded video renderer initialization failed');
+      return;
+    }
+    if (info == null) {
+      Logger.warning('Embedded video renderer information unavailable');
+      return;
+    }
+    final driver = info.driver;
+    final reason = info.fallbackReason;
+    final message = 'Embedded video renderer: ${info.renderer}';
+    if (reason != null) {
+      Logger.warning('$message ($reason)');
+    } else {
+      Logger.info(driver == null ? message : '$message on $driver');
+    }
+  }
+
+  Future<void> logDecoder(String hwdec) async {
+    if (hwdec.isEmpty || hwdec == _lastDecoder) return;
+    _lastDecoder = hwdec;
+    final decoder = hwdec == 'no' ? 'software' : hwdec;
+    Logger.info('Embedded video decoder: $decoder');
+  }
+}
 
 class MediaKitPlayerImpl extends MediaKitVideoPlayer {
   @override
@@ -105,6 +141,11 @@ class MediaKitPlayerImpl extends MediaKitVideoPlayer {
       nativePlayer = player.platform as NativePlayer;
     }
     assert(nativePlayer != null, "Non MPV player not supported");
+    if (Platform.isLinux && controller != null) {
+      final diagnostics = EmbeddedVideoDiagnostics();
+      unawaited(diagnostics.logRenderer(controller!.platform.future));
+      nativePlayer?.observeProperty('hwdec-current', diagnostics.logDecoder);
+    }
     _mpvPaused.value = !player.state.playing;
     // mpv's pause property stays unchanged when the playlist is stopped.
     // Combine it with the loaded path so the playback clock also stops.
