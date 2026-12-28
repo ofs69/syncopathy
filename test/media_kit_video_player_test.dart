@@ -1,10 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' show Player;
+import 'package:media_kit_video/media_kit_video.dart'
+    show PlatformVideoController, VideoRendererInfo;
 import 'package:signals/signals.dart';
+import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/playlist_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
 import 'package:syncopathy/player/media_kit_player/media_kit_video_player.dart';
 import 'package:syncopathy/player/media_kit_player/native.dart';
+
+class _VideoOutput implements PlatformVideoController {
+  _VideoOutput(this.rendererInfo);
+
+  @override
+  final VideoRendererInfo rendererInfo;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _RejectingPlayer implements Player {
   @override
@@ -29,6 +42,45 @@ class _QueuedVideoPlayer extends MediaKitVideoPlayer {
 }
 
 void main() {
+  test('software fallback retains the GL failure and active decoder', () async {
+    final diagnostics = EmbeddedVideoDiagnostics();
+    final entries = logStream.take(2).toList();
+    final output = _VideoOutput((
+      renderer: 'software',
+      driver: null,
+      fallbackReason: 'eglMakeCurrent failed: 0x3002',
+    ));
+    await diagnostics.logRenderer(Future.value(output));
+    await diagnostics.logDecoder('nvdec-copy');
+    final logs = await entries;
+    expect(logs.first.level, LogLevel.warning);
+    expect(
+      logs.first.message,
+      'Embedded video renderer: software (eglMakeCurrent failed: 0x3002)',
+    );
+    expect(logs.last.message, 'Embedded video decoder: nvdec-copy');
+  });
+
+  test('EGL rendering is independent of decoder changes', () async {
+    final diagnostics = EmbeddedVideoDiagnostics();
+    final entries = logStream.take(3).map((entry) => entry.message).toList();
+    final output = _VideoOutput((
+      renderer: 'OpenGL ES (EGL)',
+      driver: 'Test GPU',
+      fallbackReason: null,
+    ));
+    await diagnostics.logRenderer(Future.value(output));
+    await diagnostics.logDecoder('');
+    await diagnostics.logDecoder('no');
+    await diagnostics.logDecoder('no');
+    await diagnostics.logDecoder('nvdec');
+    expect(await entries, [
+      'Embedded video renderer: OpenGL ES (EGL) on Test GPU',
+      'Embedded video decoder: software',
+      'Embedded video decoder: nvdec',
+    ]);
+  });
+
   test('unloading a file stops the clock even without an mpv pause event', () {
     final path = signal('one.mp4');
     final mpvPaused = signal(false);
