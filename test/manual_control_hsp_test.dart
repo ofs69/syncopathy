@@ -16,6 +16,33 @@ void main() {
     });
   }
 
+  test(
+    'smooth short strokes stay buffered and switch back to straight strokes',
+    () {
+      withRig(1, (async, rig) {
+        rig.playScript(async, script);
+        rig.manual
+          ..setZone(40, 50)
+          ..setSpeedPercent(100)
+          ..smoothReversals.value = true;
+        rig.takeOver();
+        rig.run(async, 6000);
+        final upcoming = rig.device.points.where(
+          (p) => p.at > rig.device.currentTime,
+        );
+        expect(upcoming.any((p) => p.pos > 40 && p.pos < 50), isTrue);
+        expect(upcoming.every((p) => p.pos >= 40 && p.pos <= 50), isTrue);
+        expect(
+          rig.device.points.last.at - rig.device.currentTime,
+          greaterThan(500),
+        );
+        rig.manual.smoothReversals.value = false;
+        rig.run(async, 3000);
+        expect(rig.manualProblem(), isNull);
+      });
+    },
+  );
+
   test('taking over a playing script never stops the device', () {
     for (var seed = 0; seed < 40; seed++) {
       withRig(seed, (async, rig) {

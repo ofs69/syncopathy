@@ -47,6 +47,7 @@ class PlayerModel with EffectDispose {
 
   final SettingsModel _settings;
   final BatteryModel _batteryModel;
+  final Future<Funscript?> Function(String path) _loadFunscript;
   final TimesourceModel timeSource;
 
   /// The player that currently owns the clock. Read through the signal on every
@@ -97,8 +98,9 @@ class PlayerModel with EffectDispose {
     this._settings,
     this.timeSource,
     this._session,
-    this._batteryModel,
-  ) {
+    this._batteryModel, {
+    Future<Funscript?> Function(String path) loadFunscript = Funscript.fromFile,
+  }) : _loadFunscript = loadFunscript {
     playerBackend = signal(null);
 
     currentlyOpen = _currentlyOpen;
@@ -504,7 +506,7 @@ class PlayerModel with EffectDispose {
           );
           if (currentFunscript == null ||
               (currentFunscript.filePath != funscriptFile.path)) {
-            funscript = await Funscript.fromFile(funscriptFile.path);
+            funscript = await _loadFunscript(funscriptFile.path);
             // The load took time; the session may have moved on while it ran.
             if (generation != _loadGeneration) return;
           } else {

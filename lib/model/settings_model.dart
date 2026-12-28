@@ -175,6 +175,7 @@ class SettingsModel {
     final holdLowMs = manual.holdLowMs.value;
     final holdHighMs = manual.holdHighMs.value;
     return ManualStroke(
+      smoothReversals: manual.smoothReversals.value,
       low: inverted ? 100 - high : low,
       high: inverted ? 100 - low : high,
       speed: math.min(

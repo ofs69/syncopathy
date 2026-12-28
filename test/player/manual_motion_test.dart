@@ -26,6 +26,103 @@ void main() {
   const stroke = ManualStroke(low: 20, high: 80, speed: 200);
 
   group('ManualMotion', () {
+    test('smooth legs ease at both ends and count as one stroke per leg', () {
+      const smooth = ManualStroke(
+        low: 10,
+        high: 90,
+        speed: 160,
+        smoothReversals: true,
+        holdHighMs: 200,
+        holdLowMs: 100,
+      );
+      final motion = ManualMotion()..start(10);
+      final up = motion.extendTo(1, smooth);
+      expect(up, motion.points.skip(1));
+      expect(up.length, greaterThan(3));
+      expect(up.last, _a(700, 90));
+      expect(up[up.length - 2], _a(500, 90));
+      expect(ManualMotion.positionAt(up, 125), lessThan(30));
+      expect(ManualMotion.positionAt(up, 375), greaterThan(70));
+      expect(motion.strokeAt(650), 0);
+      expect(motion.next, (stroke: 1, upward: false));
+      motion.extendTo(701, smooth);
+      expect(motion.points.last, _a(1300, 10));
+      expect(motion.next, (stroke: 2, upward: true));
+      expect(smooth.strokesPerMinute, closeTo(60000 / 1300, 0.01));
+    });
+
+    test('smooth timing accounts for peak speed and acceleration', () {
+      const smooth = ManualStroke(
+        low: 0,
+        high: 100,
+        speed: 400,
+        speedLimit: 400,
+        smoothReversals: true,
+      );
+      expect(smooth.strokesPerMinute, 80);
+      expect(smooth.limitingFactor(300), ManualSpeedLimit.slew);
+      expect(
+        smooth.secondsFor(10, upward: true),
+        closeTo(sqrt(60 / 8000), 0.0001),
+      );
+      for (final rate in [0.5, 1.0, 1.75]) {
+        final motion = ManualMotion(rate: rate)..start(0);
+        motion.extendTo(1, smooth);
+        expect(motion.points.last.at / rate, closeTo(375, 2));
+        expect(
+          _topSpeed(motion.points, rate: rate),
+          lessThanOrEqualTo(400.001),
+        );
+        final cut = (150 * rate).round();
+        motion.continueFrom(motion.points, cut, cut);
+        motion.extendTo(cut + 1, smooth);
+        expect(motion.points.last.pos, 100);
+        expect(motion.next.stroke, 1);
+      }
+    });
+
+    test(
+      'boosted variation respects minimum travel, holds and slew limits',
+      () {
+        expect(ManualStroke.maxShortfall(100, 1), 80);
+        expect(ManualStroke.maxShortfall(100, 1.5), 90);
+        expect(ManualStroke.maxShortfall(10, 1.5), 0);
+        for (final rate in [0.5, 1.0, 2.0]) {
+          const varied = ManualStroke(
+            low: 10,
+            high: 90,
+            speed: 200,
+            speedLimit: 230,
+            smoothReversals: true,
+            holdHighMs: 100,
+            holdLowMs: 100,
+            lengthVariation: 1.5,
+            paceVariation: 1.5,
+            balanceVariation: 1.5,
+            holdVariation: 1.5,
+          );
+          final motion = ManualMotion(drift: ManualDrift(Random(3)), rate: rate)
+            ..start(10);
+          final holds = <int>[];
+          for (var i = 0; i < 200; i++) {
+            final start = motion.points.last;
+            final leg = motion.extendTo(start.at + 1, varied);
+            final end = leg.last;
+            expect((end.pos - start.pos).abs(), greaterThanOrEqualTo(10));
+            expect(end.pos, inInclusiveRange(10, 90));
+            final before = leg[leg.length - 2];
+            holds.add(before.pos == end.pos ? end.at - before.at : 0);
+            expect(
+              _topSpeed([start, ...leg], rate: rate),
+              lessThanOrEqualTo(230.001),
+            );
+          }
+          expect(holds.reduce(min), 0);
+          expect(holds.reduce(max) / rate, inInclusiveRange(201, 251));
+        }
+      },
+    );
+
     test('alternates evenly between the ends of the zone', () {
       final motion = ManualMotion()..start(20);
       motion.extendTo(3000, stroke);
@@ -47,7 +144,11 @@ void main() {
     });
 
     test('never asks for a stroke the motor cannot follow', () {
-      const buzz = ManualStroke(low: 40, high: 50, speed: 500);
+      const buzz = ManualStroke(
+        low: 40,
+        high: 50,
+        speed: ManualControl.maxSpeed,
+      );
       final motion = ManualMotion()..start(40);
       motion.extendTo(1000, buzz);
       final strokeMs = motion.points[1].at;
@@ -229,6 +330,26 @@ void main() {
       );
     });
 
+    test('smooth batches stay within budget and finish the last hold', () {
+      const smooth = ManualStroke(
+        low: 0,
+        high: 100,
+        speed: 150,
+        smoothReversals: true,
+        holdLowMs: 120,
+        holdHighMs: 120,
+      );
+      final motion = ManualMotion()..start(0);
+      for (var batch = 0; batch < 2; batch++) {
+        final points = motion.extendTo(10000000, smooth);
+        expect(points.length, lessThanOrEqualTo(ManualMotion.maxStrokes));
+        expect(points.last.pos, anyOf(0, 100));
+        final before = points[points.length - 2];
+        expect(points.last.pos, before.pos);
+        expect(points.last.at - before.at, 120);
+      }
+    });
+
     test('carries on from a script in the direction it is moving', () {
       final script = [_a(0, 0), _a(1000, 100), _a(2000, 0)];
       final up = ManualMotion()..continueFrom(script, 400, 500);
@@ -342,9 +463,36 @@ void main() {
       expect(manual.zone.value, (low: 0, high: 30));
     });
 
+    test('the speed slider spans 30 to 600 positions per second', () {
+      expect(ManualControl.speedAt(0), 30);
+      expect(ManualControl.speedAt(50), 315);
+      expect(ManualControl.speedAt(100), 600);
+    });
+
+    test('only the tighter limit on the quicker leg is shown', () {
+      const stroke = ManualStroke(
+        low: 0,
+        high: 100,
+        speed: 400,
+        speedLimit: 400,
+      );
+      expect(stroke.limitingFactor(400), isNull);
+      expect(stroke.limitingFactor(600), ManualSpeedLimit.slew);
+      const short = ManualStroke(low: 0, high: 20, speed: 400, speedLimit: 400);
+      expect(short.limitingFactor(600), ManualSpeedLimit.motor);
+      const uneven = ManualStroke(
+        low: 0,
+        high: 100,
+        speed: 300,
+        speedLimit: 400,
+        balance: -0.5,
+      );
+      expect(uneven.limitingFactor(300), ManualSpeedLimit.slew);
+    });
+
     test('matching a speed finds the slider position for it', () {
       final manual = ManualControl();
-      for (final speed in [30.0, 100.0, 250.0, 500.0]) {
+      for (final speed in [30.0, 100.0, 250.0, 500.0, 600.0]) {
         manual.matchSpeed(speed);
         expect(
           ManualControl.speedAt(manual.speedPercent.value),
@@ -364,7 +512,7 @@ void main() {
         ..setSpeedPercent(100);
       expect(
         settings.manualStroke.value,
-        const ManualStroke(low: 10, high: 40, speed: 500),
+        const ManualStroke(low: 10, high: 40, speed: 600),
       );
       settings.manual
         ..balance.value = 30
@@ -375,7 +523,7 @@ void main() {
         const ManualStroke(
           low: 60,
           high: 90,
-          speed: 500,
+          speed: 600,
           balance: -0.3,
           holdHighMs: 200,
         ),

@@ -8,6 +8,7 @@ import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
+import 'package:syncopathy/player/shared_motion_settings.dart';
 
 /// Asks the home page to show the Manual tab.
 class OpenManualTab extends Notification {
@@ -194,6 +195,134 @@ class ManualZoneSlider extends StatelessWidget {
   }
 }
 
+/// Depth is relative to the configured range. Only show a second pair of
+/// numbers when it explains a difference in travel.
+String? manualTravelLabel(SettingsModel settings) {
+  final stroke = settings.manualStroke.value;
+  final min = settings.min.value;
+  final max = settings.max.value;
+  final low = ManualStroke.devicePosition(stroke.low, min, max);
+  final high = ManualStroke.devicePosition(stroke.high, min, max);
+  if (settings.manual.zone.value == (low: low, high: high)) return null;
+  return 'Device travel $low–$high%';
+}
+
+String manualRhythm(SettingsModel settings, {bool compact = false}) {
+  final stroke = settings.manualStroke.value;
+  final speed = ManualControl.speedAt(settings.manual.speedPercent.value);
+  final count = stroke.strokesPerMinute.round();
+  final rate = compact ? '$count/min' : '$count strokes/min';
+  return switch (stroke.limitingFactor(speed)) {
+    ManualSpeedLimit.slew => '$rate · Slew limit',
+    ManualSpeedLimit.motor => '$rate · Motor limit',
+    null => '$count strokes/min',
+  };
+}
+
+class ManualMotionSettingsButton extends StatelessWidget {
+  const ManualMotionSettingsButton({super.key, this.inPanel = false});
+
+  final bool inPanel;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.read<SettingsModel>();
+    return Tooltip(
+      message: 'Edit stroke range, slew rate limit and direction',
+      child: TextButton.icon(
+        // Keep the sliders still when the travel readout changes.
+        style: inPanel
+            ? TextButton.styleFrom(
+                minimumSize: const Size(176, 48),
+                padding: EdgeInsets.zero,
+              )
+            : null,
+        icon: const Icon(Icons.tune, size: 18),
+        label: inPanel
+            ? SignalBuilder(
+                builder: (_) =>
+                    Text(manualTravelLabel(settings) ?? 'Device limits'),
+              )
+            : const Text('Device limits'),
+        onPressed: () {
+          final model = context.read<PlayerModel>();
+          showDialog<void>(
+            context: context,
+            builder: (context) => _SharedMotionDialog(
+              settings: settings,
+              onPause: model.pauseManual,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SharedMotionDialog extends StatelessWidget {
+  const _SharedMotionDialog({required this.settings, required this.onPause});
+
+  final SettingsModel settings;
+  final VoidCallback onPause;
+
+  @override
+  Widget build(BuildContext context) {
+    final short = MediaQuery.sizeOf(context).height < 540;
+    return AlertDialog(
+      title: const Text('Device limits'),
+      scrollable: true,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: short ? 8 : 16,
+      ),
+      titlePadding: short ? const EdgeInsets.fromLTRB(16, 12, 16, 0) : null,
+      contentPadding: short
+          ? const EdgeInsets.fromLTRB(16, 4, 16, 0)
+          : const EdgeInsets.fromLTRB(24, 8, 24, 8),
+      actionsPadding: short ? const EdgeInsets.fromLTRB(8, 0, 8, 8) : null,
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Applies immediately to manual control and script playback.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            SizedBox(height: short ? 8 : 16),
+            Text(
+              'Stroke Range',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            StrokeRangeEditor(settings: settings),
+            const SizedBox(height: 8),
+            SlewRateEditor(settings: settings, compact: true),
+            InvertEditor(settings: settings, compact: true),
+          ],
+        ),
+      ),
+      actions: [
+        SignalBuilder(
+          builder: (context) =>
+              settings.manual.moving.value &&
+                  settings.deviceDriver.value == DeviceDriver.manual
+              ? FilledButton.icon(
+                  onPressed: onPause,
+                  icon: const Icon(Icons.pause),
+                  label: const Text('Pause'),
+                )
+              : const SizedBox.shrink(),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+}
+
 /// The quick version of manual control, docked beside the video: speed, depth
 /// and a way to stop. Upright, because that is the way the device moves.
 class ManualPanel extends StatelessWidget {
@@ -208,7 +337,8 @@ class ManualPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manual = context.read<SettingsModel>().manual;
+    final settings = context.read<SettingsModel>();
+    final manual = settings.manual;
     final model = context.read<PlayerModel>();
     return GestureDetector(
       // A tap beside a control is not a tap on the video.
@@ -247,12 +377,13 @@ class ManualPanel extends StatelessWidget {
                           _upright(
                             'Depth',
                             const ManualZoneSlider(),
-                            '$low–$high',
+                            '$low–$high%',
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      const ManualRhythm(),
+                      const SizedBox(height: 4),
+                      Text(manualRhythm(settings, compact: true)),
+                      const ManualMotionSettingsButton(inPanel: true),
                       if (!model.deviceConnected.value)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -261,14 +392,13 @@ class ManualPanel extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
-                      const SizedBox(height: 12),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const ManualRunButton(),
                           if (showDetailsButton)
                             IconButton(
-                              icon: const Icon(Icons.tune),
+                              icon: const Icon(Icons.arrow_forward),
                               tooltip: 'More manual settings',
                               onPressed: () =>
                                   const OpenManualTab().dispatch(context),
@@ -300,22 +430,4 @@ class ManualPanel extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// How many strokes a minute the settings come to.
-class ManualRhythm extends StatelessWidget {
-  const ManualRhythm({super.key, this.style});
-
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = context.read<SettingsModel>();
-    return SignalBuilder(
-      builder: (context) => Text(
-        '${settings.manualStroke.value.strokesPerMinute.round()} strokes/min',
-        style: style,
-      ),
-    );
-  }
 }

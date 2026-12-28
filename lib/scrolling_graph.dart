@@ -527,9 +527,18 @@ class _GraphPainter extends CustomPainter {
       canvas.drawLine(p1, p2, linePaint);
 
       if (isPreview) continue;
-      if (!rx1Cliped) pointBuffer.add(p1);
-      if (!rx2Cliped) pointBuffer.add(p2);
+      if (!rx1Cliped && _showPoint(i)) pointBuffer.add(p1);
+      if (!rx2Cliped && _showPoint(i + 1)) pointBuffer.add(p2);
     }
+  }
+
+  // Keep every script action visible. On the manual graph, mark turns and
+  // rests without covering the curve with dots for the easing samples.
+  bool _showPoint(int i) {
+    if (previewFrom == null || i == 0 || i == actions.length - 1) return true;
+    final before = actions[i].pos - actions[i - 1].pos;
+    final after = actions[i + 1].pos - actions[i].pos;
+    return before * after <= 0;
   }
 
   void _drawCursorAndPoints(Canvas canvas, Size size, double currentY) {

@@ -7,6 +7,7 @@ class FocusNumericInput extends StatefulWidget {
   final double? min;
   final double? max;
   final String? label;
+  final bool unfocusOnTapOutside;
 
   const FocusNumericInput({
     super.key,
@@ -15,6 +16,7 @@ class FocusNumericInput extends StatefulWidget {
     this.min,
     this.max,
     this.label,
+    this.unfocusOnTapOutside = false,
   });
 
   @override
@@ -80,6 +82,9 @@ class _FocusNumericInputState extends State<FocusNumericInput> {
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
+      onTapOutside: widget.unfocusOnTapOutside
+          ? (_) => _focusNode.unfocus()
+          : null,
       decoration: InputDecoration(
         labelText: widget.label,
         border: const OutlineInputBorder(),

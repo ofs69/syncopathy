@@ -28,6 +28,14 @@ The second command regenerates code for `@JsonSerializable` classes and ObjectBo
 flutter run
 ```
 
+### Checking embedded video playback on Linux
+
+Play a video, then go to **Settings → Data Management → Open Log File**.
+Search `syncopathy.log` for `Embedded video` and check the latest entries.
+
+- **Renderer** shows the OpenGL ES (EGL) device or `software`. If EGL initialization failed, the warning includes the reason.
+- **Decoder** shows the active mpv hardware decoder (for example, `nvdec-copy`) or `software`. Software decoding can still use EGL for rendering.
+
 ## Browser
 
 Run `flutter run -d chrome` for local development. The browser always starts in Simple Mode.
@@ -52,6 +60,20 @@ flutter build windows --release
 
 # With Handy Web API support (requires config.json)
 flutter build windows --release --dart-define-from-file=config.json
+```
+
+## Widget stress tests
+
+The native `flutter test` suite runs three deterministic seeds per scenario.
+The [widget harness](test/support/widget_stress.dart) advances Flutter's clock
+between actions and prints the sequence on failure. The [player harness](test/support/player_harness.dart)
+can mount one page or the regular app shell with simulated playback and a fake device.
+
+Run more seeds or replay one from a failing test name on the same Flutter SDK.
+
+```bash
+flutter test --dart-define=STRESS_RUNS=20 test/regular_player_stress_test.dart test/animated_switcher_stress_test.dart
+flutter test --dart-define=STRESS_SEED=12 --dart-define=STRESS_RUNS=1 test/regular_player_stress_test.dart
 ```
 
 ## Notes

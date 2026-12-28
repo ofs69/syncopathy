@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -84,8 +85,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 500),
+          transitionBuilder: switcherFade,
           child: hasMedia || manual
-              ? const SizedBox.shrink(key: ValueKey("no_loading_overlay"))
+              ? null
               : syncopathySimpleMode
               ? const SimpleEmptyPlayer()
               : inPlaylistTransition

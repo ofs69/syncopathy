@@ -9,8 +9,9 @@ void main() {
     const strokes = ManualSettings(
       speedPercent: 40,
       zoneLow: 10,
+      smoothReversals: true,
       balance: -80,
-      holdVariation: 30,
+      holdVariation: 150,
     );
     final stored = jsonEncode(
       Settings(
@@ -30,5 +31,9 @@ void main() {
     expect(loaded.manualPresetId, 'a');
     // Settings stored before there were any.
     expect(Settings.fromJson({}).manual, const ManualSettings());
+    expect(
+      ManualSettings.fromJson({'speedPercent': 40}).smoothReversals,
+      isFalse,
+    );
   });
 }

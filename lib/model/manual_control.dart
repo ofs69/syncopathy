@@ -20,6 +20,8 @@ enum MotionSource {
 /// Home Mode has parked the device over the top of it.
 enum DeviceDriver { script, manual, home }
 
+enum ManualSpeedLimit { slew, motor }
+
 /// The strokes manual control asks for, in the same 0-100 positions a processed
 /// funscript uses.
 class ManualStroke {
@@ -27,6 +29,7 @@ class ManualStroke {
     required this.low,
     required this.high,
     required this.speed,
+    this.smoothReversals = false,
     this.speedLimit = ManualControl.maxSpeed,
     this.balance = 0,
     this.holdLowMs = 0,
@@ -38,16 +41,21 @@ class ManualStroke {
   }) : assert(low < high),
        assert(speed > 0),
        assert(balance > -1 && balance < 1),
-       assert(lengthVariation >= 0 && lengthVariation <= 1),
-       assert(paceVariation >= 0 && paceVariation <= 1),
-       assert(balanceVariation >= 0 && balanceVariation <= 1),
-       assert(holdVariation >= 0 && holdVariation <= 1);
+       assert(lengthVariation >= 0 && lengthVariation <= maxVariation),
+       assert(paceVariation >= 0 && paceVariation <= maxVariation),
+       assert(balanceVariation >= 0 && balanceVariation <= maxVariation),
+       assert(holdVariation >= 0 && holdVariation <= maxVariation);
 
   final int low;
   final int high;
 
+  /// Manual depth is relative to the device's configured stroke range.
+  static int devicePosition(int depth, int min, int max) =>
+      (min + depth * (max - min) / 100).round();
+
   /// Positions per second, averaged over the way up and the way down.
   final double speed;
+  final bool smoothReversals;
 
   /// What neither way may exceed, whatever the [balance] and [paceVariation]
   /// ask.
@@ -62,23 +70,30 @@ class ManualStroke {
   final int holdHighMs;
 
   /// How far the strokes drift in length, in pace, in [balance] and in their
-  /// rests, from 0 to 1.
+  /// rests, from 0 to [maxVariation].
+  static const double maxVariation = ManualControl.maxVariationPercent / 100;
   final double lengthVariation;
   final double paceVariation;
   final double balanceVariation;
   final double holdVariation;
 
-  /// By how much of the zone a stroke falls short at most.
-  static const double maxShortening = 0.8;
+  /// Preserve the original scale through 100%. Above it, use the remaining
+  /// room down to the minimum stroke width.
+  static double maxShortfall(int width, double variation) {
+    final available = max(0, width - ManualControl.minZoneWidth).toDouble();
+    final normal = min(width * 0.8, available);
+    if (variation <= 1) return normal * variation;
+    return normal + (available - normal) * (variation - 1) / (maxVariation - 1);
+  }
 
-  /// How much slower or quicker a stroke is at most.
+  /// How much slower or quicker a stroke can be at 100% variation.
   static const double maxPaceChange = 0.6;
 
   /// How long to rest after [stroke] in the [drift].
   int holdMsOf(int stroke, ManualDrift drift, {required bool upper}) {
     final holdMs = upper ? holdHighMs : holdLowMs;
     final change = holdVariation * drift.holdOf(stroke, upper: upper);
-    return (holdMs * (1 + change)).round();
+    return (holdMs * max(0, 1 + change)).round();
   }
 
   /// How long [stroke] in the [drift] takes to travel [distance].
@@ -98,6 +113,24 @@ class ManualStroke {
     );
   }
 
+  /// For cubic easing 3t² - 2t³, peak speed is 1.5 times the average and
+  /// peak acceleration is 6 times distance divided by duration squared.
+  ({double slew, double motor}) _minimumTimes(double distance) {
+    if (smoothReversals) {
+      return (
+        slew: 1.5 * distance / speedLimit,
+        motor: max(
+          1.5 * distance / FunscriptAlgorithms.maxSpeed,
+          sqrt(6 * distance / FunscriptAlgorithms.acceleration),
+        ),
+      );
+    }
+    return (
+      slew: distance / speedLimit,
+      motor: FunscriptAlgorithms.kinematicMinTime(distance),
+    );
+  }
+
   /// How long the device needs to travel [distance]. Never less than the motor
   /// can do, so the rhythm shown is the rhythm felt.
   double secondsFor(
@@ -107,13 +140,26 @@ class ManualStroke {
     double? balance,
   }) {
     balance ??= this.balance;
+    final minimum = _minimumTimes(distance.toDouble());
     return [
       distance /
           max(speed * pace, min(speed, ManualControl.minSpeed)) *
           (upward ? 1 + balance : 1 - balance),
-      distance / speedLimit,
-      FunscriptAlgorithms.kinematicMinTime(distance.toDouble()),
+      minimum.slew,
+      minimum.motor,
     ].reduce(max);
+  }
+
+  /// What slows the quicker leg of the displayed rhythm, before random variation.
+  /// [requestedSpeed] is the slider speed before the slew limit was applied.
+  ManualSpeedLimit? limitingFactor(double requestedSpeed) {
+    final distance = (high - low).toDouble();
+    final requestedTime = distance / requestedSpeed * (1 - balance.abs());
+    final minimum = _minimumTimes(distance);
+    if (requestedTime >= max(minimum.slew, minimum.motor)) return null;
+    return minimum.slew > minimum.motor
+        ? ManualSpeedLimit.slew
+        : ManualSpeedLimit.motor;
   }
 
   /// Full up-and-down strokes per minute.
@@ -129,6 +175,7 @@ class ManualStroke {
     low,
     high,
     speed,
+    smoothReversals,
     speedLimit,
     balance,
     holdLowMs,
@@ -161,7 +208,7 @@ class ManualControl {
   /// The slowest motion the motor can sustain and the fastest manual control
   /// asks for, in positions per second: the ends of the speed slider.
   static const double minSpeed = FunscriptAlgorithms.minSpeed;
-  static const double maxSpeed = 500;
+  static const double maxSpeed = FunscriptAlgorithms.maxSpeed;
 
   /// Narrower than this is a buzz rather than a stroke.
   static const int minZoneWidth = 10;
@@ -176,6 +223,7 @@ class ManualControl {
   /// worth having.
   static const int maxBalance = 80;
   static const int maxHoldMs = 1000;
+  static const int maxVariationPercent = 150;
 
   final Signal<MotionSource> source = signal(MotionSource.script);
 
@@ -201,13 +249,14 @@ class ManualControl {
   /// How the time is shared between the two ways, in percent: above 0 the way up
   /// is slower, below 0 the way down.
   final Signal<int> balance = signal(0);
+  final Signal<bool> smoothReversals = signal(false);
 
   /// How long to rest at either end of the zone, in milliseconds.
   final Signal<int> holdLowMs = signal(0);
   final Signal<int> holdHighMs = signal(0);
 
   /// How much strokes vary in length, in pace, in [balance] and in their rests,
-  /// 0-100.
+  /// 0–[maxVariationPercent].
   final Signal<int> lengthVariation = signal(0);
   final Signal<int> paceVariation = signal(0);
   final Signal<int> balanceVariation = signal(0);
@@ -220,6 +269,7 @@ class ManualControl {
       speedPercent: speedPercent.value,
       zoneLow: low,
       zoneHigh: high,
+      smoothReversals: smoothReversals.value,
       balance: balance.value,
       holdLowMs: holdLowMs.value,
       holdHighMs: holdHighMs.value,
@@ -234,13 +284,20 @@ class ManualControl {
   void apply(ManualSettings settings) => batch(() {
     setSpeedPercent(settings.speedPercent);
     setZone(settings.zoneLow, settings.zoneHigh);
+    smoothReversals.value = settings.smoothReversals;
     balance.value = settings.balance.clamp(-maxBalance, maxBalance);
     holdLowMs.value = settings.holdLowMs.clamp(0, maxHoldMs);
     holdHighMs.value = settings.holdHighMs.clamp(0, maxHoldMs);
-    lengthVariation.value = settings.lengthVariation.clamp(0, 100);
-    paceVariation.value = settings.paceVariation.clamp(0, 100);
-    balanceVariation.value = settings.balanceVariation.clamp(0, 100);
-    holdVariation.value = settings.holdVariation.clamp(0, 100);
+    lengthVariation.value = settings.lengthVariation.clamp(
+      0,
+      maxVariationPercent,
+    );
+    paceVariation.value = settings.paceVariation.clamp(0, maxVariationPercent);
+    balanceVariation.value = settings.balanceVariation.clamp(
+      0,
+      maxVariationPercent,
+    );
+    holdVariation.value = settings.holdVariation.clamp(0, maxVariationPercent);
   });
 
   late final ManualPresets presets = ManualPresets(this);
@@ -295,6 +352,7 @@ class ManualControl {
 
   /// Back to plain, even strokes, leaving speed and zone as they are.
   void resetShape() => batch(() {
+    smoothReversals.value = false;
     balance.value = 0;
     holdLowMs.value = 0;
     holdHighMs.value = 0;

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/helper/task_queue.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/logging.dart';
@@ -50,6 +51,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   final Signal<_LoadingState> _loadingState = signal(_LoadingState.idle);
   final Signal<Uint8List?> _thumbnail = signal(null);
   Timer? _loadingTimer;
+  int _loadGeneration = 0;
   StreamSubscription<ThumbnailCommand>? _commandSub;
   RequestTicket<Uint8List>? _request;
 
@@ -86,6 +88,9 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
   }
 
   Future<void> _setThumbnail(Future<Uint8List?> bytesFuture) async {
+    // A previous capture or generation can finish after a retry. Only the
+    // latest request owns the image and its delayed loading indicator.
+    final generation = ++_loadGeneration;
     _loadingState.value = _LoadingState.quiet;
     _loadingTimer?.cancel();
     _loadingTimer = Timer(const Duration(milliseconds: 200), () {
@@ -95,11 +100,11 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
     });
     try {
       final bytes = await bytesFuture;
-      if (mounted) _thumbnail.value = bytes;
+      if (mounted && generation == _loadGeneration) _thumbnail.value = bytes;
     } catch (e) {
       Logger.warning("Thumbnail error: $e");
     } finally {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         _loadingTimer?.cancel();
         _loadingState.value = _LoadingState.idle;
       }
@@ -156,6 +161,7 @@ class _MediaThumbnailState extends State<MediaThumbnail> {
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
+      transitionBuilder: switcherFade,
       child: thumbnailWidget,
     );
   }
