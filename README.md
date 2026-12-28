@@ -28,6 +28,14 @@ The second command regenerates code for `@JsonSerializable` classes and ObjectBo
 flutter run
 ```
 
+### Checking embedded video playback on Linux
+
+Play a video, then go to **Settings → Data Management → Open Log File**.
+Search `syncopathy.log` for `Embedded video` and check the latest entries.
+
+- **Renderer** shows the OpenGL ES (EGL) device or `software`. If EGL initialization failed, the warning includes the reason.
+- **Decoder** shows the active mpv hardware decoder (for example, `nvdec-copy`) or `software`. Software decoding can still use EGL for rendering.
+
 ## Browser
 
 Run `flutter run -d chrome` for local development. The browser always starts in Simple Mode.
