@@ -284,7 +284,7 @@ abstract class _FakeHspBackendBase extends PlayerBackend
   final Signal<bool> connected = signal(true);
 
   @override
-  ReadonlySignal<bool> get isConnecting => signal(false);
+  final Signal<bool> isConnecting = signal(false);
 
   @override
   bool get isBluetooth => true;

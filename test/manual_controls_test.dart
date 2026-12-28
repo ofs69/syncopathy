@@ -1,126 +1,24 @@
-import 'dart:math';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:signals/signals.dart';
-import 'package:syncopathy/custom_app_bar.dart';
-import 'package:syncopathy/global_shortcuts.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/manual_page.dart';
-import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/manual_control.dart';
-import 'package:syncopathy/model/player_model.dart';
-import 'package:syncopathy/model/playlist_model.dart';
-import 'package:syncopathy/model/settings_model.dart';
-import 'package:syncopathy/model/timesource_model.dart';
-import 'package:syncopathy/notification_feed.dart';
-import 'package:syncopathy/player/playback_session.dart';
-import 'package:syncopathy/player/video_player.dart';
 import 'package:syncopathy/scrolling_graph.dart';
 import 'package:syncopathy/simple/file_status.dart';
 import 'package:syncopathy/video_player_page.dart';
 
-import 'support/fake_hsp_device.dart';
-import 'support/fake_playback_session.dart';
 import 'support/hsp_rig.dart' show mediaNamed;
-
-class _Player extends FakePlaybackSession implements VideoPlayer {
-  @override
-  final Signal<PlaylistModel> currentPlaylist = signal(PlaylistModel([]));
-  @override
-  final Signal<double> volume = signal(50.0);
-  @override
-  bool get embeddedPlayer => true;
-  @override
-  bool get ownsPlayback => true;
-  @override
-  Widget buildVideoSurface() => const SizedBox.expand();
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// The shell of the app around one page, with a connected device.
-class _App {
-  _App() {
-    getIt.registerSingleton<VideoPlayer>(player);
-    active = ActivePlaybackSession(player);
-    model = PlayerModel(
-      settings,
-      TimesourceModel.fromSession(active.session),
-      active.session,
-      battery,
-    );
-  }
-
-  final player = _Player();
-  final settings = SettingsModel()..embeddedVideoPlayer.value = true;
-  final battery = BatteryModel();
-  late final ActivePlaybackSession active;
-  late final PlayerModel model;
-  late FakeHspBackend backend;
-
-  ManualControl get manual => settings.manual;
-
-  Future<void> show(
-    WidgetTester tester,
-    Widget page, {
-    Size size = const Size(1280, 800),
-  }) async {
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<VideoPlayer>.value(value: player),
-          Provider.value(value: active),
-          Provider.value(value: settings),
-          Provider.value(value: model),
-          Provider.value(value: battery),
-          ChangeNotifierProvider(create: (_) => AlertManager()),
-        ],
-        child: GlobalShortcuts(
-          child: MaterialApp(
-            theme: ThemeData(brightness: Brightness.dark),
-            builder: (context, child) => ManualShortcuts(child: child!),
-            home: Scaffold(
-              appBar: const CustomAppBar(widgetTitle: 'Syncopathy'),
-              body: page,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    // In place of the unconnected backend the model has made for itself.
-    backend = FakeHspBackend(
-      device: FakeHspDevice(random: Random(1)),
-      timesource: model.timeSource,
-      currentlyOpen: model.currentlyOpen,
-      settingsModel: settings,
-    );
-    model.playerBackend.value = backend;
-    await tester.pump(const Duration(milliseconds: 600));
-  }
-}
+import 'support/player_harness.dart';
 
 void main() {
-  late _App app;
+  late PlayerHarness app;
 
   setUp(() {
-    syncopathySimpleMode = true;
-    activePageIndex.value = playerPageIndex;
-    app = _App();
-  });
-
-  tearDown(() async {
-    app.model.dispose();
-    await getIt.reset();
-    syncopathySimpleMode = false;
-    activePageIndex.value = mediaPageIndex;
+    app = PlayerHarness(simpleMode: true);
   });
 
   Future<void> close(WidgetTester tester) async {

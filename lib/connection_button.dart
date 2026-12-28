@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/platform/bluetooth_support.dart';
@@ -163,6 +164,7 @@ class ConnectionButton extends StatelessWidget {
 
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
+          transitionBuilder: switcherFade,
           child: child,
         );
       },

@@ -5,6 +5,7 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/connection_button.dart';
 import 'package:syncopathy/helper/constants.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/home_button.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/manual_controls.dart';
@@ -93,9 +94,7 @@ class CustomAppBarState extends State<CustomAppBar> {
         ] else ...[
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
+            transitionBuilder: switcherFade,
             child: currentlyOpen == null
                 ? const SizedBox.shrink()
                 : media_library.mediaActions(
@@ -128,9 +127,7 @@ class CustomAppBarState extends State<CustomAppBar> {
       ignoring: true,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(opacity: animation, child: child);
-        },
+        transitionBuilder: switcherFade,
         child: Align(
           key: ValueKey<String>(title),
           alignment: Alignment.centerLeft,

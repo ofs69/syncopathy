@@ -8,6 +8,7 @@ import 'package:syncopathy/global_shortcuts.dart';
 import 'package:syncopathy/help_page.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/manual_page.dart';
@@ -273,9 +274,8 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                             alignment: Alignment.bottomCenter,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 24.0),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: _buildStatus(context),
+                              child: ThumbnailStatus(
+                                count: media_library.thumbnailCount,
                               ),
                             ),
                           ),
@@ -305,9 +305,8 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                     Positioned(
                       right: 16,
                       bottom: 16,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: _buildStatus(context),
+                      child: ThumbnailStatus(
+                        count: media_library.thumbnailCount,
                       ),
                     ),
                 ],
@@ -318,43 +317,50 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       ),
     );
   }
+}
+
+/// Shared by the navigation rail and the portrait overlay.
+class ThumbnailStatus extends StatelessWidget {
+  const ThumbnailStatus({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      transitionBuilder: switcherFade,
+      child: count > 0 ? _buildStatus(context) : null,
+    );
+  }
 
   Widget _buildStatus(BuildContext context) {
-    final count = media_library.thumbnailCount;
-
-    if (count > 0) {
-      final scheme = Theme.of(context).colorScheme;
-      return Tooltip(
-        key: const ValueKey('busy'),
-        message: "Generating thumbnails…",
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12.0),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                "$count",
-                style: TextStyle(color: scheme.onPrimaryContainer),
-              ),
-            ],
-          ),
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: "Generating thumbnails…",
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12.0),
         ),
-      );
-    }
-    return const SizedBox.shrink(key: ValueKey("not_busy"));
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text("$count", style: TextStyle(color: scheme.onPrimaryContainer)),
+          ],
+        ),
+      ),
+    );
   }
 }
 
