@@ -118,6 +118,10 @@ class FakeVideoFrameVr {
 
   void _act(Map<String, Object?> request) {
     requests.add(request);
+    if (request['path'] case final String path) {
+      open(path);
+      return;
+    }
     final time = request['currentTime'] as num?;
     final state = request['playerState'] as int?;
     if (time == null && state == null) return;

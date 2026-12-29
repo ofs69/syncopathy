@@ -25,8 +25,8 @@ enum LibraryServerState { stopped, starting, running, failed }
 /// in [handle].
 ///
 /// Native only: it binds a socket and reads files, neither of which the web
-/// build has. It streams nothing but entries of a [PublishedLibrary], so the
-/// exposure is exactly the indexed library and nothing else on disk.
+/// build has. Integrations resolve files from [PublishedLibrary] entries,
+/// never from a path supplied by a client.
 abstract class LibraryServer {
   /// The player this serves, for the log.
   final String playerName;
@@ -278,9 +278,13 @@ abstract class LibraryServer {
 
   /// Streams [entry]'s file, honouring byte ranges.
   @protected
-  Future<void> serveMedia(HttpRequest request, LibraryEntry entry) async {
+  Future<void> serveMedia(HttpRequest request, LibraryEntry entry) =>
+      serveFile(request, File(entry.mediaPath), entry.id);
+
+  /// Streams an already resolved video or accompanying file.
+  @protected
+  Future<void> serveFile(HttpRequest request, File file, String id) async {
     final response = request.response;
-    final file = File(entry.mediaPath);
 
     final int length;
     final DateTime modified;
@@ -294,13 +298,13 @@ abstract class LibraryServer {
     } catch (e) {
       // Indexed but gone, or unreadable. Never echo the path back to the
       // client.
-      Logger.warning('$playerName: cannot stat media ${entry.id}: $e');
+      Logger.warning('$playerName: cannot stat media $id: $e');
       await writeStatus(response, HttpStatus.notFound);
       return;
     }
 
     response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-    response.headers.contentType = contentTypeForMedia(entry.mediaPath);
+    response.headers.contentType = contentTypeForMedia(file.path);
     // What a client that keeps a copy needs to tell whether the rest of it can
     // still be fetched.
     final lastModified = HttpDate.format(modified);
@@ -327,7 +331,7 @@ abstract class LibraryServer {
       case FullContent():
         response.statusCode = HttpStatus.ok;
         response.contentLength = length;
-        await _pump(request, () => file.openRead(), entry.id);
+        await _pump(request, () => file.openRead(), id);
 
       case PartialContent(:final range):
         response.statusCode = HttpStatus.partialContent;
@@ -340,7 +344,7 @@ abstract class LibraryServer {
           request,
           // openRead's end is exclusive; the range's is inclusive.
           () => file.openRead(range.start, range.end + 1),
-          entry.id,
+          id,
         );
     }
   }
@@ -490,6 +494,11 @@ ContentType contentTypeForMedia(String path) {
       return ContentType('audio', 'mp4');
     case '.mp3':
       return ContentType('audio', 'mpeg');
+    case '.srt':
+      return ContentType('application', 'x-subrip');
+    case '.ssa':
+    case '.ass':
+      return ContentType('text', 'x-ssa');
     default:
       return ContentType('application', 'octet-stream');
   }

@@ -34,7 +34,8 @@ class VideoFrameVrController with EffectDispose {
   final DeoVrRemoteClient remote = DeoVrRemoteClient(
     playerName: videoFrameVrName,
   );
-  final ExternalPlaybackSession session;
+  late final ExternalPlaybackSession session;
+  String? _requestedUrl;
 
   late final LibraryServerKeeper _serverKeeper = LibraryServerKeeper(server);
   late final DeoVrSessionLink _link;
@@ -43,8 +44,8 @@ class VideoFrameVrController with EffectDispose {
   /// VideoFrameVR as the coordinator sees it.
   late final ExternalPlayer _player;
 
-  /// [resolveMedia] is given the path VideoFrameVR reports, which for a video
-  /// from [library] is the path it was listed with.
+  /// [resolveMedia] is given the path VideoFrameVR reports, or the library
+  /// path of a video we asked it to stream directly.
   ///
   /// [media] is watched so that a video that was already playing when
   /// Syncopathy started is matched once the library has loaded.
@@ -62,11 +63,15 @@ class VideoFrameVrController with EffectDispose {
          library,
          playerName: videoFrameVrName,
          folders: () => _settings.mediaPaths.value,
-       ),
-       session = ExternalPlaybackSession(
-         sessionName: videoFrameVrName,
-         resolve: (_, resource) => resolveMedia(resource),
        ) {
+    session = ExternalPlaybackSession(
+      sessionName: videoFrameVrName,
+      resolve: (_, resource) {
+        if (resource == null) return null;
+        return resolveMedia(server.pathForStream(resource) ?? resource);
+      },
+      open: _open,
+    );
     _link = DeoVrSessionLink(
       remote,
       session,
@@ -112,8 +117,22 @@ class VideoFrameVrController with EffectDispose {
         });
       }),
       effect(() {
-        final allowed = _settings.videoFrameVrAllowRemoteControl.value;
+        final allowed =
+            _settings.videoFrameVrEnabled.value &&
+            _settings.videoFrameVrAllowRemoteControl.value &&
+            remote.healthy.value;
+        if (!allowed) _requestedUrl = null;
         untracked(() => _link.allowCommands(allowed));
+      }),
+      effect(() {
+        // An explicit choice in the library can bring back a headset set
+        // aside for this PC. Wait for it to confirm the new video first.
+        final path = session.loadedPath.value;
+        final media = session.currentMedia.value;
+        if (path == _requestedUrl && media != null) {
+          _requestedUrl = null;
+          untracked(() => coordinator.follow(session));
+        }
       }),
       effect(() {
         media.value;
@@ -121,6 +140,26 @@ class VideoFrameVrController with EffectDispose {
       }),
     ]);
     coordinator.register(_player);
+  }
+
+  bool _open(MediaFile media) {
+    if (media.fileNotFound || media.type == MediaType.audio) return false;
+    // On a multi-homed PC, the server may be restricted to one interface.
+    final host = switch (_settings.videoFrameVrBindAddress.value) {
+      '' || '0.0.0.0' || '::' => remote.localAddress,
+      final address => address,
+    };
+    if (host == null || !remote.healthy.value || !remote.allowCommands.value) {
+      return false;
+    }
+    final url = server.streamUrl(
+      media.fileHash,
+      host: host,
+      playing: session.loadedPath.value,
+    );
+    if (url == null || !remote.openPath(url)) return false;
+    _requestedUrl = url;
+    return true;
   }
 
   void _applyServer({

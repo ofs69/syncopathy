@@ -329,6 +329,128 @@ void main() {
     });
   });
 
+  group('external subtitles', () {
+    Future<List<Map>> tracks(BrowsedVideo video) async {
+      final scene = await headset.getJson('/api/scene/${video.id}') as Map;
+      return (scene['file'] as List)
+          .cast<Map>()
+          .where((f) => f['type'] == 'subtitles')
+          .toList();
+    }
+
+    test('only advertises matching files on the individual scene', () async {
+      final expected = [
+        'clip.srt',
+        'clip.en.srt',
+        'clip.jpn.ASS',
+        'clip.ssa',
+        'clip.en.forced.srt',
+      ];
+      for (final name in [
+        ...expected,
+        'clip2.srt',
+        'clip.extra.srt',
+        'clip.funscript',
+        'clip.en.vtt',
+        'other.srt',
+      ]) {
+        await File(
+          p.join(folder.path, name),
+        ).writeAsString('Captions for $name');
+      }
+      await Directory(p.join(folder.path, 'clip.fr.srt')).create();
+      final video = (await headset.sync()).single;
+      expect(video.scene['file'], hasLength(1));
+      final subtitles = await tracks(video);
+      expect(subtitles.map((f) => f['filename']), unorderedEquals(expected));
+      expect(subtitles.map((f) => f['id']).toSet(), hasLength(expected.length));
+      expect(await tracks(video), subtitles);
+      for (final track in subtitles) {
+        expect(track['id'], isNot(video.id));
+        final path = "/api/dms/file/${track['id']}?dnt=true";
+        final answer = await headset.send('GET', path);
+        expect(answer.status, 200);
+        expect(utf8.decode(answer.body), "Captions for ${track['filename']}");
+        expect((await browse('/wrong').send('GET', path)).status, 404);
+      }
+      expect(await headset.open(video), bytes.length);
+    });
+
+    test('rescans on demand and drops missing or detached tracks', () async {
+      final video = (await headset.sync()).single;
+      expect(await tracks(video), isEmpty);
+      final file = await File(
+        p.join(folder.path, 'clip.en.srt'),
+      ).writeAsString('hello');
+      final id = (await tracks(video)).single['id'];
+      final path = '/api/dms/file/$id';
+      expect(
+        (await headset.send(
+          'HEAD',
+          path,
+        )).header(HttpHeaders.contentLengthHeader),
+        '5',
+      );
+      await file.delete();
+      expect((await headset.send('GET', path)).status, 404);
+      await file.writeAsString('hello');
+      expect((await tracks(video)).single['id'], id);
+      library.entries.remove('clip');
+      expect((await headset.send('GET', path)).status, 404);
+    });
+
+    test(
+      'never follows a link even if it replaced a listed file',
+      () async {
+        final file = await File(
+          p.join(folder.path, 'clip.srt'),
+        ).writeAsString('hello');
+        final video = (await headset.sync()).single;
+        final id = (await tracks(video)).single['id'];
+        await file.delete();
+        await Link(file.path).create(p.join(folder.path, 'clip.mp4'));
+        expect(await tracks(video), isEmpty);
+        expect((await headset.send('GET', '/api/dms/file/$id')).status, 404);
+      },
+      skip: Platform.isWindows
+          ? 'File symlink creation requires privileges'
+          : false,
+    );
+  });
+
+  test(
+    'a direct link serves just its video, without granting library access',
+    () async {
+      final name = 'Test 180_SBS #1 + á.mp4';
+      final path = p.join(folder.path, name);
+      await File(path).writeAsBytes(bytes);
+      library.entries['new'] = entry('new', path: path);
+      final url = server.streamUrl('new', host: '127.0.0.1', playing: '')!;
+      final uri = Uri.parse(url);
+      expect(uri.pathSegments.last, name);
+      expect(server.pathForStream(url), path);
+      expect(server.pathForStream('$url?other'), isNull);
+      final player = browse('');
+      final response = await player.send(
+        'GET',
+        uri.path,
+        headers: {'Range': 'bytes=1-3'},
+      );
+      expect(response.status, 206);
+      expect(response.body, bytes.sublist(1, 4));
+      expect(server.clientAddress.value, isNull);
+      expect((await player.send('GET', '${uri.path}/api.json')).status, 404);
+      expect((await player.send('POST', uri.path)).status, 405);
+      library.entries.remove('new');
+      expect((await player.send('GET', uri.path)).status, 404);
+      expect(server.pathForStream(url), isNull);
+      library.entries['new'] = entry('new', path: path);
+      await start('changed');
+      expect(server.pathForStream(url), isNull);
+      expect((await browse('').send('GET', uri.path)).status, 404);
+    },
+  );
+
   group('a picture', () {
     test('is served at the address it was listed with', () async {
       library.thumbnails['clip'] = Uint8List.fromList([1, 2, 3]);

@@ -124,6 +124,10 @@ class DeoVrRemoteClient {
 
   bool get isRunning => _wanted;
 
+  /// The interface this connection uses to reach the player. A server bound
+  /// to all interfaces can give the player this address to stream from.
+  String? get localAddress => _socket?.address.address;
+
   /// Connects to [host]:[port], reconnecting until [stop].
   ///
   /// Calling it again with a different endpoint moves the connection; calling
