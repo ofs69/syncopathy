@@ -51,8 +51,10 @@ class ExternalPlayerStatus {
   /// cases it thought of would report the rest as "nothing is playing".
   factory ExternalPlayerStatus.playback(
     ExternalPlaybackSession session,
-    ExternalPlayerCoordinator coordinator,
-  ) {
+    ExternalPlayerCoordinator coordinator, {
+    String unmatchedDetail =
+        'Open the video from the Syncopathy library in the headset.',
+  }) {
     if (coordinator.isActive(session)) {
       return ExternalPlayerStatus(
         session.paused.value
@@ -75,10 +77,9 @@ class ExternalPlayerStatus {
     }
 
     if (session.loadedPath.value.isNotEmpty) {
-      return const ExternalPlayerStatus(
-        'Has a video open that is not from this library',
-        detail:
-            'Only videos opened from the Syncopathy library can be followed.',
+      return ExternalPlayerStatus(
+        'Could not match the video to a library entry',
+        detail: unmatchedDetail,
         severity: ExternalPlayerSeverity.idle,
       );
     }

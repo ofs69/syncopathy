@@ -100,6 +100,9 @@ List<SingleChildWidget> providers(
     Provider.value(value: mediaSettings),
     Provider.value(value: filterPresets),
     Provider.value(value: mediaManager),
+    // The library can send a video to this player even while the local
+    // session still owns playback. Its capabilities gate the action.
+    Provider.value(value: videoFrameVr.session),
   ];
 }
 

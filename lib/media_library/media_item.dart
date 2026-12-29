@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
+import 'package:syncopathy/external_player/external_playback_session.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
@@ -9,6 +10,7 @@ import 'package:syncopathy/media_library/media_detail_page.dart';
 import 'package:syncopathy/media_library/media_thumbnail.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/player/playback_session.dart';
 
 class MediaItem extends SignalStatefulWidget {
   final MediaFile media;
@@ -47,6 +49,35 @@ class _MediaItemState extends State<MediaItem> {
       MediaThumbnailController();
 
   late final PlayerModel _playerModel = context.read<PlayerModel>();
+  late final _headset = context.read<ExternalPlaybackSession?>();
+
+  ExternalPlaybackSession? get _remoteTarget {
+    final player = _headset;
+    if (player == null ||
+        !player.supports(PlaybackCapability.openMedia) ||
+        widget.media.fileNotFound ||
+        widget.media.type == MediaType.audio) {
+      return null;
+    }
+    return player;
+  }
+
+  Future<void> _playIn(ExternalPlaybackSession player) async {
+    try {
+      await player.openSingleVideo(widget.media);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not send this video to ${player.sessionName}. '
+            'Check the connection and control settings.',
+          ),
+        ),
+      );
+    }
+  }
+
   // Whether this card's media is the one currently open. Watching this per-card
   // computed instead of `currentlyOpen` directly means opening/closing a video
   // only rebuilds the two affected cards, not every visible card.
@@ -268,8 +299,7 @@ class _MediaItemState extends State<MediaItem> {
     );
   }
 
-  /// Top-left column of hover actions: detail page, favorite, dislike. Fades in
-  /// on hover, or stays visible while the card carries a rating.
+  /// The headset action sits beside Details so it fits even on short cards.
   Widget _buildActionColumn(
     BuildContext context,
     BoxConstraints constraints, {
@@ -286,20 +316,36 @@ class _MediaItemState extends State<MediaItem> {
         opacity: isHovering || hasRating ? 1.0 : 0.0,
         duration: const Duration(milliseconds: 100),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildActionButton(
-              constraints: constraints,
-              icon: Icons.more_vert,
-              tooltip: 'Details',
-              color: onSurface,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => MediaDetailPage(media: widget.media),
-                  ),
-                );
-              },
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildActionButton(
+                  constraints: constraints,
+                  icon: Icons.more_vert,
+                  tooltip: 'Details',
+                  color: onSurface,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            MediaDetailPage(media: widget.media),
+                      ),
+                    );
+                  },
+                ),
+                if (isHovering)
+                  if (_remoteTarget case final player?)
+                    _buildActionButton(
+                      constraints: constraints,
+                      icon: Icons.cast,
+                      tooltip: 'Play in ${player.sessionName}',
+                      color: onSurface,
+                      onTap: () => _playIn(player),
+                    ),
+              ],
             ),
             if (!hasRating) const SizedBox(height: 4),
             if (isFavorite || !hasRating)
@@ -402,6 +448,11 @@ class _MediaItemState extends State<MediaItem> {
         playerModel.currentlyOpen.value?.media.id == widget.media.id;
 
     return [
+      if (_remoteTarget case final player?)
+        PopupMenuItem(
+          onTap: () => _playIn(player),
+          child: Text('Play in ${player.sessionName}'),
+        ),
       PopupMenuItem(
         onTap: () => _thumbnailController.regenerateThumbnail(),
         child: const Text('Regenerate Thumbnail'),

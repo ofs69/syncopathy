@@ -121,6 +121,10 @@ class ExternalPlaybackSession extends PlaybackSession {
   /// Resolves an event id or a streamed resource to a library entry.
   final MediaFile? Function(String? id, String? resource) _resolve;
 
+  /// Opens a library entry through the integration's own media server.
+  /// Unlike transport commands, this can be used before we have a clock.
+  final bool Function(MediaFile media)? _open;
+
   /// Sends a command to the player, or null while none may be sent.
   ExternalPlayerCommandSink? _commands;
 
@@ -140,7 +144,9 @@ class ExternalPlaybackSession extends PlaybackSession {
   ExternalPlaybackSession({
     required this.sessionName,
     required MediaFile? Function(String? id, String? resource) resolve,
-  }) : _resolve = resolve;
+    bool Function(MediaFile media)? open,
+  }) : _resolve = resolve,
+       _open = open;
 
   /// Grants the session the right to command the player.
   ///
@@ -151,7 +157,12 @@ class ExternalPlaybackSession extends PlaybackSession {
     _commands = commands;
     // No commands, no capabilities: every transport call then throws, and the
     // UI disables the control rather than offering one that does nothing.
-    _capabilities.value = commands?.capabilities ?? const {};
+    _capabilities.value = commands == null
+        ? const {}
+        : {
+            ...commands.capabilities,
+            if (_open != null) PlaybackCapability.openMedia,
+          };
   }
 
   /// The library changed, so media that matched nothing is worth another look.
@@ -396,6 +407,15 @@ class ExternalPlaybackSession extends PlaybackSession {
       unsupported(capability);
     }
     return commands;
+  }
+
+  @override
+  Future<void> openSingleVideo(MediaFile media) async {
+    final open = _open;
+    if (_commands == null || open == null) {
+      unsupported(PlaybackCapability.openMedia);
+    }
+    if (!open(media)) throw StateError('Could not send video to $sessionName');
   }
 
   @override

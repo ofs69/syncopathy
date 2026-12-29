@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +17,7 @@ import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/heresphere/heresphere_setup.dart';
 import 'package:syncopathy/heresphere/heresphere_status.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/media_library/media_item.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/model/player_model.dart';
@@ -194,7 +198,15 @@ void main() {
     expect(settings.headsetPlayer.value, HeadsetPlayer.videoFrameVr);
     await until(tester, () => controller.server.isRunning, 'serving');
     expect(find.text('Set up VideoFrameVR'), findsOneWidget);
-    expect(find.textContaining('Play funscripts on a device'), findsOneWidget);
+    expect(find.textContaining('Settings → General'), findsOneWidget);
+    expect(
+      find.textContaining('turn on "Let other apps control playback"'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Turn off "Play funscripts on a device"'),
+      findsOneWidget,
+    );
     expect(find.text(controller.urlFor('127.0.0.1')), findsOneWidget);
     expect(find.textContaining('None has yet.'), findsOneWidget);
 
@@ -228,9 +240,9 @@ void main() {
       () => controller.session.loadedPath.value.isNotEmpty,
       'told what is playing',
     );
-    expect(find.textContaining('is not from this library'), findsOneWidget);
+    expect(find.textContaining('Could not match the video'), findsOneWidget);
     expect(
-      find.textContaining('opened from the Syncopathy library'),
+      find.textContaining('full path matches the library'),
       findsOneWidget,
     );
 
@@ -251,6 +263,80 @@ void main() {
 
     await tearDownHeadset(tester);
     await tester.runAsync(hereSphere.dispose);
+  });
+
+  testWidgets('library cards can send a video only when control is available', (
+    tester,
+  ) async {
+    await setUpHeadset(tester);
+    final folder = Directory.systemTemp.createTempSync('vfvr_card');
+    final previous = dataDirOverride;
+    dataDirOverride = folder.path;
+    addTearDown(() {
+      dataDirOverride = previous;
+      folder.deleteSync(recursive: true);
+    });
+    clip.thumbnailGenerationFailed = true;
+    final playerModel = PlayerModel(
+      settings,
+      TimesourceModel.fromSession(active.session),
+      active.session,
+      BatteryModel(),
+    );
+    addTearDown(playerModel.dispose);
+    await show(
+      tester,
+      Provider.value(
+        value: controller.session,
+        child: SizedBox(
+          width: 320,
+          height: 180,
+          child: MediaItem(
+            media: clip,
+            isSelected: false,
+            badges: const [],
+            showTitle: true,
+            onLongPress: () {},
+            onTap: () => fail('Started local playback'),
+            toggleFavorite: () {},
+            toggleDislike: () {},
+            onDelete: () {},
+          ),
+        ),
+      ),
+      playerModel: playerModel,
+    );
+    const label = 'Play in VideoFrameVR';
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(MediaItem)));
+    // The thumbnail can still be loading and the playback clock ticking.
+    await tester.pump();
+    expect(find.byTooltip(label), findsNothing);
+    await tester.runAsync(() async {
+      settings.headsetPlayer.value = HeadsetPlayer.videoFrameVr;
+    });
+    await openLibrary(tester);
+    expect(find.byTooltip(label), findsNothing);
+    settings.videoFrameVrAllowRemoteControl.value = true;
+    await tester.pump();
+    expect(find.byTooltip(label), findsOneWidget);
+    await tester.tap(find.byType(MediaItem), buttons: kSecondaryMouseButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(label));
+    await until(
+      tester,
+      () => controller.externalPlaybackActive.value,
+      'playing',
+    );
+    expect(controller.session.currentMedia.value, clip);
+    expect(headset.requests.single, contains('path'));
+    settings.videoFrameVrAllowRemoteControl.value = false;
+    await tester.pump();
+    expect(find.byTooltip(label), findsNothing);
+    await tearDownHeadset(tester);
   });
 
   testWidgets('choosing one headset player lets go of the other', (

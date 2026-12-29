@@ -48,7 +48,11 @@ abstract final class XbvrApi {
   ///
   /// Scripts are left out on purpose: VideoFrameVR would play one on a device
   /// itself, while Syncopathy is driving it.
-  static Map<String, Object?> scene(LibraryEntry entry, {int? fileSize}) {
+  static Map<String, Object?> scene(
+    LibraryEntry entry, {
+    int? fileSize,
+    Map<int, String> subtitles = const {},
+  }) {
     final id = xbvrNumber(entry.id);
     return {
       'id': id,
@@ -80,6 +84,8 @@ abstract final class XbvrApi {
           // which would take reading every file.
           'oshash': _digest(entry.id).substring(0, 16),
         },
+        for (final track in subtitles.entries)
+          {'id': track.key, 'type': 'subtitles', 'filename': track.value},
       ],
     };
   }

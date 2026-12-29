@@ -44,12 +44,12 @@ class VideoFrameVrSetup extends ExternalPlayerSetup {
       ),
     ),
     Text(
-      'Its list starts with VR videos only. Set Format to All to see the '
-      'rest.\n\n'
-      'Under Remote control, turn on "Let other apps control playback", so '
-      'that Syncopathy knows what is playing.\n\n'
-      'Under Funscripts, turn off "Play funscripts on a device". Two '
-      'applications commanding one device fight each other.',
+      'In Settings → General, turn on "Let other apps control playback" '
+      'so Syncopathy can follow the video. Turn off "Play funscripts on a '
+      'device" there so only Syncopathy controls the device.\n\n'
+      'Open Scenes in VideoFrameVR. Set Format to All to see non-VR videos. '
+      'For separate subtitles, start playback from Scenes and keep files '
+      'like movie.en.srt, movie.ass or movie.ssa beside movie.mkv.',
       style: Theme.of(context).textTheme.bodySmall,
     ),
     const SizedBox(height: 12),
@@ -76,8 +76,8 @@ class VideoFrameVrSetup extends ExternalPlayerSetup {
 
   @override
   String get controlSummary =>
-      'Seek, play and pause it from here. VideoFrameVR has no playback speed '
-      'to control.';
+      'Play, pause and seek from here. Once connected, right-click a video '
+      'in the library and choose "Play in VideoFrameVR" to start it.';
 
   @override
   List<Widget> extras(BuildContext context) => librarySharing(

@@ -261,6 +261,67 @@ void main() {
   });
 
   group('control', () {
+    test('opens a private stream and follows it only once reported', () async {
+      final session = controller.session;
+      settings.videoFrameVrAllowRemoteControl.value = true;
+      expect(session.supports(PlaybackCapability.openMedia), isFalse);
+      await connect();
+      expect(session.supports(PlaybackCapability.openMedia), isTrue);
+      expect(controller.remote.localAddress, '127.0.0.1');
+      await session.openSingleVideo(clip);
+      expect(active.localOwnsPlayback.value, isTrue);
+      await eventually(() => controller.externalPlaybackActive.value, 'opened');
+
+      final path = headset.requests.single['path']! as String;
+      final url = Uri.parse(path);
+      expect(url.host, '127.0.0.1');
+      expect(url.port, controller.server.port);
+      expect(url.pathSegments.last, 'clip.mp4');
+      expect(path, isNot(contains(settings.videoFrameVrAccessCode.value)));
+      expect(session.currentMedia.value, clip);
+      expect(session.loadedPath.value, path);
+      expect(session.paused.value, isFalse);
+
+      // Even with a valid token, another server's URL must not drive a script.
+      headset.open(url.replace(host: 'example.org').toString());
+      await eventually(() => active.localOwnsPlayback.value, 'unmatched');
+      expect(session.currentMedia.value, isNull);
+    });
+
+    test(
+      'an explicit open brings back a headset set aside for the PC',
+      () async {
+        settings.videoFrameVrAllowRemoteControl.value = true;
+        await follow();
+        controller.coordinator.useLocalPlayer();
+        await eventually(() => controller.session.paused.value, 'paused');
+        local.capabilities.value = {PlaybackCapability.playPause};
+        local.paused.value = false;
+        await controller.session.openSingleVideo(clip);
+        await eventually(() => controller.externalPlaybackActive.value, 'back');
+        expect(local.paused.value, isTrue);
+        expect(controller.session.currentMedia.value, clip);
+      },
+    );
+
+    test('never opens unlisted files or bypasses permission', () async {
+      await connect();
+      final session = controller.session;
+      await expectLater(session.openSingleVideo(clip), throwsUnsupportedError);
+      settings.videoFrameVrAllowRemoteControl.value = true;
+      await expectLater(
+        session.openSingleVideo(_media('other.mp4')),
+        throwsStateError,
+      );
+      await expectLater(
+        session.openSingleVideo(_media(clip.mediaPath)..type = MediaType.audio),
+        throwsStateError,
+      );
+      settings.videoFrameVrAllowRemoteControl.value = false;
+      await expectLater(session.openSingleVideo(clip), throwsUnsupportedError);
+      expect(headset.requests, isEmpty);
+    });
+
     test('is off unless allowed', () async {
       await follow();
       expect(controller.session.capabilities.value, isEmpty);

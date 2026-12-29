@@ -39,8 +39,8 @@ ExternalPlayerStatus _status(VideoFrameVrController controller) {
           : 'Not connected',
       detail:
           'The headset at $headset opened the library, but does not say what '
-          'it is playing. In VideoFrameVR, under Remote control, turn on "Let '
-          'other apps control playback".',
+          'it is playing. In VideoFrameVR, go to Settings → General and '
+          'turn on "Let other apps control playback".',
       severity: following
           ? ExternalPlayerSeverity.fault
           : ExternalPlayerSeverity.idle,
@@ -50,5 +50,8 @@ ExternalPlayerStatus _status(VideoFrameVrController controller) {
   return ExternalPlayerStatus.playback(
     controller.session,
     controller.coordinator,
+    unmatchedDetail:
+        'Choose a video from the Syncopathy library in Scenes. Files opened '
+        'in the file browser also work if their full path matches the library.',
   );
 }
