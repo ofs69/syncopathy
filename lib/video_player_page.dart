@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
@@ -66,6 +67,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         !hasMedia &&
         player.currentPlaylist.value.entries.isNotEmpty;
 
+    // Under manual control the player has a purpose without any media, and the
+    // cards about missing media would only be in the way of the panel.
+    final manual = settingsModel.manual.active.value;
+
     return Stack(
       children: [
         // No Hero: the controls' OverlayPortal-backed Tooltips can't survive a
@@ -80,8 +85,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
         ),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 500),
-          child: hasMedia
-              ? const SizedBox.shrink(key: ValueKey("no_loading_overlay"))
+          transitionBuilder: switcherFade,
+          child: hasMedia || manual
+              ? null
               : syncopathySimpleMode
               ? const SimpleEmptyPlayer()
               : inPlaylistTransition
@@ -113,6 +119,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage>
                     const Text(
                       'Pick something from your library to begin.',
                       textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: playerModel.takeManualControl,
+                      icon: const Icon(Icons.swipe_vertical),
+                      label: const Text('Control manually'),
                     ),
                   ],
                 ),

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math' show max, min;
+
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/debouncer.dart';
@@ -7,8 +10,12 @@ import 'package:syncopathy/generated/constants.pb.dart';
 import 'package:syncopathy/logging.dart';
 import 'package:syncopathy/model/funscript.dart';
 import 'package:syncopathy/model/json/funscript_json.dart';
+import 'package:syncopathy/model/home_target.dart';
 import 'package:syncopathy/model/json/handyV3/handy_response.dart';
+import 'package:syncopathy/model/manual_control.dart';
+import 'package:syncopathy/player/hsp_manual_feed.dart';
 import 'package:syncopathy/player/hsp_stream_guard.dart';
+import 'package:syncopathy/player/manual_motion.dart';
 import 'package:syncopathy/player/player_backend.dart';
 
 enum HspStateAdapterPlayState {
@@ -297,11 +304,15 @@ class InternalActionBuffer {
   bool get isEmpty => _currentlyBufferedActions.isEmpty;
   bool get isNotEmpty => _currentlyBufferedActions.isNotEmpty;
 
-  int get firstAt => _currentlyBufferedActions.first.at;
+  int get firstAt => max(startsAt, _currentlyBufferedActions.first.at);
   int get lastAt => _currentlyBufferedActions.last.at;
   int get lastBufferId => _currentlyBufferedBuffers.last;
 
   int maxPoints = 0;
+
+  /// Where the device's buffer begins when it was filled from part of the way
+  /// into its first actions. A playhead before this needs a new buffer.
+  int startsAt = 0;
 
   List<FunscriptAction>? limitCheck(ActionBuffer buffer) {
     final bufferLength = buffer.endIndex - buffer.startIndex;
@@ -332,6 +343,7 @@ class InternalActionBuffer {
   void reset() {
     _currentlyBufferedBuffers.clear();
     _currentlyBufferedActions.clear();
+    startsAt = 0;
   }
 
   bool containsBuffer(int id) {
@@ -372,6 +384,49 @@ mixin HandyNativeHspMixin
 
   final _loopChangeDebouncer = Debouncer(milliseconds: 200);
 
+  /// Who the commands sent so far were on behalf of, null while disconnected.
+  /// Follows [SettingsModel.deviceDriver], but only once the hand-over between
+  /// the two has been sent.
+  DeviceDriver? _driver;
+
+  /// The strokes being streamed while manual control is moving the device.
+  HspManualFeed? _manualFeed;
+
+  /// Where the device was left standing, 0-100, or null when that is unknown.
+  int? _restingPosition;
+
+  /// The latest report and how long ago it came in, to tell where the device's
+  /// clock is by now.
+  HspStateAdapter? _lastReport;
+  final Stopwatch _reportAge = clock.stopwatch();
+
+  /// Paces corrections of the device's clock under manual control, so that
+  /// reports older than a correction do not each ask for another.
+  final _manualClockThrottle = Throttler(milliseconds: 1000);
+
+  /// How often a manual change is sent while a slider is being dragged.
+  @protected
+  Duration get manualUpdateInterval => const Duration(milliseconds: 150);
+
+  /// How far ahead of the playhead one source is cut over to another. Has to
+  /// cover the time a command takes to reach the device.
+  @protected
+  Duration get manualLead => const Duration(milliseconds: 250);
+
+  /// The fastest the device is moved to where the script is when the script
+  /// takes over again, in positions per second.
+  static const double _rejoinSpeed = 300;
+
+  /// Runs from the last replacement of the points of a playing device.
+  final Stopwatch _sinceReplaced = clock.stopwatch();
+
+  /// How long the stop that comes with a replacement may take to be reported.
+  Duration get _replaceGrace => manualLead * 3;
+
+  /// Reports take a moment to arrive, so what they say about the device's clock
+  /// is only trusted beyond this.
+  static const int _reportToleranceMs = 400;
+
   @override
   Future<void> dispose() {
     _cancelPendingCommands();
@@ -379,6 +434,12 @@ mixin HandyNativeHspMixin
   }
 
   void _cancelPendingCommands() {
+    if (_manualFeed case final feed?) {
+      settingsModel.manual.trace.stop(feed.position, stroke: feed.strokeNow);
+      feed.dispose();
+      _manualFeed = null;
+    }
+    _manualClockThrottle.cancel();
     _cancelSyncTimer();
     _internalHandyPlayStateDebouncer.cancel();
     _loopChangeDebouncer.cancel();
@@ -389,33 +450,41 @@ mixin HandyNativeHspMixin
     return [
       effect(() {
         final isConnected = connected.value;
-        final homeMode = settingsModel.homeDeviceEnabled.value;
+        final driver = settingsModel.deviceDriver.value;
         // Tracked so switching the target while Home Mode is on re-parks the
         // device instead of leaving it at the previous end.
-        final homeTarget = settingsModel.homeTarget.value;
+        final homeTarget = driver == DeviceDriver.home
+            ? settingsModel.homeTarget.value
+            : null;
+        final manualRunning =
+            driver == DeviceDriver.manual && settingsModel.manual.running.value;
         if (!isConnected) {
           _cancelPendingCommands();
+          _driver = null;
+          _restingPosition = null;
           return;
         }
         untracked(() {
-          if (homeMode) {
-            hspStop(); // stop
-            positionWithDuration(
-              homeTarget.normalized(settingsModel.invert.value),
-              settingsModel.homeMoveDurationMs.value,
-            );
-          } else {
-            _resetPlayback(currentActions.value);
+          switch (driver) {
+            case DeviceDriver.home:
+              _park(homeTarget!);
+            case DeviceDriver.manual:
+              manualRunning ? _startManual() : _pauseManual();
+            case DeviceDriver.script:
+              _driver == DeviceDriver.manual
+                  ? _resumeScript()
+                  : _resetPlayback(currentActions.value);
           }
+          _driver = driver;
         });
       }),
       effect(() {
         final isConnected = connected.value;
         final rawTime = timesource.rawPosition.value;
-        final homeMode = settingsModel.homeDeviceEnabled.value;
+        final driver = settingsModel.deviceDriver.value;
         final _ = currentActions.value;
         if (!isConnected) return;
-        if (!homeMode) {
+        if (driver == DeviceDriver.script) {
           untracked(() => _timeChange(rawTime));
         }
       }),
@@ -423,28 +492,274 @@ mixin HandyNativeHspMixin
         final isConnected = connected.value;
         final state = hspStateAdapter.value;
         final _ = timesource.paused.value;
-        final homeMode = settingsModel.homeDeviceEnabled.value;
+        final driver = settingsModel.deviceDriver.value;
         _internalActionBuffer.maxPoints = state?.maxPoints ?? 0;
+        if (!identical(state, _lastReport)) {
+          _lastReport = state;
+          _reportAge
+            ..reset()
+            ..start();
+        }
         if (!isConnected) return;
-        if (!homeMode) {
-          untracked(() => _hspStateChange(state));
+        switch (driver) {
+          case DeviceDriver.script:
+            untracked(() => _hspStateChange(state));
+          case DeviceDriver.manual:
+            untracked(() => _manualStateChange(state));
+          case DeviceDriver.home:
         }
       }),
       effect(() {
         final loop = timesource.loopFile.value;
-        final homeMode = settingsModel.homeDeviceEnabled.value;
-        if (connected.value && !homeMode) {
+        final driver = settingsModel.deviceDriver.value;
+        if (connected.value && driver == DeviceDriver.script) {
           untracked(() => _loopChanged(loop));
         }
       }),
       effect(() {
         final isSeeking = timesource.seeking.value;
-        final homeMode = settingsModel.homeDeviceEnabled.value;
-        if (connected.value && !homeMode) {
+        // Not tracked: the script taking over again is not a seek, and must not
+        // pause the device as the end of one does.
+        final driver = settingsModel.deviceDriver.peek();
+        if (connected.value && driver == DeviceDriver.script) {
           untracked(() => _seeking(isSeeking));
         }
       }),
+      effect(() {
+        final stroke = settingsModel.manualStroke.value;
+        untracked(() => _manualFeed?.update(stroke));
+      }),
     ];
+  }
+
+  void _park(HomeTarget target) {
+    // The strokes stop with the stream they are played on.
+    _cancelPendingCommands();
+    hspStop();
+    final position = target.normalized(settingsModel.invert.value);
+    positionWithDuration(position, settingsModel.homeMoveDurationMs.value);
+    _restingPosition = (position * 100).round();
+  }
+
+  /// The script's time on the device's clock.
+  int get _scriptTimeMs =>
+      timesource.currentSmoothMs + settingsModel.offsetMs.value;
+
+  /// How far the device's clock is ahead of [expected], or 0 when it is as
+  /// close as its reports can tell.
+  int _clockError(HspStateAdapter state, int expected) {
+    final age = identical(state, _lastReport)
+        ? _reportAge.elapsedMilliseconds
+        : 0;
+    final error =
+        state.currentTime + (age * state.playbackRate).round() - expected;
+    return error.abs() > _reportToleranceMs ? error : 0;
+  }
+
+  /// Sets playback going again at [startTime], right behind an add that has
+  /// replaced the device's points. The device stops on such an add.
+  void _playReplaced({
+    required int startTime,
+    required double rate,
+    required bool loop,
+  }) {
+    _sinceReplaced
+      ..reset()
+      ..start();
+    // As far as we know it is playing, which would make this one redundant.
+    _internalHandyPlaying = false;
+    hspPlay(
+      startTime: startTime,
+      playbackRate: rate,
+      loop: loop,
+      pauseOnStarving: false,
+    );
+  }
+
+  /// Whether a report that the device has stopped may only be the stop between
+  /// the two commands of a replacement.
+  bool get _justReplaced =>
+      _sinceReplaced.isRunning && _sinceReplaced.elapsed < _replaceGrace;
+
+  /// Whether the device is known to be playing the stream we last set up.
+  bool get _playingOurStream {
+    final state = hspStateAdapter.value;
+    return _internalHandyPlaying &&
+        state != null &&
+        state.streamId == _currentStreamId &&
+        (_reportsPlaying(state) || _justReplaced);
+  }
+
+  /// Sets manual strokes going.
+  ///
+  /// A script that is playing is taken over inside its own stream: its upcoming
+  /// points are replaced by strokes that carry on from it, so the device never
+  /// stops and never changes mode. Anything else starts a stream of its own.
+  void _startManual() {
+    final actions = currentActions.value;
+    final takeOver =
+        _driver == DeviceDriver.script &&
+        actions != null &&
+        identical(actions, _bufferedActionsReference) &&
+        _playingOurStream;
+    final position = _whereDeviceRests();
+    final state = hspStateAdapter.value;
+
+    if (takeOver) {
+      // Forget the script's buffer, but not that the device is playing.
+      _resetInternalState(true);
+    } else {
+      hspSetup();
+    }
+    final trace = settingsModel.manual.trace;
+    final feed = _manualFeed = HspManualFeed(
+      send: _sendManual,
+      stroke: settingsModel.manualStroke.value,
+      lead: manualLead,
+      updateInterval: manualUpdateInterval,
+      startMs: takeOver ? _scriptTimeMs : 0,
+      motion: ManualMotion(
+        rate: takeOver && state!.playbackRate > 0 ? state.playbackRate : 1.0,
+        drift: trace.drift,
+        firstStroke: trace.next.stroke,
+      ),
+    );
+    if (takeOver) {
+      Logger.debug('Manual control takes over at ${feed.nowMs} ms');
+      trace.takeOver(actions, feed.nowMs, feed.rate);
+      feed.takeOver(actions);
+    } else {
+      Logger.debug('Manual control starts from ${position ?? 'the low end'}');
+      feed.start(position);
+    }
+  }
+
+  void _sendManual(List<FunscriptAction> points, {required bool flush}) {
+    hspAdd(
+      points,
+      flush: flush,
+      tailPointStreamIndex: null,
+      tailPointThreshold: null,
+    );
+    final feed = _manualFeed;
+    if (feed == null) return;
+    settingsModel.manual.trace.plan(
+      feed.points,
+      feed.nowMs,
+      feed.rate,
+      next: feed.next,
+    );
+    if (!flush) return;
+    // Never looping: the strokes have to run out if the app goes away.
+    _playReplaced(startTime: feed.nowMs, rate: feed.rate, loop: false);
+  }
+
+  /// Holds the device still while manual control has it without moving it.
+  void _pauseManual() {
+    _restingPosition = _whereDeviceRests();
+    hspPause();
+    _resetInternalState(true);
+    if (_restingPosition case final position?) {
+      settingsModel.manual.trace.stop(position);
+    }
+  }
+
+  /// Where the device is, or will stop when paused now.
+  int? _whereDeviceRests() {
+    if (_manualFeed case final feed?) return feed.position.round();
+    if (_driver != DeviceDriver.script) return _restingPosition;
+    final actions = currentActions.value;
+    if (actions == null) return null;
+    return ManualMotion.positionAt(actions, _scriptTimeMs).round();
+  }
+
+  /// Hands the device back to the script.
+  void _resumeScript() {
+    final feed = _manualFeed;
+    final actions = currentActions.value;
+    final target = _scriptTimeMs;
+    if (feed == null ||
+        actions == null ||
+        timesource.paused.value ||
+        timesource.seeking.value ||
+        !_playingOurStream ||
+        feed.rate != timesource.playbackSpeed.value ||
+        target < 0 ||
+        target >= actions.last.at) {
+      // Nothing is moving on one side or the other, so there is no motion to
+      // carry over: stop, and let the script start as it would anyway.
+      hspStop();
+      _resetPlayback(actions);
+      return;
+    }
+
+    // The strokes ran on a clock of their own. As long as the video was left
+    // alone that is still the video's, but after a pause or a seek it is not.
+    final drift = target - feed.nowMs;
+    final slewLimit = settingsModel.slewMaxRateOfChange.value;
+    final rejoin = ManualMotion.rejoin(
+      actions: [
+        for (final a in feed.points)
+          FunscriptAction(at: a.at + drift, pos: a.pos),
+      ],
+      script: actions,
+      now: target,
+      cut: target + (manualLead.inMilliseconds * feed.rate).round(),
+      rate: feed.rate,
+      maxSpeed: slewLimit > 0 ? min(slewLimit, _rejoinSpeed) : _rejoinSpeed,
+    );
+    Logger.debug(
+      'The script takes over at $target ms, ${drift.abs()} ms '
+      '${drift < 0 ? 'back' : 'ahead'}, and is met at ${rejoin.resumeAfter} ms',
+    );
+    _bootstrapBuffer(actions, rejoin: rejoin);
+    settingsModel.manual.trace.handBack(
+      now: target,
+      rate: feed.rate,
+      path: rejoin.points,
+      resumeAfter: rejoin.resumeAfter,
+    );
+    _playReplaced(
+      startTime: target,
+      rate: feed.rate,
+      loop: timesource.loopFile.value,
+    );
+  }
+
+  void _manualStateChange(HspStateAdapter? state) {
+    final feed = _manualFeed;
+    if (state == null || feed == null) return;
+    final verdict = _streamGuard.inspect(
+      ours: _currentStreamId,
+      reported: state.streamId,
+    );
+    final ours = verdict == HspStreamVerdict.current;
+    if (ours && _reportsPlaying(state)) {
+      feed.confirmed = true;
+      if (_clockError(state, feed.nowMs) != 0) {
+        _manualClockThrottle.run(
+          () => hspCurrentTimeSet(currentTime: feed.nowMs, filter: 1.0),
+        );
+      }
+      return;
+    }
+    if (!feed.confirmed) {
+      // Going by the clock and not by the guard, which counts reports: a start
+      // is several commands, and the answers to one that is merely late would
+      // set off the next, and that one another, without end.
+      if (feed.startWasLost) _startManual();
+      return;
+    }
+    if (verdict == HspStreamVerdict.stale ||
+        state.playState == HspStateAdapterPlayState.hspStateStarving ||
+        _justReplaced) {
+      return;
+    }
+    // Stopped by its own button, or taken over by another app. Whoever did that
+    // meant it, so it stays stopped until it is started again here.
+    Logger.info('The Handy stopped by itself; pausing manual control');
+    _internalHandyPlaying = false;
+    settingsModel.manual.running.value = false;
   }
 
   @override
@@ -495,7 +810,7 @@ mixin HandyNativeHspMixin
 
   HspStateAdapterPlayState? _lastState;
   void _hspStateChange(HspStateAdapter? hspState) {
-    if (hspState == null) return;
+    if (hspState == null || _driver == DeviceDriver.manual) return;
     final playerPlaying = !timesource.paused.value;
 
     if (kDebugMode) {
@@ -540,6 +855,8 @@ mixin HandyNativeHspMixin
         break;
       case HspStateAdapterPlayState.hspStatePaused:
       case HspStateAdapterPlayState.hspStateStopped:
+        // The command that sets it going again is already on its way.
+        if (_justReplaced) break;
         if (playerPlaying) {
           if (currentTimeMs > hspState.firstPointTime &&
               currentTimeMs < hspState.lastPointTime) {
@@ -604,6 +921,7 @@ mixin HandyNativeHspMixin
       }
       // Ideally this case never happens
       _internalHandyPlaying = playing;
+      _sinceReplaced.stop();
       _hspStateChange(latest);
     });
   }
@@ -643,6 +961,8 @@ mixin HandyNativeHspMixin
   }
 
   void _timeChange(double timeSecondsRaw) {
+    // Still being handed over; there is no script buffer to look after yet.
+    if (_driver == DeviceDriver.manual) return;
     final state = hspStateAdapter.value;
     if (state == null) return;
     if (_currentStreamId != state.streamId) {
@@ -837,6 +1157,7 @@ mixin HandyNativeHspMixin
     // Delayed commands belong to the stream being thrown away.
     _cancelPendingCommands();
     if (!flush) _internalHandyPlaying = false;
+    _sinceReplaced.stop();
     _bufferedActionsReference = null;
     _syncCounter = 0;
     debugPlaybackDelta.value = 0;
@@ -849,7 +1170,14 @@ mixin HandyNativeHspMixin
   }
 
   // buffers are expected to be sorted by id ascending
-  void _bufferPoints(List<ActionBuffer> buffers, {required bool flush}) {
+  //
+  // With a rejoin, its points come first and stand in for the script's up to
+  // where the two meet.
+  void _bufferPoints(
+    List<ActionBuffer> buffers, {
+    required bool flush,
+    ({List<FunscriptAction> points, int resumeAfter})? rejoin,
+  }) {
     if (flush) {
       _resetInternalState(true);
       // hardware flush is happening with the hspAdd command
@@ -887,6 +1215,12 @@ mixin HandyNativeHspMixin
       }
     }
 
+    if (rejoin != null) {
+      points.removeWhere((a) => a.at <= rejoin.resumeAfter);
+      points.insertAll(0, rejoin.points);
+      _internalActionBuffer.startsAt = rejoin.points.first.at;
+    }
+
     // 100 is the limit but I want to keep messages small
     assert(points.length <= 80, "Too many points.");
 
@@ -908,18 +1242,28 @@ mixin HandyNativeHspMixin
     }
   }
 
-  void _bootstrapBuffer(List<FunscriptAction> actions) {
+  void _bootstrapBuffer(
+    List<FunscriptAction> actions, {
+    ({List<FunscriptAction> points, int resumeAfter})? rejoin,
+  }) {
     final bufferId =
         Funscript.getActionBefore(timesource.currentRawMs, actions) ~/
         ActionBuffer.maxBufferSize;
     final previousBuffer = ActionBuffer.fromActions(bufferId - 1, actions);
     final currentBuffer = ActionBuffer.fromActions(bufferId, actions);
     final nextBuffer = ActionBuffer.fromActions(bufferId + 1, actions);
-    _bufferPoints([?previousBuffer, ?currentBuffer, ?nextBuffer], flush: true);
+    _bufferPoints(
+      [?previousBuffer, ?currentBuffer, ?nextBuffer],
+      flush: true,
+      rejoin: rejoin,
+    );
     _bufferedActionsReference = actions;
   }
 
   void handleThresholdReached(bool starving) {
+    // Script points sent now would get in the way of manual strokes, or of the
+    // move that parks the device.
+    if (_driver != DeviceDriver.script) return;
     if (kDebugMode) debugPrint("Handy threshold reached. Starving: $starving");
 
     final actions = currentActions.value;

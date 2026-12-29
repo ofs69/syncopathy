@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,11 +7,13 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/helper/debouncer.dart';
 import 'package:syncopathy/helper/entity_binding.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
+import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/ioc.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/model/home_target.dart';
+import 'package:syncopathy/model/manual_control.dart';
 import 'package:syncopathy/model/json/settings.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 
@@ -56,10 +59,17 @@ class SettingsModel {
   final Signal<HwdecMode> hwdecMode = signal(HwdecMode.recommended);
   final MapSignal<String, ShortcutBinding> customShortcuts = mapSignal({});
 
-  /// Experimental: serve the media library to HereSphere over the local
-  /// network. Off by default — enabling it exposes the indexed library to
-  /// whoever can reach the port.
-  final Signal<bool> hereSphereEnabled = signal(false);
+  /// Experimental: the headset player the media library is served to over the
+  /// local network. None by default — choosing one exposes the indexed library
+  /// to whoever can reach the port.
+  final Signal<HeadsetPlayer> headsetPlayer = signal(HeadsetPlayer.none);
+  late final ReadonlySignal<bool> hereSphereEnabled = computed(
+    () => headsetPlayer.value == HeadsetPlayer.hereSphere,
+  );
+  late final ReadonlySignal<bool> videoFrameVrEnabled = computed(
+    () => headsetPlayer.value == HeadsetPlayer.videoFrameVr,
+  );
+
   final Signal<int> hereSpherePort = signal(9678);
   final Signal<String> hereSphereBindAddress = signal('0.0.0.0');
 
@@ -101,6 +111,21 @@ class SettingsModel {
     () => hereSpherePasswordHash.value.isNotEmpty,
   );
 
+  final Signal<int> videoFrameVrPort = signal(9679);
+  final Signal<String> videoFrameVrBindAddress = signal('0.0.0.0');
+
+  /// The private part of the address the library is served at, and all that
+  /// keeps others out. Empty until VideoFrameVR is first chosen.
+  final Signal<String> videoFrameVrAccessCode = signal('');
+
+  /// Whether Syncopathy may seek and pause VideoFrameVR. Off by default, for
+  /// the same reason as [hereSphereAllowRemoteControl].
+  final Signal<bool> videoFrameVrAllowRemoteControl = signal(false);
+
+  /// Whether to draw the media library's badges and a funscript heatmap over
+  /// the thumbnails VideoFrameVR shows.
+  final Signal<bool> videoFrameVrDecorateThumbnails = signal(true);
+
   /// The `hwdec` value actually handed to mpv. A `--hwdec=` command line
   /// argument wins over the stored setting, so a user can diagnose a driver
   /// problem without first having to reach a working video player.
@@ -119,6 +144,54 @@ class SettingsModel {
   /// Which end of the stroke Home Mode parks at. Session-only, like
   /// [homeDeviceEnabled] itself — a fresh start comes up at [HomeTarget.low].
   final Signal<HomeTarget> homeTarget = signal(HomeTarget.low);
+
+  /// Manual control of the device, an alternative to the script. The settings
+  /// of its strokes persist, but a fresh start always follows the script.
+  final ManualControl manual = ManualControl();
+
+  /// What commands the device right now. Home Mode overrides both sources, and
+  /// releasing it hands the device back to whichever was chosen.
+  late final ReadonlySignal<DeviceDriver> deviceDriver = computed(
+    () => homeDeviceEnabled.value
+        ? DeviceDriver.home
+        : manual.active.value
+        ? DeviceDriver.manual
+        : DeviceDriver.script,
+  );
+
+  /// The strokes manual control sends: the panel's settings held to the slew
+  /// rate limit and turned over by [invert], as a processed script would be.
+  late final ReadonlySignal<ManualStroke> manualStroke = computed(() {
+    final (:low, :high) = manual.zone.value;
+    final inverted = invert.value;
+    final slewLimit = slewMaxRateOfChange.value;
+    var speedLimit = ManualControl.maxSpeed;
+    if (slewLimit > 0) {
+      // The limit is of the whole slide, the speed of the stroke range on it.
+      final range = math.max(1, (max.value - min.value).abs()) / 100;
+      speedLimit = math.min(speedLimit, slewLimit / range);
+    }
+    final balance = manual.balance.value / 100;
+    final holdLowMs = manual.holdLowMs.value;
+    final holdHighMs = manual.holdHighMs.value;
+    return ManualStroke(
+      smoothReversals: manual.smoothReversals.value,
+      low: inverted ? 100 - high : low,
+      high: inverted ? 100 - low : high,
+      speed: math.min(
+        speedLimit,
+        ManualControl.speedAt(manual.speedPercent.value),
+      ),
+      speedLimit: speedLimit,
+      balance: inverted ? -balance : balance,
+      holdLowMs: inverted ? holdHighMs : holdLowMs,
+      holdHighMs: inverted ? holdLowMs : holdHighMs,
+      lengthVariation: manual.lengthVariation.value / 100,
+      paceVariation: manual.paceVariation.value / 100,
+      balanceVariation: manual.balanceVariation.value / 100,
+      holdVariation: manual.holdVariation.value / 100,
+    );
+  });
 
   VoidCallback? _saveEffectDispose;
 
@@ -193,6 +266,26 @@ class SettingsModel {
       () => _entity.homeMoveDurationMs = homeMoveDurationMs.value,
     ),
     EntityBinding(
+      () => manual.apply(_entity.manual),
+      () => _entity.manual = manual.settings.value,
+    ),
+    EntityBinding(
+      () => manual.presets.all.value = _entity.manualPresets,
+      () => _entity.manualPresets = manual.presets.all.value,
+    ),
+    EntityBinding(
+      () => manual.presets.activeId.value = _entity.manualPresetId,
+      () => _entity.manualPresetId = manual.presets.activeId.value,
+    ),
+    EntityBinding(
+      () => manual.matchScriptSpeed.value = _entity.manualMatchScriptSpeed,
+      () => _entity.manualMatchScriptSpeed = manual.matchScriptSpeed.value,
+    ),
+    EntityBinding(
+      () => manual.returnOnNewMedia.value = _entity.manualReturnOnNewMedia,
+      () => _entity.manualReturnOnNewMedia = manual.returnOnNewMedia.value,
+    ),
+    EntityBinding(
       () => funscriptGraphEnabled.value = _entity.funscriptGraphEnabled,
       () => _entity.funscriptGraphEnabled = funscriptGraphEnabled.value,
     ),
@@ -205,8 +298,14 @@ class SettingsModel {
       () => _entity.customShortcuts = customShortcuts.value,
     ),
     EntityBinding(
-      () => hereSphereEnabled.value = _entity.hereSphereEnabled,
-      () => _entity.hereSphereEnabled = hereSphereEnabled.value,
+      () => headsetPlayer.value = _entity.hereSphereEnabled
+          ? HeadsetPlayer.hereSphere
+          : _entity.videoFrameVrEnabled
+          ? HeadsetPlayer.videoFrameVr
+          : HeadsetPlayer.none,
+      () => _entity
+        ..hereSphereEnabled = hereSphereEnabled.value
+        ..videoFrameVrEnabled = videoFrameVrEnabled.value,
     ),
     EntityBinding(
       () => hereSpherePort.value = _entity.hereSpherePort,
@@ -253,6 +352,30 @@ class SettingsModel {
     EntityBinding(
       () => hereSpherePasswordHash.value = _entity.hereSpherePasswordHash,
       () => _entity.hereSpherePasswordHash = hereSpherePasswordHash.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrPort.value = _entity.videoFrameVrPort,
+      () => _entity.videoFrameVrPort = videoFrameVrPort.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrBindAddress.value = _entity.videoFrameVrBindAddress,
+      () => _entity.videoFrameVrBindAddress = videoFrameVrBindAddress.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrAccessCode.value = _entity.videoFrameVrAccessCode,
+      () => _entity.videoFrameVrAccessCode = videoFrameVrAccessCode.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrDecorateThumbnails.value =
+          _entity.videoFrameVrDecorateThumbnails,
+      () => _entity.videoFrameVrDecorateThumbnails =
+          videoFrameVrDecorateThumbnails.value,
+    ),
+    EntityBinding(
+      () => videoFrameVrAllowRemoteControl.value =
+          _entity.videoFrameVrAllowRemoteControl,
+      () => _entity.videoFrameVrAllowRemoteControl =
+          videoFrameVrAllowRemoteControl.value,
     ),
   ];
 

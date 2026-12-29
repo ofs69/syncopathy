@@ -33,6 +33,9 @@ class FakePlaybackSession extends PlaybackSession {
   @override
   final Signal<Set<PlaybackCapability>> capabilities = signal({});
 
+  @override
+  bool joinsMidPlayback = false;
+
   /// No extrapolation: the tests want the clock to be exactly what they set.
   @override
   ReadonlySignal<double> get smoothPosition => rawPosition;

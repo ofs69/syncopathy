@@ -45,7 +45,7 @@ Future<Widget> _initializeAppAndRun(LaunchOptions options) async {
   );
   getIt.registerSingleton<VideoPlayer>(videoPlayer);
 
-  // The seam an external player (HereSphere) plugs into: everything downstream
+  // The seam external players (HereSphere) plug into: everything downstream
   // reads the clock through this, so handing playback over is one assignment
   // rather than a rebuild of the funscript pipeline and the device backends.
   final activeSession = ActivePlaybackSession(videoPlayer);
@@ -79,8 +79,7 @@ Future<Widget> _initializeAppAndRun(LaunchOptions options) async {
       Provider.value(value: playerModel),
       Provider.value(value: batteryModel),
       ChangeNotifierProvider<AlertManager>.value(value: alertManager),
-      if (!simple)
-        ...media_library.providers(settings, activeSession, videoPlayer),
+      if (!simple) ...media_library.providers(settings, activeSession),
     ],
     child: const GlobalShortcuts(child: Syncopathy()),
   );

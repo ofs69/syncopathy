@@ -16,6 +16,10 @@ bool syncopathySimpleMode = false;
 /// (it only exists outside simple mode — see PageContent in syncopathy.dart).
 const int mediaPageIndex = 0;
 
+/// PageView indices of the video player and of the Manual tab beside it.
+int get playerPageIndex => syncopathySimpleMode ? 0 : 1;
+int get manualPageIndex => playerPageIndex + 1;
+
 /// Index of the currently visible page in the main PageView.
 /// The media grid reads this to suspend its reactive refresh while it's not the
 /// visible page (e.g. during video playback on the player page), so off-screen

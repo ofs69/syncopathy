@@ -7,6 +7,7 @@ import 'package:syncopathy/heatmap.dart';
 import 'package:syncopathy/helper/constants.dart';
 import 'package:syncopathy/helper/extensions.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
@@ -97,6 +98,9 @@ class _VideoControlsState extends State<VideoControls> {
                       final play = _wrapInContainer(
                         _buildPlayPauseButton(session),
                       );
+                      final source = _wrapInContainer(
+                        MotionSourceSwitch(compact: constraints.maxWidth < 700),
+                      );
                       final actions = _wrapInContainer(
                         SignalBuilder(
                           builder: (context) => Row(
@@ -139,6 +143,9 @@ class _VideoControlsState extends State<VideoControls> {
                             Row(
                               children: [
                                 play,
+                                const SizedBox(width: 4),
+                                source,
+                                const SizedBox(width: 4),
                                 Expanded(
                                   child: SingleChildScrollView(
                                     scrollDirection: Axis.horizontal,
@@ -154,6 +161,8 @@ class _VideoControlsState extends State<VideoControls> {
                       return Row(
                         children: [
                           play,
+                          const SizedBox(width: 8),
+                          source,
                           const SizedBox(width: 8),
                           audio,
                           const SizedBox(width: 8),

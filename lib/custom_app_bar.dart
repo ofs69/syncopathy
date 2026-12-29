@@ -5,8 +5,10 @@ import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/connection_button.dart';
 import 'package:syncopathy/helper/constants.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/home_button.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/notification_feed.dart';
@@ -37,11 +39,16 @@ class CustomAppBarState extends State<CustomAppBar> {
         context,
         compact:
             syncopathySimpleMode && constraints.maxWidth < (kIsWeb ? 680 : 760),
+        tiny: constraints.maxWidth < 360,
       ),
     ),
   );
 
-  Widget _appBar(BuildContext context, {required bool compact}) {
+  Widget _appBar(
+    BuildContext context, {
+    required bool compact,
+    required bool tiny,
+  }) {
     final player = context.read<VideoPlayer>();
     final batteryModel = context.read<BatteryModel>();
     final playerModel = context.read<PlayerModel>();
@@ -69,8 +76,10 @@ class CustomAppBarState extends State<CustomAppBar> {
             : currentlyOpen?.media.name,
       ),
       actions: [
+        const ManualChip(),
         HomeButton(),
-        if (kIsWeb)
+        // The smallest phones have no room for this beside the chip.
+        if (kIsWeb && !(tiny && playerModel.manual.active.value))
           IconButton(
             icon: const Icon(Icons.fullscreen),
             tooltip: "Browser fullscreen",
@@ -85,9 +94,7 @@ class CustomAppBarState extends State<CustomAppBar> {
         ] else ...[
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              return FadeTransition(opacity: animation, child: child);
-            },
+            transitionBuilder: switcherFade,
             child: currentlyOpen == null
                 ? const SizedBox.shrink()
                 : media_library.mediaActions(
@@ -101,7 +108,7 @@ class CustomAppBarState extends State<CustomAppBar> {
           const SizedBox(width: 4),
         ],
         if (power != null) _buildPowerIndicator(context, power, compact),
-        if (!syncopathySimpleMode) media_library.hereSphereStatus(),
+        if (!syncopathySimpleMode) ...media_library.externalPlayerStatus(),
         if (!syncopathySimpleMode || power != null) const SizedBox(width: 4),
         ConnectionButton(compact: compact),
         if (!compact) const SizedBox(width: 4),
@@ -120,9 +127,7 @@ class CustomAppBarState extends State<CustomAppBar> {
       ignoring: true,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(opacity: animation, child: child);
-        },
+        transitionBuilder: switcherFade,
         child: Align(
           key: ValueKey<String>(title),
           alignment: Alignment.centerLeft,

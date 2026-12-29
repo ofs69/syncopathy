@@ -97,6 +97,12 @@ abstract class PlaybackSession with EffectDispose {
   ReadonlySignal<bool> get connected => _alwaysConnected;
   static final ReadonlySignal<bool> _alwaysConnected = signal(true);
 
+  /// Whether media can already be well under way when this session opens it.
+  ///
+  /// False for the local player, which starts what it opens. A session that
+  /// joins a player already running has a position worth keeping.
+  bool get joinsMidPlayback => false;
+
   bool supports(PlaybackCapability capability) =>
       capabilities.value.contains(capability);
 
@@ -160,6 +166,15 @@ class ActivePlaybackSession {
 
   ActivePlaybackSession(this.local) : _session = signal(local);
 
+  /// What to call [useLocal] wherever the user is offered it.
+  static const String useLocalLabel = 'Use this PC instead';
+
+  /// Takes playback back from an external player at the user's request.
+  ///
+  /// Set by whoever hands the clock out, because that is who has to remember
+  /// the choice. Null while nothing does, and then there is nothing to offer.
+  void Function()? useLocal;
+
   ReadonlySignal<PlaybackSession> get session => _session;
 
   PlaybackSession get value => _session.value;
@@ -175,7 +190,7 @@ class ActivePlaybackSession {
 
   /// Hands clock ownership to [session]. The previous session is left alone —
   /// it is not disposed, so control can be handed back.
-  void takeOver(PlaybackSession session) {
+  void setClockOwner(PlaybackSession session) {
     if (identical(_session.value, session)) return;
     _session.value = session;
   }

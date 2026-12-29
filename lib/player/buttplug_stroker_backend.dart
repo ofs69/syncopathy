@@ -12,7 +12,7 @@ class ButtplugStrokerBackend extends ButtplugBaseBackend
     required super.batteryModel,
     required super.settings,
   }) : super(backendType: PlayerBackendType.buttplugStrokerCommand) {
-    effectAdd([commandEffect(timesource, settingsModel, currentActions)]);
+    effectAdd(commandEffects(timesource, settingsModel, currentActions));
   }
 
   @override

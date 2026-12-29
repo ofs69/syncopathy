@@ -229,7 +229,7 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
 
   @override
   Future<void> openSingleVideo(MediaFile media) async {
-    if (_refuseWhileNotOwner()) return;
+    if (_refuseWhileNotOwner(() => openSingleVideo(media))) return;
     if (syncopathySimpleMode) {
       await _openSimpleMedia(media);
       return;
@@ -248,7 +248,7 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
 
   @override
   Future<void> openMultipleVideos(List<MediaFile> videos) async {
-    if (_refuseWhileNotOwner()) return;
+    if (_refuseWhileNotOwner(() => openMultipleVideos(videos))) return;
     if (videos.isEmpty) return;
     await _openPlaylist(videos, play: player.state.playing);
   }
@@ -316,15 +316,30 @@ abstract class MediaKitVideoPlayer extends VideoPlayer {
   /// Refuses to start playing while another session owns the clock, and says
   /// so. Returns whether the caller should stop.
   ///
+  /// The message offers to take playback back and [retry]: a headset left
+  /// lying around with a paused video holds the clock too, and getting it to
+  /// let go should not mean putting it back on.
+  ///
   /// Checked here rather than at each button, so a path added later cannot
   /// quietly reintroduce the conflict: every way into local playback comes
   /// through these two methods.
-  bool _refuseWhileNotOwner() {
+  bool _refuseWhileNotOwner(Future<void> Function() retry) {
     if (ownsPlayback) return false;
-    final owner = playbackOwner?.sessionName ?? 'another player';
+    final owner = playbackOwner?.sessionName ?? 'Another player';
+    final takeBack = takeBackPlayback;
     Logger.info('Refused local playback: $owner owns the clock');
-    AlertManager.showError(
-      '$owner is playing. Stop it there before playing something here.',
+    AlertManager.showWarning(
+      '$owner has a video open, so nothing else can play here.',
+      action: takeBack == null
+          ? null
+          : AlertAction(
+              label: ActivePlaybackSession.useLocalLabel,
+              offered: computed(() => !ownsPlayback),
+              onPressed: () {
+                takeBack();
+                unawaited(retry());
+              },
+            ),
     );
     return true;
   }

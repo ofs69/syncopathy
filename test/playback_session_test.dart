@@ -117,7 +117,7 @@ void main() {
 
         expect(timesource.currentRawMs, 10000);
 
-        active.takeOver(external);
+        active.setClockOwner(external);
 
         expect(timesource.currentRawMs, 99000);
         expect(timesource.playbackSpeed.value, 2.0);
@@ -156,7 +156,7 @@ void main() {
         notifications += 1;
       });
 
-      active.takeOver(session);
+      active.setClockOwner(session);
 
       dispose();
       expect(notifications, 1);
@@ -169,7 +169,7 @@ void main() {
       final active = ActivePlaybackSession(local);
 
       expect(active.value.currentMedia.value?.name, 'local');
-      active.takeOver(external);
+      active.setClockOwner(external);
       expect(active.value.currentMedia.value?.name, 'external');
     });
 
@@ -181,9 +181,9 @@ void main() {
       final active = ActivePlaybackSession(local);
 
       expect(active.localOwnsPlayback.value, isTrue);
-      active.takeOver(external);
+      active.setClockOwner(external);
       expect(active.localOwnsPlayback.value, isFalse);
-      active.takeOver(local);
+      active.setClockOwner(local);
       expect(active.localOwnsPlayback.value, isTrue);
     });
   });

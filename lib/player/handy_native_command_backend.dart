@@ -10,7 +10,7 @@ class HandyNativeCommandBackend extends HandyBluetoothBackendBase
     required super.timesource,
     required super.currentlyOpen,
   }) : super(backendType: PlayerBackendType.handyStrokerCommand) {
-    effectAdd([commandEffect(timesource, settingsModel, currentActions)]);
+    effectAdd(commandEffects(timesource, settingsModel, currentActions));
   }
 
   @override

@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:signals/signals.dart';
 import 'package:syncopathy/custom_app_bar.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
 import 'package:syncopathy/model/battery_model.dart';
 import 'package:syncopathy/model/player_model.dart';
 import 'package:syncopathy/model/playlist_model.dart';
@@ -21,30 +21,7 @@ import 'package:syncopathy/simple/simple_mode/simple_mode.dart';
 import 'package:syncopathy/video_player_page.dart';
 import 'package:syncopathy/web/player_layout.dart';
 
-import '../support/fake_playback_session.dart';
-
-class _Player extends FakePlaybackSession implements VideoPlayer {
-  @override
-  final Signal<PlaylistModel> currentPlaylist = signal(PlaylistModel([]));
-  @override
-  final Signal<double> volume = signal(50.0);
-  @override
-  bool get embeddedPlayer => true;
-  @override
-  bool get ownsPlayback => true;
-  @override
-  Widget buildVideoSurface() => const SizedBox(key: ValueKey('surface'));
-  @override
-  void setVolume(double volume) => this.volume.value = volume;
-  @override
-  Future<void> closeMedia() async {
-    currentMedia.value = null;
-    duration.value = null;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../support/fake_video_player.dart';
 
 void main() {
   testWidgets('web fullscreen keeps one player through Escape and Back', (
@@ -93,7 +70,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       syncopathySimpleMode = true;
       addTearDown(() => syncopathySimpleMode = false);
-      final player = _Player();
+      final player = FakeVideoPlayer();
       player.currentMedia.value = buildSimpleModeMediaFile(
         'a long title.webm',
         'clip',
@@ -155,6 +132,16 @@ void main() {
           tester.getCenter(find.byTooltip('Mute')).dy,
         );
       }
+      // Manual control adds a panel, a switch and a chip to all of this.
+      model.takeManualControl();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.takeException(), isNull);
+      final start = find.byType(ManualRunButton);
+      expect(start.hitTestable(), findsOneWidget);
+      expect(tester.getRect(start).left, greaterThanOrEqualTo(0));
+      expect(tester.getRect(start).right, lessThanOrEqualTo(width));
+      model.returnToScript();
+      await tester.pump(const Duration(milliseconds: 350));
       if (kIsWeb) {
         expect(
           find.byIcon(Icons.open_in_browser).hitTestable(),
@@ -179,7 +166,7 @@ void main() {
   ) async {
     syncopathySimpleMode = true;
     addTearDown(() => syncopathySimpleMode = false);
-    final player = _Player();
+    final player = FakeVideoPlayer();
     getIt.registerSingleton<VideoPlayer>(player);
     addTearDown(() => getIt.unregister<VideoPlayer>());
     final active = ActivePlaybackSession(player);
@@ -329,11 +316,11 @@ void main() {
     expect(menu, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('hidden controls stay usable by screen readers', (tester) async {
-    final handle = tester.ensureSemantics();
+
+  Future<FakeVideoPlayer> showPlayingVideo(WidgetTester tester) async {
     syncopathySimpleMode = true;
     addTearDown(() => syncopathySimpleMode = false);
-    final player = _Player();
+    final player = FakeVideoPlayer();
     player.currentMedia.value = buildSimpleModeMediaFile('clip.webm', 'clip');
     player.duration.value = 12;
     player.capabilities.value = {PlaybackCapability.playPause};
@@ -359,6 +346,36 @@ void main() {
         child: const MaterialApp(home: Scaffold(body: VideoPlayerPage())),
       ),
     );
+    return player;
+  }
+
+  testWidgets('rapid video switches can overlap overlay fades', (tester) async {
+    final player = await showPlayingVideo(tester);
+    final surface = find.byKey(const ValueKey('surface'));
+    final original = tester.element(surface);
+
+    // Start the next switch while both previous states are still fading out.
+    for (final (name, delay) in [('second.webm', 150), ('third.webm', 50)]) {
+      await player.closeMedia();
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: delay));
+      expect(find.byType(SimpleEmptyPlayer), findsWidgets);
+
+      player.currentMedia.value = buildSimpleModeMediaFile(name, name);
+      player.duration.value = 12;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+
+    await tester.pumpAndSettle();
+    expect(find.byType(SimpleEmptyPlayer), findsNothing);
+    expect(tester.element(surface), same(original));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('hidden controls stay usable by screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    final player = await showPlayingVideo(tester);
     final play = find.byTooltip('Play');
     Future<void> waitOutHideDelay() async {
       await tester.pump(const Duration(seconds: 4));

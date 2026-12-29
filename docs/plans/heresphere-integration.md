@@ -56,7 +56,7 @@ Playback event API    <----------- open/play/pause/close events
 Timestamp client      <----------> TCP state/control protocol
         |
         v
-HereSpherePlaybackSession
+ExternalPlaybackSession
         |
         v
 TimesourceModel -> PlayerModel -> Funscript processing -> Handy backend
@@ -114,7 +114,7 @@ Introduce an interface representing the player that owns the media clock:
 Implement:
 
 - `MediaKitPlaybackSession`, adapting the current `VideoPlayer`.
-- `HereSpherePlaybackSession`, adapting event and TCP state.
+- `ExternalPlaybackSession`, adapting event and TCP state.
 
 `TimesourceModel` should be built from `PlaybackSession`. `PlayerModel` should depend on the session for current media and optional seek operations.
 
@@ -129,7 +129,7 @@ A native-only service responsible for:
 - Enforcing session tokens and request limits.
 - Clean shutdown when the feature or application stops.
 
-### `HereSphereTimestampClient`
+### `DeoVrRemoteClient`
 
 A client for the length-prefixed JSON TCP protocol:
 
@@ -139,9 +139,9 @@ A client for the length-prefixed JSON TCP protocol:
 - Detect disconnects and reconnect with bounded backoff.
 - Optionally send commands only when the corresponding UI capability is enabled.
 
-### `HereSphereMediaResolver`
+### `ExternalMediaResolver`
 
-Map API identifiers, event identifiers, and streamed resource URLs to `MediaFile` by stable ID or hash. Filename fallback should only exist for externally opened files and must never outrank an exact API identifier.
+Map API identifiers, event identifiers, and streamed resource URLs to `MediaFile` by stable ID or hash. A video the player did not stream from this library matches nothing.
 
 ## Playback-State Rules
 
@@ -416,11 +416,11 @@ Still open at the end of this phase, and deliberately so:
 
 Exit criterion: fake-device playback stays aligned through play, pause, seek, speed change, and disconnect.
 
-`HereSpherePlaybackSession` is fed by both channels and reuses
+`ExternalPlaybackSession` is fed by both channels and reuses
 `SmoothVideoSignals` for extrapolation, so its clock behaves like the local
 player's rather than being a second implementation of the same idea.
-`HereSphereTimestampClient` owns the socket; the framing it speaks is pure and
-lives in `timestamp_protocol.dart`, tested without one.
+`DeoVrRemoteClient` owns the socket; the framing it speaks is pure and
+lives in `deovr_remote_protocol.dart`, tested without one.
 
 Four things are worth recording:
 
@@ -451,9 +451,8 @@ Four things are worth recording:
   understand would keep a device running on an unverified clock.
 
 Media resolution is ordered: the `id` from an event first, then the identifier
-carved out of a streamed `resource` URL, then - only for a file HereSphere
-opened by itself - a filename match, and only when exactly one entry matches.
-An ambiguous filename resolves to nothing, because the wrong script driving a
+carved out of a streamed `resource` URL. A file HereSphere opened by itself
+resolves to nothing, whatever its name, because the wrong script driving a
 device is worse than no script.
 
 ### Phase 4: Handy integration
@@ -657,7 +656,7 @@ scrolling graph - reads `ActivePlaybackSession` instead.
 
 **Outbound commands are opt-in and separately gated.** Observing a player and
 steering it are different permissions.
-`HereSphereTimestampClient.sendCommand` refuses unless enabled, and the session
+`DeoVrRemoteClient.sendCommand` refuses unless enabled, and the session
 advertises `seek`, `playPause` and `setSpeed` capabilities only while a command
 sink is attached - so the UI disables those controls rather than offering ones
 that quietly do nothing.

@@ -30,13 +30,15 @@ class ShortcutBinding {
     );
   }
 
-  SingleActivator toActivator() {
+  /// With [repeats] off, holding the key down counts as one press.
+  SingleActivator toActivator({bool repeats = true}) {
     return SingleActivator(
       LogicalKeyboardKey(keyId),
       control: control,
       shift: shift,
       alt: alt,
       meta: meta,
+      includeRepeats: repeats,
     );
   }
 
@@ -138,10 +140,78 @@ class ShortcutDefinitions {
     defaultActivator: SingleActivator(LogicalKeyboardKey.keyH),
   );
 
+  static const toggleManual = AppShortcut(
+    id: 'toggleManual',
+    name: 'Toggle Manual Control',
+    description: 'Switch the device between the script and you',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyM),
+  );
+
+  static const startOrPauseManual = AppShortcut(
+    id: 'startOrPauseManual',
+    name: 'Start/Pause Manual Strokes',
+    description: 'Start or pause manual strokes',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyS),
+  );
+
+  static const manualFaster = AppShortcut(
+    id: 'manualFaster',
+    name: 'Manual: Faster',
+    description: 'Speed up manual strokes',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.arrowUp),
+  );
+
+  static const manualSlower = AppShortcut(
+    id: 'manualSlower',
+    name: 'Manual: Slower',
+    description: 'Slow down manual strokes',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.arrowDown),
+  );
+
+  static const manualZoneUp = AppShortcut(
+    id: 'manualZoneUp',
+    name: 'Manual: Higher',
+    description: 'Move the manual depth zone up',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.arrowRight),
+  );
+
+  static const manualZoneDown = AppShortcut(
+    id: 'manualZoneDown',
+    name: 'Manual: Lower',
+    description: 'Move the manual depth zone down',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.arrowLeft),
+  );
+
+  static const nextManualPreset = AppShortcut(
+    id: 'nextManualPreset',
+    name: 'Manual: Next Preset',
+    description: 'Switch to the next manual preset',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyE),
+  );
+
+  static const previousManualPreset = AppShortcut(
+    id: 'previousManualPreset',
+    name: 'Manual: Previous Preset',
+    description: 'Switch to the previous manual preset',
+    defaultActivator: SingleActivator(LogicalKeyboardKey.keyQ),
+  );
+
+  static const manual = [
+    toggleManual,
+    startOrPauseManual,
+    manualFaster,
+    manualSlower,
+    manualZoneUp,
+    manualZoneDown,
+    nextManualPreset,
+    previousManualPreset,
+  ];
+
   static List<AppShortcut> forMode({required bool simple}) => [
     togglePause,
     if (simple) openFiles else ...[nextTrack, previousTrack],
     toggleHomeMode,
+    ...manual,
   ];
 
   static List<AppShortcut> get all => [
@@ -150,5 +220,6 @@ class ShortcutDefinitions {
     nextTrack,
     previousTrack,
     toggleHomeMode,
+    ...manual,
   ];
 }

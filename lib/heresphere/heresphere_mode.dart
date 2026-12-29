@@ -16,7 +16,7 @@ enum HereSphereDeviceOwner {
     description:
         'Syncopathy keeps the funscript and commands the device, following '
         'HereSphere\'s playback. Your stroke range, intensity and smoothing '
-        'settings apply. Needs the timestamp connection configured below, and '
+        'settings apply. Needs the playback connection below, and '
         'HereSphere\'s own synchronized peripherals turned off.',
   ),
 

@@ -1,42 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:syncopathy/external_player/deovr_remote_protocol.dart';
+import 'package:syncopathy/external_player/external_media_resolver.dart';
+import 'package:syncopathy/external_player/external_player_coordinator.dart';
+import 'package:syncopathy/external_player/library/library_server.dart';
 import 'package:syncopathy/heresphere/heresphere_api.dart';
 import 'package:syncopathy/heresphere/heresphere_auth.dart';
 import 'package:syncopathy/heresphere/heresphere_controller.dart';
 import 'package:syncopathy/heresphere/heresphere_event.dart';
-import 'package:syncopathy/heresphere/heresphere_library.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/heresphere/heresphere_server.dart';
+import 'package:syncopathy/heresphere/heresphere_session_events.dart';
 import 'package:syncopathy/heresphere/password_words.dart';
 import 'package:syncopathy/persistence/entities/media_file.dart';
+import 'package:syncopathy/model/headset_player.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/player/playback_session.dart';
 
+import 'support/fake_library.dart';
 import 'support/fake_playback_session.dart';
-
-class _EmptyLibrary implements HereSphereLibrary {
-  @override
-  List<HereSphereSection> sections() => const [];
-
-  @override
-  HereSphereEntry? entryById(String id) => null;
-
-  @override
-  List<HereSphereEntry> allEntries() => const [];
-
-  @override
-  Future<HereSphereThumbnail?> thumbnail(HereSphereEntry entry) async => null;
-
-  @override
-  List<HereSphereScript> scripts(HereSphereEntry entry) => const [];
-
-  @override
-  Future<Uint8List?> scriptBytes(HereSphereEntry entry, int index) async =>
-      null;
-}
 
 /// Waits for the controller's queued lifecycle work to settle.
 ///
@@ -93,9 +77,8 @@ void main() {
     activeSession = ActivePlaybackSession(localSession);
     controller = HereSphereController(
       settings,
-      _EmptyLibrary(),
-      activeSession: activeSession,
-      localSession: localSession,
+      FakeLibrary({}),
+      coordinator: ExternalPlayerCoordinator(activeSession),
       resolveMedia: (id, resource) => resolved,
     );
   });
@@ -110,11 +93,12 @@ void main() {
     await controller.dispose();
     controller = HereSphereController(
       settings,
-      _EmptyLibrary(),
-      activeSession: activeSession,
-      localSession: localSession,
+      FakeLibrary({}),
+      coordinator: ExternalPlayerCoordinator(
+        activeSession,
+        abandonAfter: window,
+      ),
       resolveMedia: (id, resource) => resolved,
-      abandonAfter: window,
     );
   }
 
@@ -125,14 +109,14 @@ void main() {
   test('nothing binds until the feature is enabled', () async {
     await settle();
     expect(controller.server.isRunning, isFalse);
-    expect(controller.server.state.value, HereSphereServerState.stopped);
+    expect(controller.server.state.value, LibraryServerState.stopped);
   });
 
   test('enabling starts the server', () async {
-    settings.hereSphereEnabled.value = true;
+    settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
     await settle();
 
-    expect(controller.server.state.value, HereSphereServerState.running);
+    expect(controller.server.state.value, LibraryServerState.running);
     expect(controller.server.isRunning, isTrue);
   });
 
@@ -141,7 +125,7 @@ void main() {
     () async {
       // Not binding would read as the feature being broken. Binding and refusing
       // every login is the honest state, and the panel says so.
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
       expect(settings.hereSphereHasPassword.value, isFalse);
 
@@ -184,11 +168,11 @@ void main() {
   });
 
   test('disabling stops the server', () async {
-    settings.hereSphereEnabled.value = true;
+    settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
     await settle();
     expect(controller.server.isRunning, isTrue);
 
-    settings.hereSphereEnabled.value = false;
+    settings.headsetPlayer.value = HeadsetPlayer.none;
     await settle();
     expect(controller.server.isRunning, isFalse);
   });
@@ -196,7 +180,7 @@ void main() {
   test('changing the password signs every device out', () async {
     // A session token was issued against the old credentials. Letting it
     // outlive them would make changing the password mean nothing.
-    settings.hereSphereEnabled.value = true;
+    settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
     await controller.setPassword('first');
     await settle();
 
@@ -214,7 +198,7 @@ void main() {
         const HereSphereEvent(kind: HereSphereEventKind.open, id: 'hash-clip');
 
     setUp(() async {
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
     });
 
@@ -229,6 +213,46 @@ void main() {
       expect(activeSession.value, same(controller.session));
       expect(controller.externalPlaybackActive.value, isTrue);
     });
+
+    test(
+      'is lost to a file of its own, and back with a streamed one',
+      () async {
+        await controller.dispose();
+        final resolver = ExternalMediaResolver(
+          byHash: (hash) => hash == clip.fileHash ? clip : null,
+          allMedia: () => [clip],
+          idFromMediaUrl: hereSphereIdFromMediaUrl,
+        );
+        controller = HereSphereController(
+          settings,
+          FakeLibrary({}),
+          coordinator: ExternalPlayerCoordinator(activeSession),
+          resolveMedia: (id, url) =>
+              resolver.byId(id) ?? resolver.byMediaUrl(url),
+        );
+        void report(String resource) => controller.session.applySnapshot(
+          DeoVrSnapshot(
+            resource: resource,
+            currentTime: 5,
+            state: DeoVrPlayerState.playing,
+          ),
+        );
+        final streamed = const HereSphereApi(
+          'http://192.0.2.1:9678/hs/token',
+        ).mediaUrl(clip.fileHash);
+
+        report(streamed);
+        expect(activeSession.value, same(controller.session));
+
+        // The very file, but from its own storage.
+        report(clip.mediaPath);
+        expect(controller.session.currentMedia.value, isNull);
+        expect(activeSession.value, same(localSession));
+
+        report(streamed);
+        expect(activeSession.value, same(controller.session));
+      },
+    );
 
     test('closing gives the clock back', () {
       controller.session.applyEvent(open());
@@ -308,7 +332,7 @@ void main() {
 
     test('disabling the feature gives the clock back', () async {
       controller.session.applyEvent(open());
-      settings.hereSphereEnabled.value = false;
+      settings.headsetPlayer.value = HeadsetPlayer.none;
       await settle();
 
       expect(activeSession.value, same(localSession));
@@ -330,7 +354,7 @@ void main() {
       // clock for good, and with it the local player's ability to play
       // anything at all.
       await useShortAbandonWindow();
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
 
       controller.session.applyEvent(open());
@@ -346,7 +370,7 @@ void main() {
       // Giving up has to be recoverable without the user touching anything:
       // the next thing HereSphere says puts it back in charge.
       await useShortAbandonWindow();
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
 
       controller.session.applyEvent(open());
@@ -363,7 +387,7 @@ void main() {
       // it holds nothing, there is nothing to time out — and a timer left
       // running would close media the user is watching without a device.
       await useShortAbandonWindow();
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
 
       controller.session.applyEvent(open());
@@ -382,15 +406,15 @@ void main() {
       // feature dead until the user edits a setting made that permanent.
       final blocker = await HttpServer.bind('127.0.0.1', 0);
       settings.hereSpherePort.value = blocker.port;
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
 
-      expect(controller.server.state.value, HereSphereServerState.failed);
+      expect(controller.server.state.value, LibraryServerState.failed);
 
       await blocker.close(force: true);
 
       await waitUntil(
-        () => controller.server.state.value == HereSphereServerState.running,
+        () => controller.server.state.value == LibraryServerState.running,
         timeout: const Duration(seconds: 15),
       );
       expect(controller.server.isRunning, isTrue);
@@ -400,23 +424,23 @@ void main() {
       final blocker = await HttpServer.bind('127.0.0.1', 0);
       addTearDown(() => blocker.close(force: true));
       settings.hereSpherePort.value = blocker.port;
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
-      expect(controller.server.state.value, HereSphereServerState.failed);
+      expect(controller.server.state.value, LibraryServerState.failed);
 
-      settings.hereSphereEnabled.value = false;
+      settings.headsetPlayer.value = HeadsetPlayer.none;
       await settle();
 
       // Long enough for several retries to have come due.
       await Future<void>.delayed(const Duration(seconds: 5));
       expect(controller.server.isRunning, isFalse);
-      expect(controller.server.state.value, HereSphereServerState.stopped);
+      expect(controller.server.state.value, LibraryServerState.stopped);
     });
   });
 
   group('device ownership mode', () {
     test('the server follows the setting', () async {
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
       expect(
         controller.server.deviceOwner.value,
@@ -434,7 +458,7 @@ void main() {
     test(
       'remote control is off unless both the mode and the toggle allow it',
       () async {
-        settings.hereSphereEnabled.value = true;
+        settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
         settings.hereSphereAllowRemoteControl.value = true;
         await settle();
         expect(controller.timestamps.allowCommands.value, isTrue);
@@ -453,13 +477,13 @@ void main() {
     test('there is nowhere to connect until a player signs in', () async {
       // Better than retrying an address no player is behind: the channel stays
       // down and the panel says why.
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await settle();
       expect(controller.timestampHost.value, isEmpty);
     });
 
     test('the address comes from the player that connected', () async {
-      settings.hereSphereEnabled.value = true;
+      settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
       await controller.setPassword('hunter2');
       await settle();
 
@@ -489,7 +513,7 @@ void main() {
       () async {
         // It decides where Syncopathy dials out to, so a stranger must not be
         // able to point it anywhere.
-        settings.hereSphereEnabled.value = true;
+        settings.headsetPlayer.value = HeadsetPlayer.hereSphere;
         await settle();
 
         final url = controller.urlFor('127.0.0.1');

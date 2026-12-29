@@ -62,6 +62,20 @@ flutter build windows --release
 flutter build windows --release --dart-define-from-file=config.json
 ```
 
+## Widget stress tests
+
+The native `flutter test` suite runs three deterministic seeds per scenario.
+The [widget harness](test/support/widget_stress.dart) advances Flutter's clock
+between actions and prints the sequence on failure. The [player harness](test/support/player_harness.dart)
+can mount one page or the regular app shell with simulated playback and a fake device.
+
+Run more seeds or replay one from a failing test name on the same Flutter SDK.
+
+```bash
+flutter test --dart-define=STRESS_RUNS=20 test/regular_player_stress_test.dart test/animated_switcher_stress_test.dart
+flutter test --dart-define=STRESS_SEED=12 --dart-define=STRESS_RUNS=1 test/regular_player_stress_test.dart
+```
+
 ## Notes
 
 - **media_kit** uses a [custom fork](https://github.com/ofs69/media-kit). For local development, `pubspec_overrides.yaml` can point the Dart packages and platform libraries at a sibling `../media-kit` checkout. Run `flutter pub get` after changing those paths.

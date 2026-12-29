@@ -1,13 +1,14 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:syncopathy/heresphere/heresphere_mode.dart';
 import 'package:syncopathy/model/home_target.dart';
+import 'package:syncopathy/model/json/manual_settings.dart';
 import 'package:syncopathy/player/hwdec_mode.dart';
 import 'package:syncopathy/player/player_backend_type.dart';
 import 'package:syncopathy/model/shortcut_settings.dart';
 
 part 'settings.g.dart';
 
-@JsonSerializable(createJsonSchema: true)
+@JsonSerializable(createJsonSchema: true, explicitToJson: true)
 class Settings {
   int min = 0;
   int max = 100;
@@ -25,10 +26,21 @@ class Settings {
   bool autoReconnect;
   bool autoHomeOnPause;
   int homeMoveDurationMs;
+
+  /// How manual strokes feel. That they were being made is never stored.
+  ManualSettings manual;
+  List<ManualPreset> manualPresets;
+  String? manualPresetId;
+  bool manualMatchScriptSpeed;
+  bool manualReturnOnNewMedia;
   bool funscriptGraphEnabled;
   @JsonKey(unknownEnumValue: HwdecMode.autoCopy)
   HwdecMode hwdecMode;
   Map<String, ShortcutBinding> customShortcuts = {};
+
+  /// At most one of this and [videoFrameVrEnabled] is on: `SettingsModel` holds
+  /// them as one choice. Stored apart so that an earlier version, which knows
+  /// only this one, still reads it.
   bool hereSphereEnabled;
   int hereSpherePort;
   String hereSphereBindAddress;
@@ -57,6 +69,17 @@ class Settings {
   String hereSphereUsername;
   String hereSpherePasswordHash;
 
+  bool videoFrameVrEnabled;
+  int videoFrameVrPort;
+  String videoFrameVrBindAddress;
+
+  /// The private part of the address VideoFrameVR opens the library at. Kept
+  /// readable, unlike [hereSpherePasswordHash], because the address has to be
+  /// shown again for every headset it is entered in.
+  String videoFrameVrAccessCode;
+  bool videoFrameVrAllowRemoteControl;
+  bool videoFrameVrDecorateThumbnails;
+
   static const String key = "MainAppSettings";
 
   Settings({
@@ -75,6 +98,11 @@ class Settings {
     this.autoReconnect = false,
     this.autoHomeOnPause = false,
     this.homeMoveDurationMs = HomeTarget.defaultMoveDurationMs,
+    this.manual = const ManualSettings(),
+    this.manualPresets = const [],
+    this.manualPresetId,
+    this.manualMatchScriptSpeed = true,
+    this.manualReturnOnNewMedia = false,
     this.funscriptGraphEnabled = true,
     HwdecMode? hwdecMode,
     Map<String, ShortcutBinding> customShortcuts = const {},
@@ -89,6 +117,12 @@ class Settings {
     this.hereSphereDecorateThumbnails = true,
     this.hereSphereUsername = 'syncopathy',
     this.hereSpherePasswordHash = '',
+    this.videoFrameVrEnabled = false,
+    this.videoFrameVrPort = 9679,
+    this.videoFrameVrBindAddress = '0.0.0.0',
+    this.videoFrameVrAccessCode = '',
+    this.videoFrameVrAllowRemoteControl = false,
+    this.videoFrameVrDecorateThumbnails = true,
   }) : hwdecMode = hwdecMode ?? HwdecMode.recommended,
        mediaPaths = List.of(mediaPaths),
        customShortcuts = Map.of(customShortcuts);

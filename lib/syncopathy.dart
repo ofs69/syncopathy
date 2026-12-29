@@ -4,10 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:signals/signals_flutter.dart';
 import 'package:syncopathy/app_fonts.dart';
 import 'package:syncopathy/custom_app_bar.dart';
+import 'package:syncopathy/global_shortcuts.dart';
 import 'package:syncopathy/help_page.dart';
 import 'package:syncopathy/helper/effect_dispose_mixin.dart';
 import 'package:syncopathy/helper/platform_utils.dart';
+import 'package:syncopathy/helper/switcher_fade.dart';
 import 'package:syncopathy/ioc.dart';
+import 'package:syncopathy/manual_controls.dart';
+import 'package:syncopathy/manual_page.dart';
 import 'package:syncopathy/model/settings_model.dart';
 import 'package:syncopathy/notification_feed.dart';
 import 'package:syncopathy/platform/key_value_store/key_value_store_web.dart';
@@ -36,7 +40,8 @@ class Syncopathy extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const SyncopathyHomePage(title: 'Syncopathy'),
+      builder: (context, child) => ManualShortcuts(child: child!),
+      home: const AlertPopups(child: SyncopathyHomePage(title: 'Syncopathy')),
     );
   }
 }
@@ -176,6 +181,12 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       mediaOnly: false,
     ),
     _NavItem(
+      icon: Icons.swipe_vertical_outlined,
+      selectedIcon: Icons.swipe_vertical,
+      label: 'Manual',
+      mediaOnly: false,
+    ),
+    _NavItem(
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings,
       label: 'Settings',
@@ -263,9 +274,8 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                             alignment: Alignment.bottomCenter,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 24.0),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: _buildStatus(context),
+                              child: ThumbnailStatus(
+                                count: media_library.thumbnailCount,
                               ),
                             ),
                           ),
@@ -278,10 +288,16 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
             Expanded(
               child: Stack(
                 children: [
-                  PageContent(
-                    selectedIndex: selectedIndex,
-                    onPageChanged: (index) => _selectedIndex = index,
-                    pageController: _pageController,
+                  NotificationListener<OpenManualTab>(
+                    onNotification: (_) {
+                      _onTabChanged(manualPageIndex);
+                      return true;
+                    },
+                    child: PageContent(
+                      selectedIndex: selectedIndex,
+                      onPageChanged: (index) => _selectedIndex = index,
+                      pageController: _pageController,
+                    ),
                   ),
                   // Portrait has no rail to host the trailing status, so float
                   // the thumbnail-generation indicator over the page instead.
@@ -289,9 +305,8 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
                     Positioned(
                       right: 16,
                       bottom: 16,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: _buildStatus(context),
+                      child: ThumbnailStatus(
+                        count: media_library.thumbnailCount,
                       ),
                     ),
                 ],
@@ -302,43 +317,50 @@ class _SyncopathyHomePageState extends State<SyncopathyHomePage>
       ),
     );
   }
+}
+
+/// Shared by the navigation rail and the portrait overlay.
+class ThumbnailStatus extends StatelessWidget {
+  const ThumbnailStatus({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      transitionBuilder: switcherFade,
+      child: count > 0 ? _buildStatus(context) : null,
+    );
+  }
 
   Widget _buildStatus(BuildContext context) {
-    final count = media_library.thumbnailCount;
-
-    if (count > 0) {
-      final scheme = Theme.of(context).colorScheme;
-      return Tooltip(
-        key: const ValueKey('busy'),
-        message: "Generating thumbnails…",
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(12.0),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: scheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                "$count",
-                style: TextStyle(color: scheme.onPrimaryContainer),
-              ),
-            ],
-          ),
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: "Generating thumbnails…",
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: scheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12.0),
         ),
-      );
-    }
-    return const SizedBox.shrink(key: ValueKey("not_busy"));
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text("$count", style: TextStyle(color: scheme.onPrimaryContainer)),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -366,6 +388,7 @@ class _PageContentState extends State<PageContent> {
     final List<Widget> pages = [
       if (withMedia) media_library.mediaPage(),
       const VideoPlayerPage(),
+      const ManualPage(),
       const SettingsPage(),
       const HelpPage(),
     ];
